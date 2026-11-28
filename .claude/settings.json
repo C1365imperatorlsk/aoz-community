@@ -6,23 +6,51 @@
       "Read",
       "Glob",
       "Grep",
-      "Edit(//tmp/claude-0/**/scratchpad/AOZ_GLOBAL_AUDIT_REPORT.md)"
+      "Agent",
+      "TeamCreate",
+      "TeamDelete",
+      "SendMessage",
+      "TaskCreate",
+      "TaskUpdate",
+      "TaskList",
+      "TaskGet",
+      "WebSearch",
+      "WebFetch(domain:aozstats.com)",
+      "WebFetch(domain:www.aozstats.com)",
+      "WebFetch(domain:core.telegram.org)",
+      "WebFetch(domain:supabase.com)",
+      "WebFetch(domain:docs.github.com)",
+      "WebFetch(domain:code.claude.com)",
+      "WebFetch(domain:www.reddit.com)",
+      "WebFetch(domain:www.youtube.com)",
+      "WebFetch(domain:aozcodes.com)",
+      "Edit(//tmp/aoz-audit-v2/**)",
+      "Edit(//tmp/claude-0/**/scratchpad/AOZ_AUDIT_*.md)",
+      "Edit(//tmp/claude-0/**/scratchpad/AOZ_AUDIT_*.json)"
     ],
     "deny": [
       "Bash",
       "Edit(/**)",
       "NotebookEdit",
-      "WebFetch",
-      "WebSearch",
       "mcp__*",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./**/.env)",
       "Read(./**/.env.*)",
       "Read(./**/*.pem)",
-      "Read(./**/*.key)"
+      "Read(./**/*.key)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.git-credentials)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(./**/credentials.json)",
+      "Read(./**/*.p12)"
     ],
     "disableBypassPermissionsMode": "disable",
     "disableAutoMode": "disable"
+  },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   }
 }
