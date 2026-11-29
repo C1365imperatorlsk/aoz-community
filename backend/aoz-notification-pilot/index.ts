@@ -1,5 +1,5 @@
 // Owner-only pilot. No bulk delivery or webhook changes.
-// test_status is a technical delivery result only; administrative access is admin_enabled and is never revoked here.
+// test_status is a technical delivery result only; administrative access (admin_enabled) is never read or written here.
 const origin="https://c1365imperatorlsk.github.io";
 const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const reply=(x:object,status=200)=>new Response(JSON.stringify(x),{status,headers});
@@ -68,8 +68,7 @@ Deno.serve(async(req:Request)=>{
     const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:id,text:m[0]+"\nAOZ-TEST",reply_markup:{inline_keyboard:[[{text:m[1],copy_text:{text:"AOZ-TEST"}}]]}}),signal:AbortSignal.timeout(12000)});
     const j=await r.json();state=r.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain";
    }catch{}
-   // Only a confirmed delivery may enable access (first activation); failures never disable it.
-   await rest("aoz_notification_owner?singleton=eq.true&telegram_id=eq."+id,"PATCH",state==="sent"?{test_status:state,test_updated_at:new Date().toISOString(),admin_enabled:true}:{test_status:state,test_updated_at:new Date().toISOString()},"return=minimal");
+   await rest("aoz_notification_owner?singleton=eq.true&telegram_id=eq."+id,"PATCH",{test_status:state,test_updated_at:new Date().toISOString()},"return=minimal");
    return reply({ok:state==="sent",test:state,error:state==="sent"?null:"delivery_"+state},state==="sent"?200:502)
   }
   return reply({ok:false,error:"invalid"},400)

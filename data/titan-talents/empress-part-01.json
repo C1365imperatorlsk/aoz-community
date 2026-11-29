@@ -4,13 +4,11 @@
   "name_ru": "Императрица",
   "part": 1,
   "source": {
-    "file": "5299.mp4",
     "date": "2026-11-26",
-    "duration_seconds": 336.922056,
     "reference_titan_level": 45,
     "reference_phase": 5,
     "reference_tier": 15,
-    "reference_note": "Данные считаны с предоставленной записи стороннего калькулятора; не сверены с самой игрой."
+    "reference_note": "Предварительные данные; не сверены с самой игрой."
   },
   "notes_ru": [
     "Все значения характеристик переписаны с кадров, без интерполяции. k = тысяча, M = миллион. Здоровье сохранено в отображаемом округлённом формате.",
@@ -33,10 +31,6 @@
         "per_star_cost": null,
         "per_star_stats": null
       },
-      "source_range_seconds": [
-        4.3,
-        67.7
-      ],
       "levels": [
         {
           "level": 1,
@@ -245,10 +239,6 @@
       "name_ru": "Аура Королевы зомби",
       "tier": "green",
       "description_ru": "Навык ауры: увеличивает атаку, защиту и здоровье биозомби в армии Императрицы в бою.",
-      "source_range_seconds": [
-        70.7,
-        125.3
-      ],
       "levels": [
         {
           "level": 1,
@@ -437,10 +427,6 @@
       "name_ru": "Защитник",
       "tier": "green",
       "description_ru": "Увеличивает здоровье и защиту войск и биозомби.",
-      "source_range_seconds": [
-        127,
-        169
-      ],
       "levels": [
         {
           "level": 1,
@@ -639,10 +625,6 @@
         "per_star_cost": null,
         "per_star_stats": null
       },
-      "source_range_seconds": [
-        171,
-        225
-      ],
       "levels": [
         {
           "level": 1,
@@ -871,10 +853,6 @@
       "name_ru": "Мощное вдохновение",
       "tier": "blue",
       "description_ru": "Вдохновение Королевы дополнительно увеличивает общую защиту и общее здоровье всех ваших бойцов.",
-      "source_range_seconds": [
-        227,
-        285
-      ],
       "levels": [
         {
           "level": 1,
@@ -1063,10 +1041,6 @@
       "name_ru": "Множество доспехов",
       "tier": "blue",
       "description_ru": "Повышает свою защиту и здоровье.",
-      "source_range_seconds": [
-        286.7,
-        334
-      ],
       "levels": [
         {
           "level": 1,

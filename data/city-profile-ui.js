@@ -4,7 +4,7 @@ const CityProfileUI = (() => {
     const loaded = CityProfile.load(storage, meta);
     // writable is false while a stored profile could not be read safely: nothing is written until the player chooses.
     let data = loaded.data, status = loaded.state, writable = loaded.writable, baseline = loaded.baseline, pending = null, fileRequest = 0;
-    let rawDownloaded = false;
+    // Stored text that is not yet confirmed valid; it stays downloadable until a copy of it has been kept.
     const original = loaded.raw;
     const node = (tag, cls, text) => {
       const el = document.createElement(tag);
@@ -14,7 +14,7 @@ const CityProfileUI = (() => {
     };
     const w = () => cityProfileWords[lang()] || cityProfileWords.en;
     const profile = () => data.profiles[data.version];
-    let saveLabel, result, transfer, textArea, message;
+    let saveLabel, result, transfer, textArea, message, recoverySlot;
     const statusKeys = {saved: 'saved', new: 'fresh', upgraded: 'upgraded', repaired: 'repaired', loadError: 'loadError', newer: 'newer', storageError: 'storageError', backupFailed: 'backupFailed'};
     const warnings = ['repaired', 'loadError', 'newer', 'storageError', 'backupFailed', 'saveError'];
     function button(text, action) {
@@ -27,10 +27,12 @@ const CityProfileUI = (() => {
     function save(options = {}) {
       pending = null; fileRequest++; transfer?.replaceChildren();
       if (!writable) { labelStatus(); return false; }
-      const ok = CityProfile.save(storage, data, meta, {baseline, ...options});
+      // The first write over a stored text that was never confirmed valid keeps a pinned copy of it.
+      const ok = CityProfile.save(storage, data, meta, {baseline, reason: baseline === null ? 'original' : 'overwrite', ...options});
       if (ok) baseline = CityProfile.serialize(data, meta);
       status = ok ? 'saved' : 'saveError';
       labelStatus();
+      if (recoverySlot) recovery(recoverySlot);
       return ok;
     }
     function fileName(kind) { return 'AOZ-my-city-' + kind + new Date().toISOString().slice(0, 10) + '.json'; }
@@ -48,17 +50,30 @@ const CityProfileUI = (() => {
     // Explicit recovery after a profile could not be read: the original text is kept before anything is written.
     function resume() {
       writable = true;
-      if (!save({force: rawDownloaded, reason: 'recovery'})) { writable = false; status = 'backupFailed'; }
+      if (!save({reason: 'original'})) { writable = false; status = 'backupFailed'; }
       render();
     }
-    function recovery(section) {
-      if (writable || !original || !['loadError', 'newer', 'backupFailed'].includes(status)) return;
+    // Shown while the original text has not been kept yet and saving is blocked or failing.
+    function recovery(slot) {
+      slot.replaceChildren();
+      if (!original || baseline !== null || (writable && !['saveError', 'backupFailed'].includes(status))) return;
       const box = node('div', 'cpNotice cpRecovery'); box.setAttribute('role', 'alert');
-      box.append(node('p', '', w().blocked));
-      const actions = node('div', 'cpActions');
-      actions.append(button(w().downloadOriginal, () => { offer(original, fileName('original-')); rawDownloaded = true; }), button(w().resume, resume));
-      box.append(actions, node('p', 'cpHint', w().resumeHint));
-      section.append(box);
+      if (!writable) box.append(node('p', '', w().blocked));
+      const actions = node('div', 'cpActions'), copyArea = node('div');
+      actions.append(button(w().downloadOriginal, () => {
+        offer(original, fileName('original-'));
+        // Some in-app browsers ignore downloads, so the text is also shown for manual copying.
+        const label = node('label', 'cpField', w().backupText), text = node('textarea', 'cpBackupText'), note = node('p', 'cpHint');
+        text.readOnly = true; text.value = original; text.dir = 'ltr'; label.append(text); note.setAttribute('role', 'status');
+        copyArea.replaceChildren(label, button(w().copy, async () => {
+          try { await navigator.clipboard.writeText(original); note.textContent = w().copied; }
+          catch { text.focus(); text.select(); note.textContent = w().copyManual; }
+        }), note);
+      }));
+      if (!writable) actions.append(button(w().resume, resume));
+      box.append(actions, copyArea);
+      if (!writable) box.append(node('p', 'cpHint', w().resumeHint));
+      slot.append(box);
     }
     function select(parent, title, key, values, value, onChange) {
       const label = node('label', 'cpField', title), input = node('select');
@@ -106,7 +121,7 @@ const CityProfileUI = (() => {
       }
       result.append(node('p', 'cpHint', words.note));
     }
-    function backupText() { return JSON.stringify(CityProfile.validate(data, meta), null, 2); }
+    function backupText() { return CityProfile.serialize(data, meta, 2); }
     function showText() {
       fileRequest++; pending = null;
       transfer.replaceChildren();
@@ -170,7 +185,7 @@ const CityProfileUI = (() => {
       }
       section.append(games);
       saveLabel = node('p', 'cpStatus'); saveLabel.setAttribute('role', 'status'); section.append(saveLabel); labelStatus();
-      recovery(section);
+      recoverySlot = node('div'); section.append(recoverySlot); recovery(recoverySlot);
       section.append(node('p', 'cpHint', words.local));
       if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
       const hall = node('div', 'cpFields');
@@ -212,14 +227,16 @@ const CityProfileUI = (() => {
       file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
       file.onchange = () => { const selected = file.files[0]; file.value = ''; if (selected) importFile(selected); };
       actions.append(button(words.export, download), button(words.showCopy, showText), button(words.import, () => file.click()));
-      const previous = CityProfile.backups(storage)[0];
-      if (previous) {
-        const line = node('p', 'cpHint', words.previous + ' '), when = node('bdi', '', stamp(previous.at));
-        line.append(when); backup.append(line);
-        actions.append(button(words.restorePrevious, () => restorePrevious(previous)), button(words.downloadPrevious, () => offer(previous.raw, fileName('previous-'))));
-      }
       transfer = node('div', 'cpImport'); message = node('p', 'cpHint'); message.setAttribute('role', 'status');
-      backup.append(actions, file, transfer, message); section.append(backup);
+      backup.append(actions, file);
+      // Every kept copy (newest first) can be restored after confirmation or downloaded.
+      CityProfile.backups(storage).forEach((item, i) => {
+        const line = node('p', 'cpHint', words.previous + ' '), when = node('bdi', '', stamp(item.at)), row = node('div', 'cpActions');
+        line.append(when); row.dataset.cityBackup = String(i);
+        row.append(button(words.restorePrevious, () => restorePrevious(item)), button(words.downloadPrevious, () => offer(item.raw, fileName('previous-'))));
+        backup.append(line, row);
+      });
+      backup.append(transfer, message); section.append(backup);
       root.replaceChildren(section);
     }
     render();

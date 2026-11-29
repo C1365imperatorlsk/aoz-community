@@ -158,7 +158,7 @@ function feedbackRequest(id) {
   const base = {singleton: true, telegram_id: OWNER, claimed_at: '2026-11-25T00:00:00Z'};
   const ago = s => new Date(Date.now() - s * 1000).toISOString();
   const cases = [
-    [{test_status: 'ready', admin_enabled: false, test_updated_at: null}, 'ok', 200, 'sent', true],
+    [{test_status: 'ready', admin_enabled: false, test_updated_at: null}, 'ok', 200, 'sent', false],
     [{test_status: 'ready', admin_enabled: false, test_updated_at: null}, 'failed', 502, 'failed', false],
     [{test_status: 'failed', admin_enabled: true, test_updated_at: ago(60)}, 'failed', 502, 'failed', true],
     [{test_status: 'failed', admin_enabled: true, test_updated_at: ago(60)}, 'ok', 200, 'sent', true],

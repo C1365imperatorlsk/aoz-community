@@ -8,7 +8,9 @@ const CityProfile = (() => {
   const schema = 1;
   // Upgrade steps for future formats: {n: value => value with schema n + 1}. Each step must not drop fields.
   const migrations = Object.freeze({});
-  const maxText = 100000, maxBackups = 3;
+  // Rotating copies of earlier own saves, plus pinned copies of original texts that were never confirmed valid.
+  const maxText = 100000, maxBackups = 3, maxPinned = 3;
+  const pinnedReasons = ['original', 'unknown'];
   const games = ['global', 'v3'];
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const record = o => o !== null && typeof o === 'object' && !Array.isArray(o);
@@ -63,8 +65,9 @@ const CityProfile = (() => {
     const profiles = record(value.profiles) ? value.profiles : (lost++, {});
     for (const game of games) {
       const p = own(profiles, game) ? profiles[game] : undefined, target = out.profiles[game];
-      if (!record(p)) { if (p !== undefined) lost++; continue; }
-      const stored = record(p.levels) ? p.levels : (p.levels !== undefined && lost++, {});
+      // A missing game profile or a missing levels/stock/target block is damage, not a new field.
+      if (!record(p)) { lost++; continue; }
+      const stored = record(p.levels) ? p.levels : (lost++, {});
       const levels = record(p.retained) ? {...p.retained, ...stored} : stored;
       for (const k of Object.keys(meta)) {
         if (!own(levels, k)) continue;
@@ -72,10 +75,10 @@ const CityProfile = (() => {
         if (n === null || validLevel(k, n, meta)) target.levels[k] = n; else lost++;
       }
       if (Array.isArray(p.stock)) p.stock.forEach((n, i) => { if (i < 6 && validStock(n)) target.stock[i] = n; else lost++; });
-      else if (p.stock !== undefined) lost++;
+      else lost++;
       const main = target.levels.main;
       if (Number.isInteger(p.target) && p.target >= 1 && p.target <= meta.main.max && (main === null || p.target >= main)) target.target = p.target;
-      else { if (p.target !== undefined) lost++; target.target = main === null ? 1 : Math.min(meta.main.max, main + 1); }
+      else { lost++; target.target = main === null ? 1 : Math.min(meta.main.max, main + 1); }
       attachRetained(target, retainedLevels({levels: stored, retained: p.retained}, meta));
     }
     return {data: out, lost};
@@ -111,7 +114,12 @@ const CityProfile = (() => {
     if (value.schema < target) {
       try { value = migrate(value, target, steps); migrated = true; } catch { return {kind: 'unreadable'}; }
     }
-    try { return {kind: migrated ? 'upgraded' : 'valid', data: validate(value, meta, target), lost: 0}; } catch {}
+    try {
+      const data = validate(value, meta, target);
+      // canonical is false when re-saving would not reproduce the stored text exactly (extra or dropped fields);
+      // the caller then keeps a copy of the original before the first write.
+      return {kind: migrated ? 'upgraded' : 'valid', data, lost: 0, canonical: !migrated && JSON.stringify(storedForm(data)) === raw};
+    } catch {}
     try {
       const {data, lost} = salvage(value, meta, target);
       validate(data, meta, target);
@@ -122,7 +130,16 @@ const CityProfile = (() => {
     if (typeof text !== 'string' || text.length > maxText) throw new Error('city-size');
     return validate(JSON.parse(text), meta);
   }
-  function serialize(data, meta) { return JSON.stringify(validate(data, meta)); }
+  // Stored form: levels of buildings unknown to the catalogue stay inside levels, so every release keeps reading them.
+  function storedForm(data) {
+    const out = clone(data);
+    for (const game of games) {
+      const p = out.profiles[game];
+      if (record(p.retained)) { p.levels = {...p.levels, ...p.retained}; delete p.retained; }
+    }
+    return out;
+  }
+  function serialize(data, meta, space) { return JSON.stringify(storedForm(validate(data, meta)), null, space); }
   function readBackups(storage) {
     const text = storage.getItem(backupKey);
     if (text === null) return [];
@@ -140,13 +157,15 @@ const CityProfile = (() => {
     try {
       const items = readBackups(storage);
       if (items.some(x => x.raw === raw)) return true;
-      const entry = {at: new Date().toISOString(), reason, raw};
-      for (const list of [[entry, ...items].slice(0, maxBackups), [entry]]) {
-        const text = JSON.stringify({format: 'aoz-city-profile-backups', items: list});
-        try { storage.setItem(backupKey, text); if (storage.getItem(backupKey) === text) return true; } catch {}
-      }
-    } catch {}
-    return false;
+      const all = [{at: new Date().toISOString(), reason, raw}, ...items];
+      // Pinned originals are never pushed out by ordinary saves; only older ordinary copies rotate.
+      const pinned = all.filter(x => pinnedReasons.includes(x.reason)).slice(0, maxPinned);
+      const regular = all.filter(x => !pinnedReasons.includes(x.reason)).slice(0, maxBackups);
+      const text = JSON.stringify({format: 'aoz-city-profile-backups', items: all.filter(x => pinned.includes(x) || regular.includes(x))});
+      // No fallback that rewrites the list with fewer copies: if this does not fit, nothing is replaced.
+      storage.setItem(backupKey, text);
+      return storage.getItem(backupKey) === text;
+    } catch { return false; }
   }
   function load(storage, meta, options) {
     const data = empty(meta);
@@ -164,7 +183,7 @@ const CityProfile = (() => {
       return {data, state: 'new', writable: true, baseline: null, raw: null};
     }
     const result = inspect(raw, meta, options);
-    if (result.kind === 'valid') return {data: result.data, state: 'saved', writable: true, baseline: raw, raw};
+    if (result.kind === 'valid') return {data: result.data, state: 'saved', writable: true, baseline: result.canonical ? raw : null, raw};
     if (result.kind === 'upgraded' || result.kind === 'repaired') {
       // baseline stays null: the first save keeps a verified copy of the original text before writing.
       return {data: result.data, state: result.kind, writable: true, baseline: null, raw, lost: result.lost};
@@ -174,14 +193,14 @@ const CityProfile = (() => {
   }
   /* Never replaces a stored text that this page has not written or read as valid without first keeping a
      verified copy of it. options.baseline: text last read or written; options.backup: always keep a copy
-     (import or restore); options.force: write even if the copy failed (only after an explicit download). */
+     (import or restore); options.reason: label of the copy ('original' copies are pinned). */
   function save(storage, data, meta, options = {}) {
     let text;
     try { text = serialize(data, meta); } catch { return false; }
     try {
       const current = storage.getItem(storageKey);
       if (current !== null && current !== text && (options.backup || current !== options.baseline)) {
-        if (!keepBackup(storage, current, options.reason || 'overwrite') && !options.force) return false;
+        if (!keepBackup(storage, current, options.reason || 'overwrite')) return false;
       }
       storage.setItem(storageKey, text);
       return storage.getItem(storageKey) === text;

@@ -1,5 +1,5 @@
-/* Island calculation primitives. Configuration indexes, not player-visible level numbers.
-   Player-visible level = configuration index + 1. Percent effects use tenths. */
+/* Island calculation primitives. Internal level indexes, not player-visible level numbers.
+   Player-visible level = index + 1. Percent effects use tenths. */
 const IslandCore=(()=>{
  const checked=(n,min,max)=>{if(!Number.isInteger(n)||n<min||n>max)throw new RangeError('Level out of bounds');return n};
  const range=(rows,from,to)=>{checked(from,-1,rows.length-1);checked(to,from,rows.length-1)};

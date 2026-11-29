@@ -102,8 +102,11 @@ const backupsOf = s => JSON.parse(s.m.get(core.backupKey)).items;
   const reduced = Object.fromEntries(Object.entries(meta).filter(([k]) => k !== 'wall'));
   const a = core.load(s, reduced); equal(a.state, 'saved');
   ok(core.save(s, a.data, reduced, {baseline: a.baseline}));
-  equal(JSON.parse(s.m.get(core.storageKey)).profiles.global.retained, {wall: 29});
-  const b = core.load(s, meta); equal(b.data.profiles.global.levels.wall, 29); ok(['saved', 'upgraded'].includes(b.state));
+  const stored = JSON.parse(s.m.get(core.storageKey)).profiles.global;
+  equal(stored.levels.wall, 29, 'unknown building level stays inside levels'); equal(stored.retained, undefined);
+  equal(old.load(s, meta).state, 'saved', 'rollback to 0.7.109 still reads a profile saved with a reduced catalogue');
+  equal(old.load(s, meta).data.profiles.global.levels.main, 30);
+  const b = core.load(s, meta); equal(b.data.profiles.global.levels.wall, 29); equal(b.state, 'saved');
 }
 // 4. Schema changes: migrations, failed migrations and newer formats.
 {
@@ -147,7 +150,8 @@ const backupsOf = s => JSON.parse(s.m.get(core.backupKey)).items;
   const s = store({[core.storageKey]: 'damaged text'}, {set: k => k === core.backupKey});
   equal(core.save(s, sample(), meta, {baseline: null}), false, 'no write when the copy cannot be kept');
   equal(s.m.get(core.storageKey), 'damaged text');
-  ok(core.save(s, sample(), meta, {baseline: null, force: true}), 'explicit override after download');
+  equal(core.save(s, sample(), meta, {baseline: null, force: true}), false, 'no override option exists');
+  equal(s.m.get(core.storageKey), 'damaged text');
   const full = store({}, {set: () => true}); equal(core.save(full, sample(), meta), false);
   const lying = store(); lying.setItem = () => {}; equal(core.save(lying, sample(), meta), false);
 }
@@ -157,7 +161,25 @@ const backupsOf = s => JSON.parse(s.m.get(core.backupKey)).items;
   ok(core.keepBackup(s, 'a', 'test')); equal(backupsOf(s).map(x => x.raw), ['a', 'not json']);
   ok(core.keepBackup(s, 'a', 'test')); equal(backupsOf(s).length, 2);
   for (const t of ['b', 'c', 'd']) core.keepBackup(s, t, 'test');
-  equal(backupsOf(s).map(x => x.raw), ['d', 'c', 'b']); equal(core.backups(s).length, 3);
+  equal(backupsOf(s).map(x => x.raw), ['d', 'c', 'b', 'not json'], 'damaged slot is pinned, ordinary copies rotate');
+  // Pinned originals survive any amount of ordinary rotation (e.g. two tabs saving alternately).
+  const churn = store(); core.keepBackup(churn, 'ORIGINAL', 'original');
+  for (let i = 0; i < 20; i++) core.keepBackup(churn, 'save' + i, 'overwrite');
+  ok(core.backups(churn).some(x => x.raw === 'ORIGINAL')); equal(core.backups(churn).length, 4);
+  // A full quota never rewrites the list with fewer copies.
+  const tight = store({}, {set: (k, v) => k === core.backupKey && JSON.parse(v).items.length > 1});
+  ok(core.keepBackup(tight, 'ORIGINAL', 'original'));
+  equal(core.keepBackup(tight, 'other', 'overwrite'), false); equal(core.backups(tight).map(x => x.raw), ['ORIGINAL']);
+  tight.m.set(core.storageKey, 'other');
+  equal(core.save(tight, sample(), meta, {baseline: null}), false); equal(tight.m.get(core.storageKey), 'other');
+  // Valid but non-canonical text (extra fields) is copied before the first write.
+  const extra = store({[core.storageKey]: JSON.stringify({...sample(), note: 'keep me', profiles: {...sample().profiles, cn: {x: 1}}})});
+  const le = core.load(extra, meta); equal(le.state, 'saved'); equal(le.baseline, null);
+  ok(core.save(extra, le.data, meta, {baseline: le.baseline})); ok(core.backups(extra)[0].raw.includes('keep me'));
+  // Missing blocks are damage, not "new fields".
+  for (const mutate of [x => { delete x.profiles.global.levels; }, x => { delete x.profiles.v3; }, x => { delete x.profiles.global.stock; }]) {
+    const bad = sample(); mutate(bad); equal(core.inspect(JSON.stringify(bad), meta).kind, 'repaired');
+  }
   const tab = store(); const first = core.load(tab, meta); ok(core.save(tab, sample(), meta, {baseline: first.baseline}));
   const mine = core.serialize(sample(), meta), other = sample(); other.profiles.global.stock[0] = '42';
   ok(core.save(tab, other, meta, {baseline: mine}));
@@ -219,8 +241,9 @@ for (const code of languages) {
   const s = store({[core.storageKey]: '{broken'}), view = mount(code, s);
   downloads.length = 0;
   view.buttons(words[code].downloadOriginal)[0].onclick(); equal(downloads.length, 1); ok(downloads[0].includes('original'));
+  ok(view.all().some(e => e.tag === 'textarea' && e.value === '{broken'), 'original text shown for manual copy');
   view.buttons(words[code].resume)[0].onclick();
-  equal(view.status().textContent, words[code].saved); equal(core.backups(s)[0].raw, '{broken'); equal(core.backups(s)[0].reason, 'recovery');
+  equal(view.status().textContent, words[code].saved); equal(core.backups(s)[0].raw, '{broken'); equal(core.backups(s)[0].reason, 'original');
   equal(view.buttons(words[code].resume).length, 0);
   // Restore the previous copy: it is damaged, so the player is told and nothing changes.
   const current = s.m.get(core.storageKey);
@@ -243,7 +266,21 @@ for (const code of languages) {
   v3.buttons(words[code].resume)[0].onclick();
   equal(v3.status().textContent, words[code].backupFailed); equal(s3.m.get(core.storageKey), '{broken');
   equal(v3.buttons(words[code].resume).length, 1);
-  screens += 3;
+  equal(v3.status().className.includes('warn'), true);
+  // Failed import while blocked: the recovery panel stays.
+  const seeded = JSON.stringify({format: 'aoz-city-profile-backups', items: [{at: '2026-11-28T10:00:00Z', reason: 'overwrite', raw: JSON.stringify(sample())}]});
+  const s4 = store({[core.storageKey]: '{broken', [core.backupKey]: seeded}, {set: () => true}), v4 = mount(code, s4);
+  v4.buttons(words[code].restorePrevious)[0].onclick(); v4.buttons(words[code].apply)[0].onclick();
+  equal(v4.status().textContent, words[code].saveError); equal(s4.m.get(core.storageKey), '{broken');
+  equal(v4.buttons(words[code].downloadOriginal).length, 1); equal(v4.buttons(words[code].resume).length, 1);
+  const f4 = v4.stock(2); f4.value = '3'; f4.oninput(); equal(s4.m.get(core.storageKey), '{broken');
+  // Repaired profile whose copy cannot be kept: edits fail, the original stays downloadable.
+  const damaged = sample(); damaged.profiles.global.levels.wall = 'x';
+  const s5 = store({[core.storageKey]: JSON.stringify(damaged)}, {set: k => k === core.backupKey}), v5 = mount(code, s5);
+  const f5 = v5.stock(1); f5.value = '8'; f5.oninput();
+  equal(v5.status().textContent, words[code].saveError); equal(s5.m.get(core.storageKey), JSON.stringify(damaged));
+  equal(v5.buttons(words[code].downloadOriginal).length, 1); equal(v5.buttons(words[code].resume).length, 0);
+  screens += 5;
 }
 // Arabic copies keep right-to-left text and Western digits are only used in data.
 for (const key of ['upgraded', 'repaired', 'newer', 'storageError', 'backupFailed', 'blocked', 'resume', 'resumeHint', 'previous', 'previousInvalid']) {
