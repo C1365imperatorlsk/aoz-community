@@ -2,7 +2,10 @@ const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage}) {
     const loaded = CityProfile.load(storage, meta);
-    let data = loaded.data, status = loaded.state, pending = null, fileRequest = 0;
+    // writable is false while a stored profile could not be read safely: nothing is written until the player chooses.
+    let data = loaded.data, status = loaded.state, writable = loaded.writable, baseline = loaded.baseline, pending = null, fileRequest = 0;
+    let rawDownloaded = false;
+    const original = loaded.raw;
     const node = (tag, cls, text) => {
       const el = document.createElement(tag);
       if (cls) el.className = cls;
@@ -12,17 +15,50 @@ const CityProfileUI = (() => {
     const w = () => cityProfileWords[lang()] || cityProfileWords.en;
     const profile = () => data.profiles[data.version];
     let saveLabel, result, transfer, textArea, message;
+    const statusKeys = {saved: 'saved', new: 'fresh', upgraded: 'upgraded', repaired: 'repaired', loadError: 'loadError', newer: 'newer', storageError: 'storageError', backupFailed: 'backupFailed'};
+    const warnings = ['repaired', 'loadError', 'newer', 'storageError', 'backupFailed', 'saveError'];
     function button(text, action) {
       const b = node('button', 'cpButton', text); b.type = 'button'; b.onclick = action; return b;
     }
     function labelStatus() {
-      saveLabel.textContent = w()[status === 'saved' ? 'saved' : status === 'new' ? 'fresh' : status === 'loadError' ? 'loadError' : 'saveError'];
-      saveLabel.className = 'cpStatus' + (status.endsWith('Error') ? ' warn' : '');
+      saveLabel.textContent = w()[statusKeys[status] || 'saveError'];
+      saveLabel.className = 'cpStatus' + (warnings.includes(status) ? ' warn' : '');
     }
-    function save() {
+    function save(options = {}) {
       pending = null; fileRequest++; transfer?.replaceChildren();
-      status = CityProfile.save(storage, data, meta) ? 'saved' : 'saveError';
+      if (!writable) { labelStatus(); return false; }
+      const ok = CityProfile.save(storage, data, meta, {baseline, ...options});
+      if (ok) baseline = CityProfile.serialize(data, meta);
+      status = ok ? 'saved' : 'saveError';
       labelStatus();
+      return ok;
+    }
+    function fileName(kind) { return 'AOZ-my-city-' + kind + new Date().toISOString().slice(0, 10) + '.json'; }
+    function offer(text, name) {
+      const url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
+      const a = node('a'); a.href = url; a.download = name;
+      root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+    function stamp(at) {
+      const date = at ? new Date(at) : null;
+      if (!date || Number.isNaN(date.getTime())) return '—';
+      try { return new Intl.DateTimeFormat(lang() === 'zh' ? 'zh-Hant' : lang(), {dateStyle: 'medium', timeStyle: 'short'}).format(date); }
+      catch { return date.toISOString().slice(0, 16).replace('T', ' '); }
+    }
+    // Explicit recovery after a profile could not be read: the original text is kept before anything is written.
+    function resume() {
+      writable = true;
+      if (!save({force: rawDownloaded, reason: 'recovery'})) { writable = false; status = 'backupFailed'; }
+      render();
+    }
+    function recovery(section) {
+      if (writable || !original || !['loadError', 'newer', 'backupFailed'].includes(status)) return;
+      const box = node('div', 'cpNotice cpRecovery'); box.setAttribute('role', 'alert');
+      box.append(node('p', '', w().blocked));
+      const actions = node('div', 'cpActions');
+      actions.append(button(w().downloadOriginal, () => { offer(original, fileName('original-')); rawDownloaded = true; }), button(w().resume, resume));
+      box.append(actions, node('p', 'cpHint', w().resumeHint));
+      section.append(box);
     }
     function select(parent, title, key, values, value, onChange) {
       const label = node('label', 'cpField', title), input = node('select');
@@ -83,10 +119,32 @@ const CityProfileUI = (() => {
       }), message);
     }
     function download() {
-      const url = URL.createObjectURL(new Blob([backupText()], {type: 'application/json'}));
-      const a = node('a'); a.href = url; a.download = 'AOZ-my-city-' + new Date().toISOString().slice(0, 10) + '.json';
-      root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      offer(backupText(), fileName(''));
       showText();
+    }
+    function offerReplacement(imported, done) {
+      pending = imported; transfer.append(node('p', '', w().importReady));
+      const actions = node('div', 'cpActions');
+      actions.append(button(w().apply, () => {
+        if (!pending) return;
+        const previous = {data, writable};
+        data = pending; writable = true;
+        // The profile being replaced is kept as a local copy first.
+        if (!save({backup: true, reason: done})) { data = previous.data; writable = previous.writable; }
+        render();
+        if (status === 'saved') { message.textContent = w().imported; message.closest('details').open = true; }
+      }), button(w().cancel, () => { pending = null; fileRequest++; transfer.replaceChildren(); }));
+      transfer.append(actions);
+    }
+    function restorePrevious(item) {
+      ++fileRequest; pending = null; transfer.replaceChildren();
+      const checked = CityProfile.inspect(item.raw, meta);
+      if (!['valid', 'upgraded', 'repaired'].includes(checked.kind)) {
+        transfer.append(node('p', 'warn', w().previousInvalid));
+        return;
+      }
+      if (checked.kind === 'repaired') transfer.append(node('p', 'warn', w().repaired));
+      offerReplacement(checked.data, 'restore');
     }
     async function importFile(file) {
       const request = ++fileRequest; pending = null; transfer.replaceChildren();
@@ -94,14 +152,7 @@ const CityProfileUI = (() => {
         if (!file || file.size > 100000) throw new Error('city-size');
         const imported = CityProfile.parse(await file.text(), meta);
         if (request !== fileRequest) return;
-        pending = imported; transfer.append(node('p', '', w().importReady));
-        const actions = node('div', 'cpActions');
-        actions.append(button(w().apply, () => {
-          if (!pending) return;
-          data = pending; save(); render();
-          if (status === 'saved') { message.textContent = w().imported; message.closest('details').open = true; }
-        }), button(w().cancel, () => { pending = null; fileRequest++; transfer.replaceChildren(); }));
-        transfer.append(actions);
+        offerReplacement(imported, 'import');
       } catch {
         if (request === fileRequest) transfer.append(node('p', 'warn', w().importInvalid));
       }
@@ -119,6 +170,7 @@ const CityProfileUI = (() => {
       }
       section.append(games);
       saveLabel = node('p', 'cpStatus'); saveLabel.setAttribute('role', 'status'); section.append(saveLabel); labelStatus();
+      recovery(section);
       section.append(node('p', 'cpHint', words.local));
       if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
       const hall = node('div', 'cpFields');
@@ -160,6 +212,12 @@ const CityProfileUI = (() => {
       file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
       file.onchange = () => { const selected = file.files[0]; file.value = ''; if (selected) importFile(selected); };
       actions.append(button(words.export, download), button(words.showCopy, showText), button(words.import, () => file.click()));
+      const previous = CityProfile.backups(storage)[0];
+      if (previous) {
+        const line = node('p', 'cpHint', words.previous + ' '), when = node('bdi', '', stamp(previous.at));
+        line.append(when); backup.append(line);
+        actions.append(button(words.restorePrevious, () => restorePrevious(previous)), button(words.downloadPrevious, () => offer(previous.raw, fileName('previous-'))));
+      }
       transfer = node('div', 'cpImport'); message = node('p', 'cpHint'); message.setAttribute('role', 'status');
       backup.append(actions, file, transfer, message); section.append(backup);
       root.replaceChildren(section);

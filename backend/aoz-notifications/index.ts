@@ -47,8 +47,9 @@ Deno.serve(async(req:Request)=>{
   };
   const rpc=(name:string,args={})=>rest("rpc/"+name,"POST",args);
   const read=async(target=id)=>(await rest("aoz_subscribers?telegram_id=eq."+target+"&select=language,v3,v1,global_codes,news,blocked_at,consent_at"))[0]||null;
-  const o=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,test_status"))[0];
-  const owner=!!o&&String(o.telegram_id)===id&&o.test_status==="sent";
+  // Administrative access is a separate flag; delivery test results never grant or revoke it.
+  const o=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled"))[0];
+  const owner=!!o&&String(o.telegram_id)===id&&o.admin_enabled===true;
   const prefs=async()=>{const x=await read();return x?{language:x.language,v3:x.v3,v1:x.v1,global_codes:x.global_codes,news:x.news,blocked:!!x.blocked_at}:null};
   if(b.action==="status")return reply({ok:true,owner,preferences:await prefs()});
   if(b.action==="save"){

@@ -39,8 +39,9 @@ Deno.serve(async(req:Request)=>{
    if(!r.ok){console.warn("board_db",method,r.status);throw Error("db")}
    const t=await r.text();return t?JSON.parse(t):null
   };
-  const owner=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,test_status"))[0];
-  const allowed=!!owner&&String(owner.telegram_id)===id&&owner.test_status==="sent";
+  // Administrative access is a separate flag; delivery test results never grant or revoke it.
+  const owner=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled"))[0];
+  const allowed=!!owner&&String(owner.telegram_id)===id&&owner.admin_enabled===true;
   if(b.action==="access")return reply({ok:true,allowed});
   if(!allowed)return reply({ok:false,error:"owner_only"},403);
   const path=(i:string)=>"aoz_board_listings?id=eq."+i+"&author_id=eq."+id;

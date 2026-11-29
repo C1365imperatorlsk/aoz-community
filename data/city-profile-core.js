@@ -2,59 +2,187 @@
 const CityProfile = (() => {
   'use strict';
   const storageKey = 'aozMyCity_v1';
+  // Copies of stored texts are kept here before anything replaces them. Older app versions ignore this key.
+  const backupKey = 'aozMyCity_v1_backups';
+  // Current data schema. The stored format is unchanged from 0.7.107, so rolling back the app stays safe.
+  const schema = 1;
+  // Upgrade steps for future formats: {n: value => value with schema n + 1}. Each step must not drop fields.
+  const migrations = Object.freeze({});
+  const maxText = 100000, maxBackups = 3;
   const games = ['global', 'v3'];
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const record = o => o !== null && typeof o === 'object' && !Array.isArray(o);
+  const clone = value => JSON.parse(JSON.stringify(value));
   function emptyProfile(meta) {
     return {levels: Object.fromEntries(Object.keys(meta).map(k => [k, null])), target: 1, stock: Array(6).fill('')};
   }
-  function empty(meta) {
-    return {format: 'aoz-city-profile', schema: 1, version: 'global', profiles: Object.fromEntries(games.map(g => [g, emptyProfile(meta)]))};
+  function empty(meta, version = schema) {
+    return {format: 'aoz-city-profile', schema: version, version: 'global', profiles: Object.fromEntries(games.map(g => [g, emptyProfile(meta)]))};
   }
   function validLevel(k, n, meta) {
     return own(meta, k) && Number.isInteger(n) && n >= (k === 'main' ? 1 : 0) && n <= meta[k].max && (k !== 'workshop' || n === 0 || n >= 13);
   }
   function validStock(n) { return typeof n === 'string' && /^(?:\d{1,15})?$/.test(n); }
-  function validate(value, meta) {
-    if (!record(value) || value.format !== 'aoz-city-profile' || value.schema !== 1 || !games.includes(value.version) || !record(value.profiles)) throw new Error('city-format');
-    const out = empty(meta);
+  // Levels of buildings that the current catalogue does not know are kept untouched instead of being dropped.
+  const validRetained = n => n === null || (Number.isInteger(n) && n >= 0 && n <= 999);
+  function retainedLevels(p, meta) {
+    const out = {};
+    const add = (k, n) => { if (!own(meta, k) && /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(k) && validRetained(n) && Object.keys(out).length < 64) out[k] = n; };
+    if (record(p.retained)) for (const [k, n] of Object.entries(p.retained)) add(k, n);
+    if (record(p.levels)) for (const [k, n] of Object.entries(p.levels)) add(k, n);
+    return out;
+  }
+  function attachRetained(target, retained) { if (Object.keys(retained).length) target.retained = retained; }
+  function validate(value, meta, expected = schema) {
+    if (!record(value) || value.format !== 'aoz-city-profile' || value.schema !== expected || !games.includes(value.version) || !record(value.profiles)) throw new Error('city-format');
+    const out = empty(meta, expected);
     out.version = value.version;
     for (const game of games) {
       const p = own(value.profiles, game) && value.profiles[game];
       if (!record(p) || !record(p.levels) || !Array.isArray(p.stock) || p.stock.length !== 6 || !p.stock.every(validStock) || !Number.isInteger(p.target) || p.target < 1 || p.target > meta.main.max) throw new Error('city-profile');
+      // A building that returns to the catalogue gets its retained level back.
+      const levels = record(p.retained) ? {...p.retained, ...p.levels} : p.levels;
       for (const k of Object.keys(meta)) {
-        if (!own(p.levels, k)) throw new Error('city-levels');
-        const n = p.levels[k];
+        if (!own(levels, k)) throw new Error('city-levels');
+        const n = levels[k];
         if (n !== null && !validLevel(k, n, meta)) throw new Error('city-level');
         out.profiles[game].levels[k] = n;
       }
       if (p.levels.main !== null && p.target < p.levels.main) throw new Error('city-target');
       out.profiles[game].target = p.target;
       out.profiles[game].stock = [...p.stock];
+      attachRetained(out.profiles[game], retainedLevels(p, meta));
     }
     return out;
   }
+  // Field-by-field recovery. Missing fields (for example a newly added building) are not counted as lost.
+  function salvage(value, meta, expected) {
+    const out = empty(meta, expected);
+    let lost = 0;
+    if (games.includes(value.version)) out.version = value.version; else lost++;
+    const profiles = record(value.profiles) ? value.profiles : (lost++, {});
+    for (const game of games) {
+      const p = own(profiles, game) ? profiles[game] : undefined, target = out.profiles[game];
+      if (!record(p)) { if (p !== undefined) lost++; continue; }
+      const stored = record(p.levels) ? p.levels : (p.levels !== undefined && lost++, {});
+      const levels = record(p.retained) ? {...p.retained, ...stored} : stored;
+      for (const k of Object.keys(meta)) {
+        if (!own(levels, k)) continue;
+        const n = levels[k];
+        if (n === null || validLevel(k, n, meta)) target.levels[k] = n; else lost++;
+      }
+      if (Array.isArray(p.stock)) p.stock.forEach((n, i) => { if (i < 6 && validStock(n)) target.stock[i] = n; else lost++; });
+      else if (p.stock !== undefined) lost++;
+      const main = target.levels.main;
+      if (Number.isInteger(p.target) && p.target >= 1 && p.target <= meta.main.max && (main === null || p.target >= main)) target.target = p.target;
+      else { if (p.target !== undefined) lost++; target.target = main === null ? 1 : Math.min(meta.main.max, main + 1); }
+      attachRetained(target, retainedLevels({levels: stored, retained: p.retained}, meta));
+    }
+    return {data: out, lost};
+  }
+  function migrate(value, target, steps) {
+    let current = value;
+    for (let n = current.schema; n < target; n++) {
+      const step = steps[n];
+      if (typeof step !== 'function') throw new Error('city-migration');
+      current = step(clone(current));
+      if (!record(current) || current.format !== 'aoz-city-profile' || current.schema !== n + 1) throw new Error('city-migration');
+    }
+    return current;
+  }
+  /* Classifies a stored text without changing storage.
+     valid: exact current format; upgraded: readable after migration or with newly added fields;
+     repaired: some stored values were invalid and reset; newer: written by a later app version; unreadable. */
+  function inspect(raw, meta, options = {}) {
+    const target = options.schema ?? schema, steps = options.migrations ?? migrations;
+    let value;
+    try {
+      if (typeof raw !== 'string' || raw.length > maxText) throw new Error('city-size');
+      value = JSON.parse(raw);
+    } catch { return {kind: 'unreadable'}; }
+    if (!record(value) || value.format !== 'aoz-city-profile' || !Number.isInteger(value.schema) || value.schema < 1) return {kind: 'unreadable'};
+    if (value.schema > target) {
+      // Shown for reference only; the caller must not save over it automatically.
+      let data = null;
+      try { data = salvage(value, meta, target).data; } catch {}
+      return {kind: 'newer', data};
+    }
+    let migrated = false;
+    if (value.schema < target) {
+      try { value = migrate(value, target, steps); migrated = true; } catch { return {kind: 'unreadable'}; }
+    }
+    try { return {kind: migrated ? 'upgraded' : 'valid', data: validate(value, meta, target), lost: 0}; } catch {}
+    try {
+      const {data, lost} = salvage(value, meta, target);
+      validate(data, meta, target);
+      return {kind: lost ? 'repaired' : 'upgraded', data, lost};
+    } catch { return {kind: 'unreadable'}; }
+  }
   function parse(text, meta) {
-    if (typeof text !== 'string' || text.length > 100000) throw new Error('city-size');
+    if (typeof text !== 'string' || text.length > maxText) throw new Error('city-size');
     return validate(JSON.parse(text), meta);
   }
-  function load(storage, meta) {
-    const data = empty(meta);
+  function serialize(data, meta) { return JSON.stringify(validate(data, meta)); }
+  function readBackups(storage) {
+    const text = storage.getItem(backupKey);
+    if (text === null) return [];
     try {
-      const raw = storage.getItem(storageKey);
-      if (raw !== null) return {data: parse(raw, meta), state: 'saved'};
-      // Only actual inventory entries are reused. A calculator range is not a city level.
-      const legacy = JSON.parse(storage.getItem('aozCityCenter_v1') || 'null');
-      for (const game of games) {
-        const values = legacy?.inventory?.[game];
-        if (Array.isArray(values)) data.profiles[game].stock = Array.from({length: 6}, (_, i) => validStock(values[i]) ? values[i] : '');
+      const value = JSON.parse(text);
+      if (record(value) && value.format === 'aoz-city-profile-backups' && Array.isArray(value.items)) {
+        return value.items.filter(x => record(x) && typeof x.raw === 'string').map(x => ({at: typeof x.at === 'string' ? x.at : null, reason: typeof x.reason === 'string' ? x.reason : 'unknown', raw: x.raw}));
       }
-      return {data, state: 'new'};
-    } catch { return {data, state: 'loadError'}; }
+    } catch {}
+    // An unreadable backup slot is itself kept as one entry, never discarded silently.
+    return [{at: null, reason: 'unknown', raw: text}];
   }
-  function save(storage, data, meta) {
+  function backups(storage) { try { return readBackups(storage); } catch { return []; } }
+  function keepBackup(storage, raw, reason) {
     try {
-      const text = JSON.stringify(validate(data, meta));
+      const items = readBackups(storage);
+      if (items.some(x => x.raw === raw)) return true;
+      const entry = {at: new Date().toISOString(), reason, raw};
+      for (const list of [[entry, ...items].slice(0, maxBackups), [entry]]) {
+        const text = JSON.stringify({format: 'aoz-city-profile-backups', items: list});
+        try { storage.setItem(backupKey, text); if (storage.getItem(backupKey) === text) return true; } catch {}
+      }
+    } catch {}
+    return false;
+  }
+  function load(storage, meta, options) {
+    const data = empty(meta);
+    let raw;
+    try { raw = storage.getItem(storageKey); } catch { return {data, state: 'storageError', writable: false, baseline: null, raw: null}; }
+    if (raw === null) {
+      try {
+        // Only actual inventory entries are reused. A calculator range is not a city level.
+        const legacy = JSON.parse(storage.getItem('aozCityCenter_v1') || 'null');
+        for (const game of games) {
+          const values = legacy?.inventory?.[game];
+          if (Array.isArray(values)) data.profiles[game].stock = Array.from({length: 6}, (_, i) => validStock(values[i]) ? values[i] : '');
+        }
+      } catch {}
+      return {data, state: 'new', writable: true, baseline: null, raw: null};
+    }
+    const result = inspect(raw, meta, options);
+    if (result.kind === 'valid') return {data: result.data, state: 'saved', writable: true, baseline: raw, raw};
+    if (result.kind === 'upgraded' || result.kind === 'repaired') {
+      // baseline stays null: the first save keeps a verified copy of the original text before writing.
+      return {data: result.data, state: result.kind, writable: true, baseline: null, raw, lost: result.lost};
+    }
+    if (result.kind === 'newer') return {data: result.data || data, state: 'newer', writable: false, baseline: null, raw};
+    return {data, state: 'loadError', writable: false, baseline: null, raw};
+  }
+  /* Never replaces a stored text that this page has not written or read as valid without first keeping a
+     verified copy of it. options.baseline: text last read or written; options.backup: always keep a copy
+     (import or restore); options.force: write even if the copy failed (only after an explicit download). */
+  function save(storage, data, meta, options = {}) {
+    let text;
+    try { text = serialize(data, meta); } catch { return false; }
+    try {
+      const current = storage.getItem(storageKey);
+      if (current !== null && current !== text && (options.backup || current !== options.baseline)) {
+        if (!keepBackup(storage, current, options.reason || 'overwrite') && !options.force) return false;
+      }
       storage.setItem(storageKey, text);
       return storage.getItem(storageKey) === text;
     } catch { return false; }
@@ -90,5 +218,5 @@ const CityProfile = (() => {
       return {cost, have, missing: cost === 0 ? 0 : have === null ? null : Math.max(0, cost - have)};
     });
   }
-  return Object.freeze({storageKey, games, empty, validate, parse, load, save, setLevel, normalizeStock, estimate, budget});
+  return Object.freeze({storageKey, backupKey, schema, games, empty, validate, inspect, parse, serialize, load, save, backups, keepBackup, setLevel, normalizeStock, estimate, budget});
 })();

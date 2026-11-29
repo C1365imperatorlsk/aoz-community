@@ -16,6 +16,11 @@ const cityProfileWords = {
     v3: 'Для China V3 используются общие справочные значения. Отдельная проверка этой версии ещё не завершена.',
     backup: 'Резервная копия профилей', export: 'Скачать копию', showCopy: 'Показать текст копии', copy: 'Копировать', copied: 'Скопировано', copyManual: 'Выделите текст и скопируйте его вручную.',
     import: 'Загрузить копию', importInvalid: 'Не удалось прочитать копию. Нужен корректный файл профилей AOZ Community Hub.',
+    upgraded: "Профиль загружен. Новые поля отмечены как «Не указано».", repaired: "Часть сохранённых значений повреждена и сброшена на «Не указано». Перед следующим сохранением исходная запись будет сохранена в резервной копии на этом устройстве.", newer: "Профиль сохранён более новой версией приложения. Чтобы не потерять данные, изменения здесь не сохраняются. Обновите приложение.",
+    storageError: "Хранилище браузера недоступно. Изменения не будут сохранены; сохраните резервную копию профилей.", backupFailed: "Не удалось сохранить копию исходных данных, поэтому профиль не изменён. Скачайте исходные данные и повторите.", blocked: "Изменения не сохраняются, пока вы не выберете действие.",
+    downloadOriginal: "Скачать исходные данные", resume: "Продолжить и сохранять изменения", resumeHint: "Перед первой записью исходные данные будут сохранены в резервной копии на этом устройстве.",
+    previous: "Предыдущая копия на этом устройстве:", restorePrevious: "Восстановить предыдущую копию", downloadPrevious: "Скачать предыдущую копию",
+    previousInvalid: "Предыдущую копию не удалось проверить. Её можно скачать.",
     importReady: 'Копия проверена. Применение заменит оба профиля Global и China V3 на этом устройстве.', apply: 'Заменить профили', cancel: 'Отмена', imported: 'Профили восстановлены', backupText: 'Текст резервной копии'
   },
   en: {
@@ -35,6 +40,11 @@ const cityProfileWords = {
     v3: 'China V3 uses shared reference values. Separate verification for this version is not complete.',
     backup: 'Profile backup', export: 'Download backup', showCopy: 'Show backup text', copy: 'Copy', copied: 'Copied', copyManual: 'Select the text and copy it manually.',
     import: 'Load backup', importInvalid: 'Unable to read the backup. Choose a valid AOZ Community Hub profile file.',
+    upgraded: "Profile loaded. New fields are marked as “Not specified”.", repaired: "Some saved values were damaged and reset to “Not specified”. Before the next save, the original record will be kept as a backup on this device.", newer: "This profile was saved by a newer app version. To avoid losing data, changes are not saved here. Update the app.",
+    storageError: "Browser storage is unavailable. Changes will not be saved; save a profile backup.", backupFailed: "Unable to keep a copy of the original data, so the profile was not changed. Download the original data and try again.", blocked: "Changes are not saved until you choose an action.",
+    downloadOriginal: "Download original data", resume: "Continue and save changes", resumeHint: "Before the first write, the original data will be kept as a backup on this device.",
+    previous: "Previous copy on this device:", restorePrevious: "Restore previous copy", downloadPrevious: "Download previous copy",
+    previousInvalid: "The previous copy could not be verified. You can download it.",
     importReady: 'Backup checked. Applying it will replace both Global and China V3 profiles on this device.', apply: 'Replace profiles', cancel: 'Cancel', imported: 'Profiles restored', backupText: 'Backup text'
   },
   es: {
@@ -54,6 +64,11 @@ const cityProfileWords = {
     v3: 'China V3 usa valores de referencia compartidos. Su verificación independiente aún no ha finalizado.',
     backup: 'Copia de los perfiles', export: 'Descargar copia', showCopy: 'Mostrar texto de la copia', copy: 'Copiar', copied: 'Copiado', copyManual: 'Selecciona el texto y cópialo manualmente.',
     import: 'Cargar copia', importInvalid: 'No se pudo leer la copia. Elige un archivo de perfiles válido de AOZ Community Hub.',
+    upgraded: "Perfil cargado. Los campos nuevos aparecen como «Sin indicar».", repaired: "Algunos valores guardados estaban dañados y se han restablecido a «Sin indicar». Antes del próximo guardado, el registro original se conservará como copia en este dispositivo.", newer: "Este perfil se guardó con una versión más reciente de la aplicación. Para no perder datos, aquí no se guardan los cambios. Actualiza la aplicación.",
+    storageError: "El almacenamiento del navegador no está disponible. Los cambios no se guardarán; guarda una copia de los perfiles.", backupFailed: "No se pudo conservar una copia de los datos originales, así que el perfil no se ha modificado. Descarga los datos originales e inténtalo de nuevo.", blocked: "Los cambios no se guardan hasta que elijas una acción.",
+    downloadOriginal: "Descargar datos originales", resume: "Continuar y guardar cambios", resumeHint: "Antes de la primera escritura, los datos originales se conservarán como copia en este dispositivo.",
+    previous: "Copia anterior en este dispositivo:", restorePrevious: "Restaurar copia anterior", downloadPrevious: "Descargar copia anterior",
+    previousInvalid: "No se pudo verificar la copia anterior. Puedes descargarla.",
     importReady: 'Copia verificada. Aplicarla sustituirá ambos perfiles Global y China V3 de este dispositivo.', apply: 'Sustituir perfiles', cancel: 'Cancelar', imported: 'Perfiles restaurados', backupText: 'Texto de la copia'
   },
   vi: {
@@ -73,6 +88,11 @@ const cityProfileWords = {
     v3: 'China V3 dùng giá trị tham khảo chung. Chưa hoàn tất kiểm chứng riêng cho phiên bản này.',
     backup: 'Bản sao hồ sơ', export: 'Tải bản sao', showCopy: 'Hiện nội dung bản sao', copy: 'Sao chép', copied: 'Đã sao chép', copyManual: 'Chọn nội dung và sao chép thủ công.',
     import: 'Nạp bản sao', importInvalid: 'Không thể đọc bản sao. Chọn tệp hồ sơ AOZ Community Hub hợp lệ.',
+    upgraded: "Đã tải hồ sơ. Các mục mới được đánh dấu là “Chưa nhập”.", repaired: "Một số giá trị đã lưu bị hỏng và được đặt lại thành “Chưa nhập”. Trước lần lưu tiếp theo, bản ghi gốc sẽ được giữ làm bản sao trên thiết bị này.", newer: "Hồ sơ này được lưu bởi phiên bản ứng dụng mới hơn. Để tránh mất dữ liệu, thay đổi sẽ không được lưu tại đây. Hãy cập nhật ứng dụng.",
+    storageError: "Bộ nhớ trình duyệt không khả dụng. Thay đổi sẽ không được lưu; hãy lưu bản sao hồ sơ.", backupFailed: "Không thể giữ bản sao dữ liệu gốc nên hồ sơ chưa bị thay đổi. Hãy tải dữ liệu gốc và thử lại.", blocked: "Thay đổi sẽ không được lưu cho đến khi bạn chọn một thao tác.",
+    downloadOriginal: "Tải dữ liệu gốc", resume: "Tiếp tục và lưu thay đổi", resumeHint: "Trước lần ghi đầu tiên, dữ liệu gốc sẽ được giữ làm bản sao trên thiết bị này.",
+    previous: "Bản sao trước đó trên thiết bị này:", restorePrevious: "Khôi phục bản sao trước đó", downloadPrevious: "Tải bản sao trước đó",
+    previousInvalid: "Không thể kiểm tra bản sao trước đó. Bạn có thể tải nó xuống.",
     importReady: 'Đã kiểm tra bản sao. Áp dụng sẽ thay cả hai hồ sơ Global và China V3 trên thiết bị này.', apply: 'Thay hồ sơ', cancel: 'Hủy', imported: 'Đã khôi phục hồ sơ', backupText: 'Nội dung bản sao'
   },
   ar: {
@@ -92,6 +112,11 @@ const cityProfileWords = {
     v3: 'تستخدم China V3 قيمًا مرجعية مشتركة. لم يكتمل التحقق المنفصل لهذه النسخة.',
     backup: 'نسخة احتياطية للملفات', export: 'تنزيل نسخة', showCopy: 'إظهار نص النسخة', copy: 'نسخ', copied: 'تم النسخ', copyManual: 'حدد النص وانسخه يدويًا.',
     import: 'تحميل نسخة', importInvalid: 'تعذرت قراءة النسخة. اختر ملفًا صالحًا لملفات AOZ Community Hub.',
+    upgraded: "تم تحميل الملف. الحقول الجديدة معلّمة بـ«غير محدد».", repaired: "تلفت بعض القيم المحفوظة وأُعيد تعيينها إلى «غير محدد». قبل الحفظ التالي، سيُحتفظ بالسجل الأصلي كنسخة احتياطية على هذا الجهاز.", newer: "حُفظ هذا الملف بإصدار أحدث من التطبيق. لتجنب فقدان البيانات، لا تُحفظ التغييرات هنا. حدّث التطبيق.",
+    storageError: "تخزين المتصفح غير متاح. لن تُحفظ التغييرات؛ احفظ نسخة احتياطية للملفات.", backupFailed: "تعذر الاحتفاظ بنسخة من البيانات الأصلية، لذلك لم يتغير الملف. نزّل البيانات الأصلية ثم أعد المحاولة.", blocked: "لا تُحفظ التغييرات حتى تختار إجراءً.",
+    downloadOriginal: "تنزيل البيانات الأصلية", resume: "المتابعة وحفظ التغييرات", resumeHint: "قبل أول كتابة، سيُحتفظ بالبيانات الأصلية كنسخة احتياطية على هذا الجهاز.",
+    previous: "النسخة السابقة على هذا الجهاز:", restorePrevious: "استعادة النسخة السابقة", downloadPrevious: "تنزيل النسخة السابقة",
+    previousInvalid: "تعذر التحقق من النسخة السابقة. يمكنك تنزيلها.",
     importReady: 'تم فحص النسخة. سيؤدي تطبيقها إلى استبدال ملفي Global وChina V3 على هذا الجهاز.', apply: 'استبدال الملفات', cancel: 'إلغاء', imported: 'تمت استعادة الملفات', backupText: 'نص النسخة الاحتياطية'
   },
   zh: {
@@ -111,6 +136,11 @@ const cityProfileWords = {
     v3: 'China V3使用共用參考數值，此版本的獨立核對尚未完成。',
     backup: '城市資料備份', export: '下載備份', showCopy: '顯示備份文字', copy: '複製', copied: '已複製', copyManual: '請選取文字並手動複製。',
     import: '載入備份', importInvalid: '無法讀取備份，請選擇有效的AOZ Community Hub城市資料檔案。',
+    upgraded: "資料已載入。新增欄位標示為「未填寫」。", repaired: "部分已儲存的數值已損壞，已重設為「未填寫」。下次儲存前，原始記錄會作為備份保留在此裝置上。", newer: "此資料由較新版本的應用程式儲存。為避免資料遺失，此處不會儲存變更。請更新應用程式。",
+    storageError: "無法使用瀏覽器儲存空間。變更不會被儲存，請儲存資料備份。", backupFailed: "無法保留原始資料的副本，因此資料未被變更。請下載原始資料後再試一次。", blocked: "在你選擇操作前，變更不會被儲存。",
+    downloadOriginal: "下載原始資料", resume: "繼續並儲存變更", resumeHint: "首次寫入前，原始資料會作為備份保留在此裝置上。",
+    previous: "此裝置上的上一份副本：", restorePrevious: "還原上一份副本", downloadPrevious: "下載上一份副本",
+    previousInvalid: "無法檢查上一份副本，但可以下載。",
     importReady: '備份已檢查。套用後將取代此裝置上的Global與China V3兩份資料。', apply: '取代城市資料', cancel: '取消', imported: '城市資料已還原', backupText: '備份文字'
   },
   hr: {
@@ -130,6 +160,11 @@ const cityProfileWords = {
     v3: 'China V3 koristi zajedničke referentne vrijednosti. Zasebna provjera ove verzije nije dovršena.',
     backup: 'Sigurnosna kopija profila', export: 'Preuzmi kopiju', showCopy: 'Prikaži tekst kopije', copy: 'Kopiraj', copied: 'Kopirano', copyManual: 'Označi tekst i kopiraj ga ručno.',
     import: 'Učitaj kopiju', importInvalid: 'Kopiju nije moguće pročitati. Odaberi valjanu datoteku profila AOZ Community Hub.',
+    upgraded: "Profil je učitan. Nova polja označena su kao „Nije navedeno”.", repaired: "Neke spremljene vrijednosti bile su oštećene i vraćene na „Nije navedeno”. Prije sljedećeg spremanja izvorni zapis bit će sačuvan kao sigurnosna kopija na ovom uređaju.", newer: "Ovaj je profil spremljen novijom verzijom aplikacije. Kako se podaci ne bi izgubili, promjene se ovdje ne spremaju. Ažuriraj aplikaciju.",
+    storageError: "Pohrana preglednika nije dostupna. Promjene se neće spremiti; spremi sigurnosnu kopiju profila.", backupFailed: "Kopiju izvornih podataka nije bilo moguće sačuvati pa profil nije promijenjen. Preuzmi izvorne podatke i pokušaj ponovno.", blocked: "Promjene se ne spremaju dok ne odabereš radnju.",
+    downloadOriginal: "Preuzmi izvorne podatke", resume: "Nastavi i spremaj promjene", resumeHint: "Prije prvog upisa izvorni podaci bit će sačuvani kao sigurnosna kopija na ovom uređaju.",
+    previous: "Prethodna kopija na ovom uređaju:", restorePrevious: "Vrati prethodnu kopiju", downloadPrevious: "Preuzmi prethodnu kopiju",
+    previousInvalid: "Prethodnu kopiju nije moguće provjeriti. Možeš je preuzeti.",
     importReady: 'Kopija je provjerena. Primjena zamjenjuje oba profila Global i China V3 na ovom uređaju.', apply: 'Zamijeni profile', cancel: 'Odustani', imported: 'Profili vraćeni', backupText: 'Tekst sigurnosne kopije'
   },
   it: {
@@ -149,6 +184,11 @@ const cityProfileWords = {
     v3: 'China V3 usa valori di riferimento condivisi. La verifica separata di questa versione non è ancora completa.',
     backup: 'Copia dei profili', export: 'Scarica copia', showCopy: 'Mostra testo della copia', copy: 'Copia', copied: 'Copiato', copyManual: 'Seleziona il testo e copialo manualmente.',
     import: 'Carica copia', importInvalid: 'Impossibile leggere la copia. Scegli un file di profili AOZ Community Hub valido.',
+    upgraded: "Profilo caricato. I nuovi campi sono indicati come «Non specificato».", repaired: "Alcuni valori salvati erano danneggiati e sono stati reimpostati su «Non specificato». Prima del prossimo salvataggio, il record originale verrà conservato come copia su questo dispositivo.", newer: "Questo profilo è stato salvato da una versione più recente dell’app. Per non perdere dati, qui le modifiche non vengono salvate. Aggiorna l’app.",
+    storageError: "La memoria del browser non è disponibile. Le modifiche non verranno salvate; salva una copia dei profili.", backupFailed: "Impossibile conservare una copia dei dati originali, quindi il profilo non è stato modificato. Scarica i dati originali e riprova.", blocked: "Le modifiche non vengono salvate finché non scegli un’azione.",
+    downloadOriginal: "Scarica dati originali", resume: "Continua e salva le modifiche", resumeHint: "Prima della prima scrittura, i dati originali verranno conservati come copia su questo dispositivo.",
+    previous: "Copia precedente su questo dispositivo:", restorePrevious: "Ripristina copia precedente", downloadPrevious: "Scarica copia precedente",
+    previousInvalid: "Impossibile verificare la copia precedente. Puoi scaricarla.",
     importReady: 'Copia verificata. Applicandola sostituirai entrambi i profili Global e China V3 su questo dispositivo.', apply: 'Sostituisci profili', cancel: 'Annulla', imported: 'Profili ripristinati', backupText: 'Testo della copia'
   }
 };

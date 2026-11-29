@@ -27,10 +27,11 @@ Deno.serve(async(req:Request)=>{
   const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:"invalid"},400);
   const b=JSON.parse(raw);const id=await identity(b.initData,token);
   if(!id)return reply({ok:false,error:"telegram_auth"},401);
-  const ownerResponse=await fetch(base+"/rest/v1/aoz_notification_owner?singleton=eq.true&select=telegram_id,test_status",{headers:{apikey:service,Authorization:"Bearer "+service},signal:AbortSignal.timeout(8000)});
+  // Administrative access is a separate flag; delivery test results never grant or revoke it.
+  const ownerResponse=await fetch(base+"/rest/v1/aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled",{headers:{apikey:service,Authorization:"Bearer "+service},signal:AbortSignal.timeout(8000)});
   if(!ownerResponse.ok)return reply({ok:false,error:"owner_check"},503);
   const owner=(await ownerResponse.json())[0];
-  if(!owner||String(owner.telegram_id)!==id||owner.test_status!=="sent")return reply({ok:false,error:"owner_only"},403);
+  if(!owner||String(owner.telegram_id)!==id||owner.admin_enabled!==true)return reply({ok:false,error:"owner_only"},403);
   if(b.action!=="apply"||b.confirm!==true)return reply({ok:false,error:"confirmation_required"},400);
   const api=async(method:string,payload:object)=>{try{const r=await fetch("https://api.telegram.org/bot"+token+"/"+method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(7000)});const v=await r.json();return r.ok&&v.ok===true?{ok:true,result:v.result}:{ok:false,result:null}}catch{return {ok:false,result:null}}};
   const me=await api("getMe",{});

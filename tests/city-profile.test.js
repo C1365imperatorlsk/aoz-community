@@ -60,7 +60,7 @@ equal(old.getItem(core.storageKey), null);
 const corrupt = mem(); corrupt.setItem(core.storageKey, 'invalid');
 equal(core.load(corrupt, db.names).state, 'loadError'); equal(corrupt.getItem(core.storageKey), 'invalid');
 const denied = {getItem() {throw Error('denied');}, setItem() {throw Error('denied');}};
-equal(core.load(denied, db.names).state, 'loadError'); equal(core.save(denied, d, db.names), false);
+equal(core.load(denied, db.names).state, 'storageError'); equal(core.save(denied, d, db.names), false);
 equal(core.save({getItem: () => null, setItem(){}}, d, db.names), false);
 // Exercise every valid City Hall range against the shared engine and verify actual step costs.
 let ranges = 0;
