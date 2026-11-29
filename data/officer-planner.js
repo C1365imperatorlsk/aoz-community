@@ -145,7 +145,7 @@ function installOfficerPlanner(){
  if([2,10].includes(state.mode))section.append(node('p','epSmall',rules[5]),node('p','epSmall',rules[6]));if(state.mode===4)section.append(node('p','epSmall',rules[6]),node('p','epSmall',rules[3]));if([7,8].includes(state.mode))section.append(node('p','epSmall',rules[4]));if([6,9].includes(state.mode))section.append(node('p','epSmall',rules[3]),node('p','epSmall',rw[5]));root.append(section);}
 
  // Search adapter: reuse the existing catalog and its normal activation flow.
- root.aozSearchEntries=()=>D.roster.map((r,i)=>({title:r[1],aliases:officerHubSearchRU[i]||'',id:r[0]}));
- root.aozSearchOpen=id=>{if(!D.roster.some(r=>r[0]===id))return false;catalogScroll=0;activate(id);state.mode=-1;render();top();return true};
+ root.aozSearchEntries=()=>[...D.roster.map((r,i)=>({title:r[1],aliases:officerHubSearchRU[i]||'',id:r[0]})),...officerEquipmentData.eq.map(x=>({id:x.id,mode:7,title:officerEquipmentNames[lang()]?.[x.id-68681730]||x.name,aliases:[x.name,officerEquipmentNames.ru?.[x.id-68681730],D.roster.find(r=>r[0]===x.owner)?.[1]].filter(Boolean).join(' ')}))];
+ root.aozSearchOpen=(id,mode)=>{if(mode===7){const item=officerEquipmentData.eq.find(x=>x.id===id);if(!item||!D.roster.some(r=>r[0]===item.owner))return false;catalogScroll=0;activate(item.owner);state.eqOwner=item.owner;state.eqId=id;state.eqSkill=null;state.mode=7;render();top();return true}if(!D.roster.some(r=>r[0]===id))return false;catalogScroll=0;activate(id);state.mode=-1;render();top();return true};
  hubScreens.officer='hubOfficer';const previous=hubLabels;hubLabels=()=>{previous();render()};render();hubTiles('homeCalcTiles',hubCalcs);hubTiles('allCalcTiles',hubCalcs);
 }
