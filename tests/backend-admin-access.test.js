@@ -111,9 +111,10 @@ function load(name, file = path.join(root, 'backend', name, 'index.ts')) {
 }
 const fn = Object.fromEntries(['aoz-notifications', 'aoz-board', 'aoz-command-menu', 'aoz-notification-pilot', 'aoz-feedback'].map(n => [n, load(n)]));
 const statuses = ['ready', 'sending', 'sent', 'failed', 'uncertain'];
-function feedbackRequest(id) {
+function feedbackRequest(id, version = '0.7.110', build) {
   const f = new FormData();
-  f.set('initData', initData(id)); f.set('type', 'bug'); f.set('section', 'city'); f.set('description', 'Test'); f.set('language', 'ru'); f.set('version', '0.7.110');
+  f.set('initData', initData(id)); f.set('type', 'bug'); f.set('section', 'city'); f.set('description', 'Test'); f.set('language', 'ru'); f.set('version', version);
+  if (build) f.set('build', build);
   return new Request('https://fn.test/', {method: 'POST', headers: {origin: ORIGIN}, body: f});
 }
 (async () => {
@@ -139,6 +140,17 @@ function feedbackRequest(id) {
     if (admin_enabled) { equal(w.telegram.length, 1); equal(String(w.telegram[0].body.chat_id), String(OWNER), 'feedback only to the owner'); }
     for (const x of [w]) equal(x.unexpected, []);
     matrix++;
+  }
+  for (const [build, expectedVersion] of [
+    ['0.8.0-preview.4', '0.8.0-preview.4'],
+    ['0.8.1-preview.4', '0.8.0'],
+    [undefined, '0.8.0']
+  ]) {
+    const w = world({singleton: true, telegram_id: OWNER, admin_enabled: true});
+    const request = feedbackRequest(STRANGER, '0.8.0', build);
+    const response = await fn['aoz-feedback'](w, request, {raw: true});
+    equal(response.status, 200);
+    ok(w.telegram[0].body.text.includes('Версия: ' + expectedVersion + ' |'));
   }
   // 2. Telegram signature checks are unchanged.
   for (const name of ['aoz-notifications', 'aoz-board', 'aoz-command-menu', 'aoz-notification-pilot']) {

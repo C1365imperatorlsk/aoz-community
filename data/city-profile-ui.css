@@ -5,7 +5,7 @@
 #hubCity .cpHero p{margin:0;line-height:1.55}
 #hubCity p{overflow-wrap:anywhere}
 #hubCity .cpFields,#hubCity .cpBudget{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#hubCity .cpField{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:.9rem;line-height:1.45}
+#hubCity .cpField{overflow-wrap:anywhere;display:flex;flex-direction:column;gap:7px;min-width:0;font-size:.9rem;line-height:1.45}
 #hubCity .cpField select,#hubCity .cpField input{box-sizing:border-box;width:100%;min-width:0;font-size:1rem;margin:0;min-height:44px}
 #hubCity .cpField input{background:#0c1723;color:#e1edf5;border:1px solid #486073;border-radius:9px;padding:10px 12px}
 #hubCity .cpField input::placeholder{color:#aabfce}

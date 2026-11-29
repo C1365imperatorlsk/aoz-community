@@ -38,13 +38,15 @@ Deno.serve(async(req:Request)=>{
  const raw=f.get("initData");const id=await identity(raw,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
  const type=String(f.get("type")||""),section=String(f.get("section")||"general"),description=String(f.get("description")||"").trim(),language=String(f.get("language")||""),version=String(f.get("version")||"");
  if(!Object.hasOwn(types,type)||!Object.hasOwn(sections,section)||!description||description.length>600||! /^[a-z]{2}$/.test(language)||! /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version))return reply({ok:false,error:"invalid"},400);
+ const build=String(f.get("build")||"");
+ const displayVersion=build.startsWith(version+"-")&&/^\d{1,3}\.\d{1,3}\.\d{1,3}-preview\.\d{1,3}$/.test(build)?build:version;
  const file=f.get("photo");if(file!==null&&(!(file instanceof File)||file.size<1||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)))return reply({ok:false,error:"file"},400);
  if(file instanceof File){const a=new Uint8Array(await file.slice(0,12).arrayBuffer());const good=(file.type==="image/jpeg"&&a[0]===255&&a[1]===216&&a[2]===255)||(file.type==="image/png"&&a[0]===137&&a[1]===80&&a[2]===78&&a[3]===71)||(file.type==="image/webp"&&String.fromCharCode(...a.slice(0,4))==="RIFF"&&String.fromCharCode(...a.slice(8,12))==="WEBP");if(!good)return reply({ok:false,error:"file"},400)}
  const rest=async(path:string,body?:object)=>{const r=await fetch(base+"/rest/v1/"+path,{method:body?"POST":"GET",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error("db");return r.json()};
  const owners=await rest("aoz_notification_owner?singleton=eq.true&admin_enabled=eq.true&select=telegram_id");const owner=owners[0]?.telegram_id;if(!owner)return reply({ok:false,error:"configuration"},503);
  if(await rest("rpc/aoz_feedback_claim",{p_id:id})!==true)return reply({ok:false,error:"rate"},429);
  const u=JSON.parse(new URLSearchParams(String(raw)).get("user")||"{}");const username=typeof u.username==="string"&&/^[A-Za-z0-9_]{1,32}$/.test(u.username)?"@"+u.username:"—";
- const message=["📩 AOZ Community Hub — обратная связь","Тип: "+types[type],"Раздел: "+sections[section],"Версия: "+version+" | Язык: "+language,"От: "+username+" (ID "+id+")","","Описание:",description].join("\n");
+ const message=["📩 AOZ Community Hub — обратная связь","Тип: "+types[type],"Раздел: "+sections[section],"Версия: "+displayVersion+" | Язык: "+language,"От: "+username+" (ID "+id+")","","Описание:",description].join("\n");
  const payload=new FormData();payload.set("chat_id",String(owner));
  if(file instanceof File){payload.set("document",file,"screenshot."+({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type]||"png"));payload.set("caption",message)}
  else payload.set("text",message);
