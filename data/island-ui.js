@@ -50,6 +50,8 @@ function refresh(){r[1]=Math.max(r[0],r[1]);a.value=String(r[0]);b.value=String(
 if(isDock){const req=C.dockRequirements(D,selected,r[1]);const unlocks=v.steps.filter(s=>s.unlock);if(Object.keys(req).length||unlocks.length){const p=block(result,t.requires);for(const [id,n] of Object.entries(req))line(p,name(id),t.level+' '+level(n));for(const step of unlocks)line(p,t.level+' '+level(step.index),t.unlocks+': '+name(step.unlock))}if(r[1]>=9)result.append(N('p','is-small',t.electro))}
 if(v.steps.length){const det=N('details','is-steps');det.append(N('summary','',t.steps));for(const step of v.steps){const n=step.index??step.to,c=step.cost?Object.entries(step.cost).map(([k,v])=>name(k)+': '+fmt(v)).join(' · '):t.copies+': '+fmt(step.copies);line(det,level(n-1)+' → '+level(n),c||t.noCost)}result.append(det)}}
 a=choose(fields,t.from,min,max,r[0],v=>{r[0]=v;refresh()});b=choose(fields,t.to,min,max,r[1],v=>{r[1]=Math.max(r[0],v);refresh()});refresh();return}}
+root.aozSearchEntries=()=>[...dockIds,...catalog.map(x=>x.id)].map(id=>({id,title:name(id),aliases:[islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')})).filter(x=>x.title);
+root.aozSearchOpen=id=>{if(!dockIds.includes(id)&&!catalog.some(x=>x.id===id))return false;go('detail',id);return true};
 return {render,go};
 }
 return {install,words};})();
