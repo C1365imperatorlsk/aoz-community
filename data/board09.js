@@ -34,7 +34,7 @@ window.AOZBoard09 = (() => {
     }
   }
 
-  function install({ root, config, language, telegram, prepareImage, onAvailable, onBackState }) {
+  function install({ root, config, language, telegram, prepareImage, onAvailable, onBackState, onDecline }) {
     const endpoint = targetUrl(config.endpoint);
     const locales = window.AOZBoard09Locales;
     if (!endpoint || !locales) return null;
@@ -62,6 +62,8 @@ window.AOZBoard09 = (() => {
     let adminTab = 'moderation';
     let sequence = 0;
     let busy = false;
+    const displayedRulesVersion=1;
+    let rulesVersion=0, rulesAccepted=false, rulesSaving=false, pendingEntry=null, entrySequence=0, rulesOpen=false;
     let submissionProgress = null;
     let message = null;
     let filters = {};
@@ -109,7 +111,8 @@ window.AOZBoard09 = (() => {
     }
 
     function errorMessage(code) {
-      const aliases = { telegram_auth: 'telegram_auth', unavailable: 'disabled', forbidden: 'forbidden',
+      if(code==='rules_required'){rulesAccepted=false;render();}
+      const aliases = { rules_required:'rules_required', telegram_auth: 'telegram_auth', unavailable: 'disabled', forbidden: 'forbidden',
         terms_required: 'terms_required', reason_required: 'reason_required', invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
         limit: 'limit', quota: 'limit', rate: 'rate', expired: 'stale', not_found: 'not_found', conflict: 'conflict',
         state: 'state', pending_upload: 'pending_upload', already_reported: 'already_reported',
@@ -180,7 +183,8 @@ window.AOZBoard09 = (() => {
     const paymentLabel = code => paymentNames[code] || strings('pay_' + code);
     function marketRules() {
       const rules = node('details', 'b9-panel b9-rules');
-      rules.open = true;
+      rules.open = rulesOpen;
+      rules.addEventListener('toggle',()=>{rulesOpen=rules.open;});
       rules.append(node('summary', '', strings('marketRules')), node('p', 'b9-description', strings('marketDisclaimer')));
       return rules;
     }
@@ -554,7 +558,7 @@ window.AOZBoard09 = (() => {
       const footer = actions(
         item.own && ['published', 'pending', 'rejected'].includes(item.status) && button('edit', () => startForm(item), { disabled: busy }),
         item.own && ['published', 'closed', 'expired', 'hidden'].includes(item.status) &&
-          button('renew', () => confirmAction('marketRenewWarning', () => renewListing(item)), { disabled: busy }),
+          button('renew', () => confirmAction('confirmRenew', () => renewListing(item)), { disabled: busy }),
         item.own && item.status === 'published' && button('hideListing',
           () => confirmAction('confirmHide', () => changeListing('close', item.id, 'closed')), { disabled: busy }),
         item.own && item.status !== 'deleted' && button('delete',
@@ -604,7 +608,7 @@ window.AOZBoard09 = (() => {
           source_lang: source.source_lang || language(),
         },
         keepImages: Boolean(source.image_count), existing: Number(source.image_count) || 0,
-        paymentMethods: first(source.payment_methods).filter(code=>paymentCodes.includes(code)), termsAccepted:false,
+        paymentMethods: first(source.payment_methods).filter(code=>paymentCodes.includes(code)), termsAccepted:rulesAccepted,
         files: [], images: null, request: null,
       };
       navigate('form');
@@ -802,19 +806,13 @@ window.AOZBoard09 = (() => {
         input.addEventListener('change',()=>{draft.paymentMethods=input.checked?[...draft.paymentMethods,code]:draft.paymentMethods.filter(x=>x!==code);draft.request=null;});
         label.append(input,node('span','',paymentLabel(code))); payment.append(label);
       }
-      const terms = node('div','b9-terms');
-      terms.append(node('h3','',strings('marketRules')),node('p','b9-description',strings('marketDisclaimer')));
-      const consent = field('marketConsent','b9-market-consent',{type:'checkbox',wide:true,required:true});
-      consent.label.classList.add('b9-checkbox'); consent.control.checked=draft.termsAccepted; consent.control.disabled=busy;
-      consent.control.addEventListener('change',()=>{draft.termsAccepted=consent.control.checked;draft.request=null;});
-      terms.append(consent.label);
       const submit = button(draft.id ? 'save' : 'submit', () => {}, { primary: true, disabled: busy });
       submit.type = 'submit';
       form.addEventListener('submit', event => {
         event.preventDefault();
         submitListing();
       });
-      form.append(grid, payment, ...editPhotos(), terms, actions(submit, button('cancel', back, { disabled: busy })));
+      form.append(grid, payment, ...editPhotos(), actions(submit, button('cancel', back, { disabled: busy })));
       return form;
     }
 
@@ -858,7 +856,7 @@ window.AOZBoard09 = (() => {
       if (busy || !draft) return;
       const current = draft;
       if(current.files.length>imageLimit){setMessage('photoLimit',true);return;}
-      if(!current.termsAccepted){setMessage('error_terms_required',true);return;}
+      if(!rulesAccepted){setMessage('error_rules_required',true);render();return;}
       const values = Object.fromEntries(Object.entries(current.values).map(([key, value]) => [key, String(value).trim()]));
       values.category=categoryFor(values.trade_subject,values.trade_side);
       if(values.trade_subject==='rss'&&(!resourceKinds.includes(values.resource_type)||!Number.isSafeInteger(Number(values.resource_amount))||Number(values.resource_amount)<1||Number(values.resource_amount)>999999999999)){setMessage('error_invalid',true);return;}
@@ -1231,7 +1229,7 @@ window.AOZBoard09 = (() => {
     }
 
     function switchTab(next) {
-      if(submissionProgress)return;
+      if(submissionProgress||!rulesAccepted)return;
       clearTimeout(translationTimer);
       if (!['feed', 'mine', 'notices', 'admin'].includes(next) || next === 'admin' && !canModerate(role)) return;
       sequence++;
@@ -1251,6 +1249,7 @@ window.AOZBoard09 = (() => {
     }
 
     function back() {
+      if(!rulesAccepted){if(!rulesSaving)declineRules();return true;}
       if (gallery?.open) { gallery.close(); return true; }
       if (busy) return true;
       if (unconfirmed) { unconfirmed = null; render(); return true; }
@@ -1281,6 +1280,9 @@ window.AOZBoard09 = (() => {
       shell.append(nodeWithChildren('div', 'b9-hero', node('h2', '', strings('title')),
         node('p', 'b9-muted', strings('intro'))));
       if (!role) return;
+      if(!rulesAccepted){
+        shell.append(status,rulesGate());renderStatus();root.replaceChildren(shell);onBackState();return;
+      }
       const tabs = [
         ['feed', 'feed'], ['mine', 'mine'], ['notices', 'notifications'],
         ...(canModerate(role) ? [['admin', 'admin']] : []),
@@ -1316,6 +1318,8 @@ window.AOZBoard09 = (() => {
       const access = await api('access');
       if (access.api !== 9 || access.ok !== true || access.allowed !== true) return false;
       role = access.role;
+      rulesVersion=access.rules_version;
+      rulesAccepted=access.rules_accepted===true && rulesVersion===displayedRulesVersion;
       categories = first(access.categories);
       root.classList.add('b9');
       render();
@@ -1323,26 +1327,71 @@ window.AOZBoard09 = (() => {
       return true;
     }
 
-    function open(id) {
-      if (!role) return false;
-      if(submissionProgress)return true;
-      if (id === 'mine') switchTab('mine');
-      else if (safeId(id)) openDetail(id);
-      else if (!collection && view === 'collection') switchTab(tab);
+    function declineRules(){
+      entrySequence++;pendingEntry=null;setMessage(null);onDecline?.();
+    }
+
+    function rulesGate(){
+      const card=panel('marketRules',node('p','b9-description',strings('marketDisclaimer')),
+        empty('rulesVersion',{version:formatNumber(displayedRulesVersion)}));
+      card.classList.add('b9-rules-gate');
+      if(rulesVersion!==displayedRulesVersion)card.append(empty('rulesUpdateApp'));
+      if(rulesSaving)card.append(empty('rulesSaving'));
+      card.append(actions(button('rulesAgree',acceptRules,{primary:true,disabled:rulesSaving||rulesVersion!==displayedRulesVersion}),
+        button('rulesDecline',declineRules,{disabled:rulesSaving})));
+      return card;
+    }
+    async function acceptRules(){
+      if(rulesSaving||rulesAccepted||rulesVersion!==displayedRulesVersion)return;
+      rulesSaving=true;setMessage(null);render();
+      const step=entrySequence;
+      const result=await api('accept_rules',{rules_version:displayedRulesVersion});
+      rulesSaving=false;
+      if(step!==entrySequence){render();return;}
+      if(result.ok!==true||result.rules_accepted!==true||result.rules_version!==displayedRulesVersion){
+        errorMessage(result.error);render();return;
+      }
+      rulesAccepted=true;categories=first(result.categories);setMessage(null);
+      const id=pendingEntry;pendingEntry=null;enterAccepted(id);
+    }
+    function enterAccepted(id){
+      if(id==='mine')switchTab('mine');
+      else if(safeId(id))openDetail(id);
+      else if(!collection&&view==='collection')switchTab(tab);
       else render();
+    }
+    function open(id){
+      if(!role)return false;
+      if(submissionProgress||rulesSaving)return true;
+      pendingEntry=id;
+      const step=++entrySequence;
+      // Recheck server-side version on each entry, including deep links.
+      void (async()=>{
+        const access=await api('access');
+        if(step!==entrySequence)return;
+        if(access.ok!==true||access.allowed!==true){
+          rulesAccepted=false;errorMessage(access.error);render();return;
+        }
+        role=access.role;rulesVersion=access.rules_version;
+        rulesAccepted=access.rules_accepted===true&&rulesVersion===displayedRulesVersion;
+        categories=first(access.categories);
+        if(rulesAccepted){pendingEntry=null;enterAccepted(id);}
+        else{setMessage(null);render();}
+      })();
+      render();
       return true;
     }
 
     function relabel() {
       if (!role) return;
-      if(submissionProgress){render();return;}
+      if(submissionProgress||!rulesAccepted){render();return;}
       void api('access');
       render();
       if (detail?.id && view === 'detail') openDetail(detail.id, true);
       else if (tab === 'feed' && collection && view === 'collection') loadCollection();
     }
 
-    return { init, open, back, relabel, canBack: () => Boolean(gallery?.open || unconfirmed || view !== 'collection') };
+    return { init, open, back, relabel, canBack: () => Boolean(!rulesAccepted || gallery?.open || unconfirmed || view !== 'collection') };
   }
 
   return { install };
