@@ -42,4 +42,20 @@ BEGIN
   EXECUTE replace(old_def,old_fragment,new_fragment);
 END
 $usage$;
+-- Extend the existing translation queue without recreating tables or losing jobs.
+ALTER TABLE board09_translation.jobs DROP CONSTRAINT jobs_target_lang_check,
+ ADD CONSTRAINT jobs_target_lang_check CHECK (target_lang IN ('ru','en','es','vi','ar','zh','hr','it','pt'));
+DO $translation$
+DECLARE
+ sig regprocedure := 'board09_translation.language(text)'::regprocedure;
+ old_def text := pg_get_functiondef(sig);
+ old_fragment constant text := 'when ''hr'' then ''hr'' when ''it'' then ''it''';
+ new_fragment constant text := old_fragment || ' when ''pt'' then ''pt'' when ''pt-br'' then ''pt'' when ''pt-pt'' then ''pt''';
+BEGIN
+ IF (length(old_def)-length(replace(old_def,old_fragment,'')))/length(old_fragment) <> 1 THEN
+   RAISE EXCEPTION 'Translation language validation changed, review migration';
+ END IF;
+ EXECUTE replace(old_def,old_fragment,new_fragment);
+END
+$translation$;
 COMMIT;
