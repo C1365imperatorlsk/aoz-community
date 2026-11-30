@@ -7,7 +7,8 @@ const start = source.indexOf('const hubSupportedLanguages');
 const end = source.indexOf('function hubInitialLanguage()', start);
 assert.ok(start >= 0 && end > start);
 const {pick, supported} = new Function(source.slice(start,end) + ';return {pick:hubPickLanguage,supported:hubSupportedLanguages}')();
-const portuguese = supported.includes('pt') ? 'pt' : 'en';
+assert.ok(supported.includes('pt'), 'Portuguese must be enabled');
+const portuguese = 'pt';
 const cases = [
   [
     "",
