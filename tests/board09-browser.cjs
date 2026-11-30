@@ -40,12 +40,13 @@ async function test(name,run){
        if(p.action==='access')payload={ok:true,allowed:options.denied!==true,role:options.role||'tester',categories,rules_version:1,rules_accepted:state.rulesAccepted,...(options.stale?{}:{api:9})};
        else if(p.action==='accept_rules'){assert.equal(p.rules_version,1);state.rulesAccepted=true;payload={ok:true,rules_version:1,rules_accepted:true,categories};}
        else if(!state.rulesAccepted)payload={ok:false,error:'rules_required'};
-       else if(p.action==='list')payload={ok:true,listings:p.cursor?[]:[listed],next:p.cursor?null:'cursor-fixture'};
+       else if(p.action==='list')payload={ok:true,listings:p.cursor?[]:[options.pendingTranslation?{...listed,translation:{state:'pending'}}:listed],next:p.cursor?null:'cursor-fixture'};
+       else if(p.action==='translation')payload={ok:true,translation:options.pendingTranslation?{state:'ready',title:'Тестовый город',description:'Тестовый перевод объявления.'}:{state:'disabled'}};
        else if(p.action==='mine')payload={ok:true,listings:state.mine?[state.mine]:[]};
        else if(p.action==='detail'){
          if(p.id===mineId&&!state.mine)payload={ok:false,error:'not_found'};
          else payload={ok:true,listing:p.id===mineId?state.mine:listed,
-           translation:options.translated&&p.id===fixtureId?{state:'ready',title:'Translated blue city fixture',description:'Translated test paragraph.'}:{state:'disabled'}};
+           translation:options.pendingTranslation&&p.id===fixtureId?{state:'pending'}:options.translated&&p.id===fixtureId?{state:'ready',title:'Translated blue city fixture',description:'Translated test paragraph.'}:{state:'disabled'}};
        }
        else if(p.action==='contact')payload={ok:true,username:'fixture_seller'};
        else if(p.action==='images')payload={ok:true,urls:[...photos,'https://tracking.invalid/storage/v1/object/sign/aoz-board-v09-private/track']};
@@ -125,6 +126,21 @@ async function test(name,run){
       await click(f.page,'rulesAgree','pt');
       await f.page.locator('#hubBoard09 .b9-card').first().waitFor();
       assert.ok(f.packets.some(p=>p.action==='accept_rules'&&p.rules_version===1&&p.lang==='pt'));
+      assert.deepEqual(f.errors,[]);
+    }finally{await f.context.close();}
+  });
+  await test('Russian feed and detail automatically receive translated English fixture',async()=>{
+    const f=await pageFor('ru',{pendingTranslation:true});
+    try{
+      const {page,packets}=f;await open(page);
+      const card=page.locator('#hubBoard09 .b9-card').first();
+      await card.getByText(t('ru','translationPending'),{exact:true}).waitFor();
+      await card.getByText('Тестовый город',{exact:true}).waitFor({timeout:10000});
+      assert.ok(packets.some(p=>p.action==='translation'&&p.lang==='ru'&&p.id===fixtureId));
+      await click(page,'detail','ru');
+      await page.locator('#hubBoard09').getByText('Тестовый город',{exact:true}).waitFor({timeout:10000});
+      await click(page,'viewOriginal','ru');
+      await page.locator('#hubBoard09').getByText(listed.title,{exact:true}).waitFor();
       assert.deepEqual(f.errors,[]);
     }finally{await f.context.close();}
   });

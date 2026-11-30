@@ -23,3 +23,10 @@ jobs:
           node --experimental-strip-types --test tests/board09-translation.test.mjs
           node tests/board09-edge-security.test.js
           node --test tests/board09-locales.test.mjs
+      - name: Run board browser scenarios only
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          python3 -m http.server 4333 --bind 127.0.0.1 >/tmp/aoz-fixture-http.log 2>&1 &
+          export AOZ_CHROMIUM="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+          node tests/board09-browser.cjs
