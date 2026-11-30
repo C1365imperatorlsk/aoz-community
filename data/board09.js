@@ -912,13 +912,13 @@ window.AOZBoard09 = (() => {
         id: listing.id, revision_id: listing.revision_id, decision, reason: moderationReason.trim(),
       }, 'saved', () => switchTab('admin'));
       const card = panel('', listingHeader(listing, listing.title, true), listingMetadata(listing), description,
-        explanation.label, actions(
+        photosView(), explanation.label, actions(
           listing.status === 'pending' && button('approve', () => decide('approve'), { primary: true, disabled: busy }),
           listing.status === 'pending' && button('reject', () => decide('reject'), { className: 'b9-danger', disabled: busy }),
           listing.status === 'published' && button('hideListing',
             () => confirmAction('confirmHide', () => decide('hide')), { className: 'b9-danger', disabled: busy }),
         ));
-      return nodeWithChildren('div', 'b9-list', card, photosView(), confirmationView());
+      return nodeWithChildren('div', 'b9-list', card, confirmationView());
     }
 
     function nodeWithChildren(tag, className, ...children) {
