@@ -611,23 +611,92 @@ window.AOZBoard09 = (() => {
 
     const revoke = newFile => URL.revokeObjectURL(newFile.url);
 
-    function replaceFiles(items) {
-      if (items.length > imageLimit) {
+    function appendPhoto(file) {
+      if (!draft || busy || draft.keepImages || draft.files.length >= imageLimit) {
         setMessage('photoLimit', true);
         return;
       }
-      if (items.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size ||
-        file.size > 20_000_000)) {
-        setMessage('error_image', true);
-        return;
+      if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || !file.size || file.size > 20_000_000) {
+        setMessage('error_image',true); return;
       }
-      draft.files.forEach(revoke);
-      draft.files = items.map(file => ({ file, url: URL.createObjectURL(file) }));
-      draft.keepImages = false;
-      draft.images = null;
-      draft.request = null;
-      setMessage(null);
-      render();
+      draft.files.push({file,url:URL.createObjectURL(file)});
+      draft.images=null; draft.request=null;
+      setMessage(null); render();
+    }
+
+    function cropPhoto(entry) {
+      if (!draft || busy || !draft.files.includes(entry)) return;
+      if (gallery?.open) gallery.close();
+      const current=draft, dialog=node('dialog','b9-dialog b9-crop');
+      const stage=node('div','b9-crop-stage'), image=node('img'), rect=node('div','b9-crop-rect');
+      image.alt=''; image.src=entry.url; image.draggable=false; stage.append(image,rect); stage.dir='ltr';
+      const error=node('p','b9-status'); error.setAttribute('role','status');
+      let bounds=[0,0,100,100], origin=null, saving=false;
+      const sliders=[];
+      const apply=button('cropApply',save,{primary:true,disabled:true});
+      const controls=node('div','b9-crop-controls');
+      const sides=['cropLeft','cropTop','cropRight','cropBottom'];
+      for(let i=0;i<4;i++){
+        const label=node('label','b9-field'), range=node('input');
+        range.type='range';range.min='0';range.max='100';range.step='1';
+        label.append(node('span','',strings(sides[i])),range);
+        range.addEventListener('input',()=>{
+          const v=Number(range.value);
+          bounds[i]=i<2?Math.min(v,bounds[i+2]-1):Math.max(v,bounds[i-2]+1); paint();
+        });
+        sliders.push(range);controls.append(label);
+      }
+      function paint(){
+        rect.style.left=bounds[0]+'%';rect.style.top=bounds[1]+'%';
+        rect.style.width=(bounds[2]-bounds[0])+'%';rect.style.height=(bounds[3]-bounds[1])+'%';
+        sliders.forEach((v,i)=>{v.value=String(bounds[i]);});
+        apply.disabled=saving||!image.naturalWidth||!image.naturalHeight;
+      }
+      const point=e=>{
+        const box=stage.getBoundingClientRect();
+        return [Math.max(0,Math.min(100,(e.clientX-box.left)/box.width*100)),Math.max(0,Math.min(100,(e.clientY-box.top)/box.height*100))];
+      };
+      stage.addEventListener('pointerdown',e=>{
+        if(saving||!image.naturalWidth||!e.isPrimary||e.button!==0)return;
+        origin={id:e.pointerId,point:point(e)}; stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener('pointermove',e=>{
+        if(!origin||origin.id!==e.pointerId)return;
+        const [x,y]=point(e),[ox,oy]=origin.point;
+        if(Math.abs(x-ox)<1||Math.abs(y-oy)<1)return;
+        bounds=[Math.min(x,ox),Math.min(y,oy),Math.max(x,ox),Math.max(y,oy)];paint();
+      });
+      const stop=e=>{if(origin?.id===e.pointerId)origin=null;};
+      stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);
+      function save(){
+        if(saving||!image.naturalWidth||!image.naturalHeight)return;
+        saving=true;paint();
+        const x=Math.min(image.naturalWidth-1,Math.floor(image.naturalWidth*bounds[0]/100));
+        const y=Math.min(image.naturalHeight-1,Math.floor(image.naturalHeight*bounds[1]/100));
+        const w=Math.max(1,Math.min(image.naturalWidth-x,Math.ceil(image.naturalWidth*bounds[2]/100)-x));
+        const h=Math.max(1,Math.min(image.naturalHeight-y,Math.ceil(image.naturalHeight*bounds[3]/100)-y));
+        const canvas=node('canvas'),scale=Math.min(1,1920/Math.max(w,h));
+        canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+        const fail=()=>{saving=false;error.textContent=strings('cropError');paint();};
+        try {
+          const ctx=canvas.getContext('2d');
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+          ctx.drawImage(image,x,y,w,h,0,0,canvas.width,canvas.height);
+          canvas.toBlob(blob=>{
+            if(!dialog.open||draft!==current||!current.files.includes(entry))return;
+            if(!blob||!blob.size){fail();return;}
+            const file=new File([blob],'crop.jpg',{type:'image/jpeg'});
+            const url=URL.createObjectURL(file);revoke(entry);entry.file=file;entry.url=url;
+            current.images=null;current.request=null;dialog.close();render();
+          },'image/jpeg',.98);
+        }catch{fail();}
+      }
+      dialog.setAttribute('aria-label',strings('cropTitle'));
+      dialog.append(node('h3','',strings('cropTitle')),empty('cropHelp'),stage,controls,error,actions(button('cropReset',()=>{if(!saving){bounds=[0,0,100,100];paint();}}),button('cancel',()=>dialog.close()),apply));
+      image.addEventListener('load',paint);image.addEventListener('error',()=>{error.textContent=strings('cropError');});
+      root.append(dialog);gallery=dialog;
+      dialog.addEventListener('close',()=>{dialog.remove();if(gallery===dialog)gallery=null;onBackState();},{once:true});
+      dialog.showModal();paint();onBackState();
     }
 
     function discardDraft() {
@@ -637,12 +706,14 @@ window.AOZBoard09 = (() => {
 
     function editPhotos() {
       const entries = [];
-      const uploader = field('photos', 'b9-photos', { type: 'file', wide: true });
-      uploader.control.disabled = busy;
-      uploader.control.accept = 'image/jpeg,image/png,image/webp';
-      uploader.control.multiple = true;
-      uploader.control.addEventListener('change', () => replaceFiles([...uploader.control.files]));
-      entries.push(uploader.label, empty('photosHelp'));
+      const count=draft.keepImages?draft.existing:draft.files.length;
+      const picker=node('input'); picker.type='file'; picker.accept='image/jpeg,image/png,image/webp'; picker.hidden=true;
+      picker.addEventListener('change',()=>{const file=picker.files?.[0];if(file)appendPhoto(file);});
+      entries.push(node('strong','',strings('photoCounter',{count:formatNumber(count)})));
+      entries.push(picker,button('addPhoto',()=>picker.click(),{primary:true,disabled:busy||draft.keepImages||count>=imageLimit}));
+      if(count>=imageLimit)entries.push(empty('photoLimitReached'));
+      else if(draft.keepImages)entries.push(empty('photoReplaceHint'));
+      else entries.push(empty('photosHelp'));
       if (draft.existing && draft.keepImages) {
         entries.push(actions(node('p', 'b9-muted', strings('imageCount', { count: draft.existing })),
           button('removePhoto', () => {
@@ -671,7 +742,7 @@ window.AOZBoard09 = (() => {
             render();
           });
           remove.setAttribute('aria-label', strings('removePhoto') + ' ' + formatNumber(index + 1));
-          fig.append(preview, remove);
+          fig.append(preview, button('cropPhoto',()=>cropPhoto(file),{disabled:busy}), remove);
           gallery.append(fig);
         });
         entries.push(gallery);
@@ -768,6 +839,7 @@ window.AOZBoard09 = (() => {
     async function submitListing() {
       if (busy || !draft) return;
       const current = draft;
+      if(current.files.length>imageLimit){setMessage('photoLimit',true);return;}
       if(!current.termsAccepted){setMessage('error_terms_required',true);return;}
       const values = Object.fromEntries(Object.entries(current.values).map(([key, value]) => [key, String(value).trim()]));
       values.category=categoryFor(values.trade_subject,values.trade_side);
