@@ -42,7 +42,7 @@ const maxImageSide=1920;
 const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
- "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications",
+ "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules",
  "read_notifications","blocks"
 ]);
 const uploadActions=new Set(["create","edit","renew"]);
@@ -335,6 +335,8 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  if(uploadActions.has(action))return uploadRevision(connection,call,action,request,input);
 
  if(action==="translation_settings"){
+  const access=await call("access",{lang});
+  if(access.rules_accepted!==true)return reply({ok:false,error:"rules_required"},403);
   if(input.enabled!==undefined&&typeof input.enabled!=="boolean")return reply({ok:false,error:"invalid"},400);
   return boardResponse(await connection.rpc("aoz_board_v09_translation_admin",{p_actor:actor.id,p_enabled:input.enabled??null}));
  }
