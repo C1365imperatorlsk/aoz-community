@@ -17,7 +17,7 @@ async function identity(raw:unknown,token:string){
  try{const u=JSON.parse(q.get("user")||"null");return Number.isSafeInteger(u?.id)&&u.id>0?String(u.id):null}catch{return null}
 }
 
-const descriptions:Record<string,string>={"":"Start / restart the bot",ru:"Запустить / перезапустить бота",en:"Start / restart the bot",es:"Iniciar / reiniciar el bot",vi:"Khởi động / khởi động lại bot",ar:"تشغيل / إعادة تشغيل البوت",zh:"啟動 / 重新啟動機器人",hr:"Pokreni / ponovno pokreni bot",it:"Avvia / riavvia il bot"};
+const descriptions:Record<string,string>={"":"Start / restart the bot",ru:"Запустить / перезапустить бота",en:"Start / restart the bot",es:"Iniciar / reiniciar el bot",vi:"Khởi động / khởi động lại bot",ar:"تشغيل / إعادة تشغيل البوت",zh:"啟動 / 重新啟動機器人",hr:"Pokreni / ponovno pokreni bot",it:"Avvia / riavvia il bot",pt:"Iniciar / reiniciar o bot"};
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST"||req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
