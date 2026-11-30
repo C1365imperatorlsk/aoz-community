@@ -16,3 +16,18 @@ test('delivery acknowledgement, retry and uncertainty are separate',()=>{
  assert.equal(classify(403,{ok:false,error_code:403}).outcome,'failed');
  assert.equal(classify(500,{}).outcome,'uncertain');
 });
+
+test('all rejection reasons are localized and emphasized without parsing user markup',()=>{
+ const codes=['mod_photos_unreadable','mod_photos_inappropriate','mod_wrong_category','mod_missing_details','mod_misleading','mod_prohibited','mod_duplicate'];
+ for(const lang of ['ru','en','es','vi','ar','zh','hr','it'])for(const reason of codes){
+  const m=buildMessage({lang,kind:'rejected',listing,recipient:'123456',title:'<b>Fixture</b>',reason});
+  assert.ok(!m.text.includes(reason));
+  assert.equal(m.parse_mode,undefined);
+  assert.equal(m.entities.length,2);
+  assert.equal(m.entities[1].type,'bold');
+  const reasonBlock=m.text.slice(m.entities[1].offset,m.entities[1].offset+m.entities[1].length);
+  assert.ok(reasonBlock.includes(':\n'));
+  assert.ok(!reasonBlock.includes('Fixture'));
+  assert.ok(reasonBlock.length>10);
+ }
+});
