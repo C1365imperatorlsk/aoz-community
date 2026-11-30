@@ -48,7 +48,7 @@ function matches(row, params) {
   return true;
 }
 function world(owner) {
-  const db = {owner: owner ? [{...owner}] : [], subscribers: [{telegram_id: OWNER, language: 'ru', v3: true, v1: false, global_codes: false, news: false, consent_at: '2026-11-25T00:00:00Z', blocked_at: null}], listings: []};
+  const db = {owner: owner ? [{...owner}] : [], subscribers: [{telegram_id: OWNER, language: 'ru', v3: true, v1: false, global_codes: false, news: false, consent_at: '2026-11-25T00:00:00Z', blocked_at: null}], listings: [], welcome: [], tickets: []};
   const telegram = [], unexpected = [];
   let telegramMode = 'ok';
   const pick = (row, params) => { const s = params.get('select'); return s ? Object.fromEntries(s.split(',').map(k => [k, row[k] === undefined ? null : row[k]])) : row; };
@@ -69,10 +69,16 @@ function world(owner) {
     assert.equal(init.headers?.apikey, SERVICE);
     const u = new URL(url), table = u.pathname.replace('/rest/v1/', ''), method = init.method || 'GET', params = u.searchParams;
     const json = (x, status = 200) => new Response(x === null ? null : JSON.stringify(x), {status});
+    if (table === 'rpc/aoz_admin_access') {
+      if (db.owner.some(row => !Object.hasOwn(row, 'admin_enabled'))) return json({message: 'column does not exist'}, 400);
+      const {p_actor} = JSON.parse(init.body);
+      const allowed = db.owner.some(row => row.singleton && row.admin_enabled === true && String(row.telegram_id) === String(p_actor));
+      return json({owner: allowed, promo: allowed});
+    }
     if (table === 'rpc/aoz_notify_counts') return json({total: 1, v3: 1, v1: 0, global: 0, news: 0});
     if (table === 'rpc/aoz_notify_history') return json([]);
     if (table === 'rpc/aoz_feedback_claim') return json(true);
-    const rows = {aoz_notification_owner: db.owner, aoz_subscribers: db.subscribers, aoz_board_listings: db.listings}[table];
+    const rows = {aoz_notification_owner: db.owner, aoz_subscribers: db.subscribers, aoz_board_listings: db.listings, aoz_welcome_first: db.welcome, aoz_feedback_tickets: db.tickets}[table];
     if (!rows) return json({message: 'unknown table'}, 404);
     if (method === 'GET') {
       for (const k of (params.get('select') || '').split(',')) if (k && rows[0] && table === 'aoz_notification_owner' && !(k in rows[0])) return json({message: 'column does not exist'}, 400);
@@ -85,6 +91,11 @@ function world(owner) {
     }
     if (method === 'POST') {
       const body = JSON.parse(init.body), key = params.get('on_conflict'), found = key && rows.find(r => String(r[key]) === String(body[key]));
+      if (table === 'aoz_feedback_tickets') {
+        const ticket = {id: crypto.randomUUID(), ...body};
+        rows.push(ticket);
+        return json([ticket], 201);
+      }
       if (found) Object.assign(found, body); else rows.push({...body});
       return json(null, 201);
     }
