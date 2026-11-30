@@ -36,9 +36,9 @@ type BoardObject=Record<string,unknown>;
 type BoardIdentity={id:string;username:string|null;language:string|null};
 type BoardRpc=(name:string,input:BoardObject)=>Promise<BoardObject>;
 const boardBucket="aoz-board-v09-private";
-const maxRequestBytes=1_800_000;
-const maxImageBytes=256_000;
-const maxImageSide=1280;
+const maxRequestBytes=3_600_000;
+const maxImageBytes=500_000;
+const maxImageSide=1920;
 const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
