@@ -51,13 +51,40 @@ Deno.serve(async(req:Request)=>{
   const o=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled"))[0];
   const owner=!!o&&String(o.telegram_id)===id&&o.admin_enabled===true;
   const prefs=async()=>{const x=await read();return x?{language:x.language,v3:x.v3,v1:x.v1,global_codes:x.global_codes,news:x.news,blocked:!!x.blocked_at}:null};
-  if(b.action==="status")return reply({ok:true,owner,preferences:await prefs()});
+  // Recover only unclaimed personal jobs. A claimed send is never retried:
+  // a transport timeout may mean Telegram has already accepted the message.
+  const deliverWelcome=async()=>{
+   const jobs=await rest("aoz_welcome_first?telegram_id=eq."+id+"&status=eq.pending&select=category,campaign_id");
+   for(const job of jobs){
+    const path="aoz_welcome_first?telegram_id=eq."+id+"&category=eq."+job.category;
+    const claimed=await rest(path+"&status=eq.pending","PATCH",{status:"sending",updated_at:new Date().toISOString()},"return=representation");
+    if(!claimed.length)continue;
+    let state="uncertain";
+    try{
+     const u=await read();
+     const c=job.campaign_id?(await rest("aoz_campaigns?id=eq."+job.campaign_id+"&select=category,promo_code,status"))[0]:null;
+     if(!u||!u.consent_at||u.blocked_at||!u[fields[job.category]]||!c||c.status==="cancelled"||!c.promo_code||c.category!==job.category)state="skipped";
+     else{
+      const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:id,...template(u.language,c.category,c.promo_code)}),signal:AbortSignal.timeout(6000)});
+      const j=await r.json();state=r.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain";
+      if(j.error_code===403)await rest("aoz_subscribers?telegram_id=eq."+id,"PATCH",{blocked_at:new Date().toISOString()},"return=minimal");
+     }
+    }catch{console.warn("aoz_welcome_delivery_uncertain")}
+    await rest(path+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString()},"return=minimal");
+   }
+  };
+  const scheduleWelcome=async()=>{
+   const task=deliverWelcome().catch(()=>console.warn("aoz_welcome_worker_failed"));
+   const runtime=(globalThis as typeof globalThis & {EdgeRuntime?:{waitUntil:(p:Promise<void>)=>void}}).EdgeRuntime;
+   if(runtime?.waitUntil)runtime.waitUntil(task);else await task;
+  };
+  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,preferences})}
   if(b.action==="save"){
    const p=b.preferences;if(!p||!langs.includes(p.language)||!["v3","v1","global_codes","news"].every(k=>typeof p[k]==="boolean"))return reply({ok:false,error:"invalid"},400);
    const enabled=p.v3||p.v1||p.global_codes||p.news;
    if(enabled&&b.consent!==true)return reply({ok:false,error:"consent"},400);
-   const now=new Date().toISOString();
-   await rest("aoz_subscribers?on_conflict=telegram_id","POST",{telegram_id:id,language:p.language,v3:p.v3,v1:p.v1,global_codes:p.global_codes,news:p.news,consent_at:enabled?now:null,updated_at:now,blocked_at:null},"resolution=merge-duplicates,return=minimal");
+   await rpc("aoz_notify_save_first",{p_id:id,p_language:p.language,p_v3:p.v3,p_v1:p.v1,p_global:p.global_codes,p_news:p.news,p_consent:b.consent===true});
+   if(enabled)await scheduleWelcome();
    return reply({ok:true,owner,preferences:await prefs()})
   }
   if(!owner)return reply({ok:false,error:"owner_only"},403);
