@@ -10,6 +10,28 @@ Deno.serve(async(req)=>{
   if(!r.ok)throw Error("rpc");
   return await r.json();
  };
+ if(new URL(req.url).pathname.endsWith("/cleanup")){
+  const cleanup=async(action:string,input:Record<string,unknown>)=>{
+   const result=await fetch(base+"/rest/v1/rpc/aoz_board_v09_scheduled_cleanup",{method:"POST",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify({p_key:key,p_action:action,p_input:input}),signal:AbortSignal.timeout(5000)});
+   if(!result.ok)throw Error("cleanup_rpc");
+   return await result.json();
+  };
+  try{
+   const claim=await cleanup("claim",{limit:20});
+   if(claim.ok!==true)return response({ok:false},403);
+   const paths=claim.paths;
+   const pathPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-4]\.jpg$/;
+   const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+   if(!Array.isArray(paths)||paths.length>20||new Set(paths).size!==paths.length||paths.some((x:unknown)=>typeof x!=="string"||!pathPattern.test(x)))throw Error("cleanup_paths");
+   if(!paths.length)return response({ok:true,removed:0});
+   if(typeof claim.lease_id!=="string"||!uuidPattern.test(claim.lease_id))throw Error("cleanup_lease");
+   const removed=await fetch(base+"/storage/v1/object/aoz-board-v09-private",{method:"DELETE",headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"},body:JSON.stringify({prefixes:paths}),signal:AbortSignal.timeout(8000)});
+   if(!removed.ok)throw Error("cleanup_storage");
+   const finished=await cleanup("finish",{lease_id:claim.lease_id,paths});
+   if(finished.ok!==true)throw Error("cleanup_finish");
+   return response({ok:true,removed:paths.length});
+  }catch{console.warn("board_scheduled_cleanup_failed");return response({ok:false,error:"cleanup"},503);}
+ }
  let handled=0;
  try{
   for(let i=0;i<3;i++){
