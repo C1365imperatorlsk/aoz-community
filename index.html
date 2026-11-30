@@ -1114,13 +1114,6 @@ try{
  const marketCopy={"ru":["Рынок","Торговая площадка","Покупка и продажа аккаунтов и ресурсов (RSS)"],"en":["Market","Marketplace","Buy and sell accounts and resources (RSS)"],"es":["Mercado","Mercado de jugadores","Compra y venta de cuentas y recursos (RSS)"],"vi":["Chợ","Chợ giao dịch","Mua bán tài khoản và tài nguyên (RSS)"],"ar":["السوق","سوق اللاعبين","شراء وبيع الحسابات والموارد (RSS)"],"zh":["市場","交易市場","買賣帳號與資源 (RSS)"],"hr":["Tržnica","Tržnica igrača","Kupnja i prodaja računa i resursa (RSS)"],"it":["Mercato","Mercato dei giocatori","Acquisto e vendita di account e risorse (RSS)"]};
  const marketText=()=>marketCopy[lang()]||marketCopy.en;
  $('hubBoard').after(root);$('notifyPanel').before(entry);hubScreens.board09=root.id;
- const load=src=>new Promise((resolve,reject)=>{
-  const script=document.createElement('script');script.src=src;
-  script.onload=resolve;script.onerror=reject;document.head.append(script);
- });
- const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0.4';document.head.append(css);
- Promise.all([load('data/board09-locales.js?v=0.9.0.7'),load('data/board09.js?v=0.9.0.9')]).then(()=>{
-  let board;
   const label=()=>{
    const [short,title,sub]=marketText();
    entry.dataset.marketLabel=short;
@@ -1131,24 +1124,49 @@ try{
    const description=document.createElement('small');description.textContent=sub;copy.append(heading,description);
    const arrow=document.createElement('span');arrow.className='aoz-market-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');entry.replaceChildren(icon,copy,arrow);
   };
-  const enter=listing=>{hubShow('board09');board.open(listing);};
-  board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:file=>bdCompress(file,true),
-   onAvailable(){
-    label();entry.hidden=false;$('boardOpen').hidden=true;
-    const start=app.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'';
-    if(start==='board_mine')enter('mine');
-    else if(/^board_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(start))enter(start.slice(6));
-   },
-   onBackState:()=>syncHubBack(),
-   onDecline:()=>hubShow('home')
-  });
-  if(!board)return;
-  entry.onclick=()=>enter();
-  hubBackLayers.push({active:()=>hubActive==='board09'&&board.canBack(),close:()=>board.back()});
-  const beforeLabels=hubLabels;
-  hubLabels=function(){beforeLabels();label();board.relabel();};
-  return board.init();
- }).catch(()=>{});
+
+ // UI-only hint, scoped to this Telegram account and endpoint. No permission or consent is cached.
+ const account=String(app.initDataUnsafe?.user?.id||'');
+ const visibilityKey='aozBoard09Visibility:v1';
+ const validAccount=/^[1-9][0-9]{0,15}$/.test(account);
+ const readVisibility=()=>{try{const v=JSON.parse(localStorage.getItem(visibilityKey)||'null');return validAccount&&v?.account===account&&v?.endpoint===config.endpoint&&Date.now()-v.at>=0&&Date.now()-v.at<7*86400000;}catch{return false;}};
+ const writeVisibility=allowed=>{try{if(allowed&&validAccount)localStorage.setItem(visibilityKey,JSON.stringify({account,endpoint:config.endpoint,at:Date.now()}));else if(readVisibility())localStorage.removeItem(visibilityKey);}catch{}};
+ const showEntry=()=>{entry.hidden=false;$('boardOpen').hidden=true;};
+ label();if(readVisibility())showEntry();
+ const loadingCopy={ru:['Загрузка торговой площадки…','Не удалось открыть рынок. Повторите попытку.','Повторить','На главную'],en:['Loading marketplace…','Unable to open the marketplace. Try again.','Retry','Home'],es:['Cargando el mercado…','No se pudo abrir el mercado. Inténtalo de nuevo.','Reintentar','Inicio'],vi:['Đang tải chợ…','Không thể mở chợ. Hãy thử lại.','Thử lại','Trang chủ'],ar:['جارٍ تحميل السوق…','تعذر فتح السوق. حاول مجددًا.','إعادة المحاولة','الرئيسية'],zh:['正在載入交易市場…','無法開啟交易市場，請重試。','重試','首頁'],hr:['Učitavanje tržnice…','Tržnicu nije moguće otvoriti. Pokušajte ponovno.','Pokušaj ponovno','Početna'],it:['Caricamento del mercato…','Impossibile aprire il mercato. Riprova.','Riprova','Home']};
+ let board=null,ready=null,verified=false,requested=null,attempt=0;
+ const paintLoading=(failed=false)=>{const t=loadingCopy[lang()]||loadingCopy.en;const card=document.createElement('div');card.className='b9-panel';card.style.cssText='padding:18px;text-align:center;display:grid;gap:12px';const title=document.createElement('strong');title.textContent=t[failed?1:0];title.setAttribute('role','status');card.append(title);if(failed){for(const [caption,fn] of [[t[2],()=>enter(requested)],[t[3],()=>hubShow('home')]]){const button=document.createElement('button');button.type='button';button.textContent=caption;button.onclick=fn;card.append(button);}}root.replaceChildren(card);};
+ const load=src=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('asset'));};document.head.append(script);});
+ const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0.4';document.head.append(css);
+ const access=()=>fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api:9,action:'access',lang:lang(),initData:ntTg()?.initData}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)}).then(r=>r.json()).catch(()=>null);
+ const start=()=>{
+  if(ready)return ready;
+  const check=access(); // run concurrently with static assets, not after them
+  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=0.9.0.7'),load('data/board09.js?v=0.9.0.10')])]).then(async([grant])=>{
+   if(grant?.ok===true&&grant.api===9&&grant.allowed===false){writeVisibility(false);entry.hidden=true;return false;}
+   if(grant?.ok!==true||grant.api!==9||grant.allowed!==true)return false;
+   if(!board)board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:file=>bdCompress(file,true),onAvailable(){writeVisibility(true);showEntry();},onBackState:()=>syncHubBack(),onDecline:()=>hubShow('home')});
+   if(!board)return false;
+   verified=await board.init(Promise.resolve(grant));return verified;
+  }).catch(()=>false).then(ok=>{if(!ok)ready=null;return ok;});
+  return ready;
+ };
+ const enter=async listing=>{
+  requested=listing;const seq=++attempt;hubShow('board09');
+  if(verified){board.open(listing);return;}
+  paintLoading();
+  const ok=await start();
+  if(seq!==attempt||hubActive!=='board09')return;
+  if(ok)board.open(listing,true);else paintLoading(true);
+ };
+ entry.onclick=()=>enter();
+ hubBackLayers.push({active:()=>hubActive==='board09'&&verified&&board?.canBack(),close:()=>board.back()});
+ const beforeLabels=hubLabels;
+ hubLabels=function(){beforeLabels();label();if(verified)board.relabel();else if(hubActive==='board09')paintLoading(!ready);};
+ const deep=app.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'';
+ if(deep==='board_mine')enter('mine');
+ else if(/^board_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(deep))enter(deep.slice(6));
+ else void start();
 })();
 
 try{hubLabels()}catch(error){console.warn('HUB localization initialization',error)}
