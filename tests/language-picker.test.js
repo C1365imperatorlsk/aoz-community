@@ -7,9 +7,9 @@ const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'data/language-picker.js'), 'utf8');
 const initial = html.slice(html.indexOf('const hubSupportedLanguages='), html.indexOf("$('lang').value=hubInitialLanguage();"));
-const codes = ['ru','en','es','vi','ar','zh','hr','it'];
-const names = ['Русский','English','Español','Tiếng Việt','العربية','繁體中文','Hrvatski','Italiano'];
-const titles = ['Язык приложения','App language','Idioma de la aplicación','Ngôn ngữ ứng dụng','لغة التطبيق','應用程式語言','Jezik aplikacije','Lingua dell’app'];
+const codes = ['ru','en','es','vi','ar','zh','hr','it','pt'];
+const names = ['Русский','English','Español','Tiếng Việt','العربية','繁體中文','Hrvatski','Italiano','Português (Brasil)'];
+const titles = ['Язык приложения','App language','Idioma de la aplicación','Ngôn ngữ ứng dụng','لغة التطبيق','應用程式語言','Jezik aplikacije','Lingua dell’app','Idioma do aplicativo'];
 let checks = 0;
 const equal = (a,b) => {assert.deepEqual(a,b);checks++;};
 const ok = value => {assert.ok(value);checks++;};
@@ -58,7 +58,7 @@ for(let i=0;i<codes.length;i++) {
   equal(overlay.hidden,false);equal(trigger.getAttribute('aria-expanded'),'true');equal(e.main.inert,true);equal(e.doc.body.style.overflow,'hidden');
   equal(e.doc.activeElement,e.options[i]);equal(panel.dir,codes[i]==='ar'?'rtl':'ltr');equal(e.get('hlpHeading').children[1].textContent,titles[i]);
   overlay.dispatchEvent(event('click',{target:panel}));equal(trigger.getAttribute('aria-expanded'),'true');
-  const next=(i+1)%8;e.options[next].onclick();
+  const next=(i+1)%codes.length;e.options[next].onclick();
   equal(e.state.value,codes[next]);equal(e.changes,[codes[next]]);equal(e.stored.get('aozHubManualLang'),codes[next]);equal(e.stored.get('aozHubLang'),codes[next]);
   equal(e.doc.direction,codes[next]==='ar'?'rtl':'ltr');equal(trigger.getAttribute('aria-expanded'),'false');equal(e.main.inert,false);equal(e.doc.body.style.overflow,'auto');equal(e.doc.activeElement,trigger);
   e.flushTimers();equal(overlay.hidden,true);
@@ -67,9 +67,9 @@ for(let i=0;i<codes.length;i++) {
 {
   const e=environment(),overlay=e.get('hlpOverlay'),trigger=e.get('hlpTrigger');
   trigger.dispatchEvent(event('keydown',{key:'ArrowDown'}));equal(trigger.getAttribute('aria-expanded'),'true');
-  overlay.dispatchEvent(event('keydown',{key:'End'}));equal(e.doc.activeElement,e.options[7]);
+  overlay.dispatchEvent(event('keydown',{key:'End'}));equal(e.doc.activeElement,e.options[codes.length-1]);
   overlay.dispatchEvent(event('keydown',{key:'ArrowDown'}));equal(e.doc.activeElement,e.options[0]);
-  overlay.dispatchEvent(event('keydown',{key:'ArrowUp'}));equal(e.doc.activeElement,e.options[7]);
+  overlay.dispatchEvent(event('keydown',{key:'ArrowUp'}));equal(e.doc.activeElement,e.options[codes.length-1]);
   overlay.dispatchEvent(event('keydown',{key:'Home'}));equal(e.doc.activeElement,e.options[0]);equal(e.state.value,'en');
   overlay.dispatchEvent(event('keydown',{key:'Tab'}));equal(e.doc.activeElement,e.get('hlpClose'));
   overlay.dispatchEvent(event('keydown',{key:'Tab',shiftKey:true}));equal(e.doc.activeElement,e.options[0]);
