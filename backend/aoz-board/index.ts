@@ -387,12 +387,14 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
   if(typeof input.id!=="string"||!uuid.test(input.id)||typeof input.revision_id!=="string"||!uuid.test(input.revision_id))return reply({ok:false,error:"invalid"},400);
   const access=await call("access",{lang});
   if(access.allowed!==true||access.rules_accepted!==true||!["owner","moderator"].includes(String(access.role)))return reply({ok:false,error:"forbidden"},403);
-  const configured=boardTranslationConfigured();
-  const translated=await connection.rpc("aoz_board_v09_moderation_translation",{p_actor:actor.id,p_listing:input.id,p_revision:input.revision_id,p_lang:lang,p_enqueue:configured});
+  if(input.enqueue!==undefined&&typeof input.enqueue!=="boolean"||input.override!==undefined&&typeof input.override!=="boolean")return reply({ok:false,error:"invalid"},400);
+  if(input.override===true&&(access.role!=="owner"||input.enqueue!==true))return reply({ok:false,error:"forbidden"},403);
+  const configured=input.enqueue===true&&boardTranslationConfigured();
+  const translated=await connection.rpc("aoz_board_v09_moderation_translation_control",{p_actor:actor.id,p_listing:input.id,p_revision:input.revision_id,p_lang:lang,p_enqueue:configured,p_override:input.override===true});
   if(translated.ok!==true)return boardResponse(translated);
   if(translated.state==="ready"&&translated.revision_id===input.revision_id&&typeof translated.title==="string"&&typeof translated.description==="string")return reply({ok:true,translation:{state:"ready",title:translated.title,description:translated.description}});
   if(translated.state==="pending"&&configured)wakeBoardTranslator(base);
-  const state=["pending","original","disabled","unavailable"].includes(String(translated.state))?translated.state:"unavailable";
+  const state=input.enqueue!==true&&translated.state==="disabled"?"manual":["pending","original","disabled","unavailable","quota"].includes(String(translated.state))?translated.state:"unavailable";
   return reply({ok:true,translation:{state}});
  }
  if((action==="detail"||action==="translation")&&(typeof input.id!=="string"||!uuid.test(input.id)))return reply({ok:false,error:"invalid"},400);

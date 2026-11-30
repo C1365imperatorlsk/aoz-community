@@ -1190,29 +1190,29 @@ window.AOZBoard09 = (() => {
       if (safeId(listing.revision_id)) void loadModerationTranslation(listing, language(), sequence, 20);
     }
 
-    async function loadModerationTranslation(listing, requestedLanguage, step, attempts) {
+    async function loadModerationTranslation(listing, requestedLanguage, step, attempts, enqueue=false, override=false) {
       const current = () => !root.hidden && sequence === step && view === 'moderation' && moderation === listing && language() === requestedLanguage && canModerate(role);
       if (!current()) return;
       if (gallery?.open || unconfirmed || busy) {
-        if (attempts > 0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+        if (attempts > 0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1,enqueue,override),3000);
         return;
       }
-      if (!moderationTranslation) {
+      if (enqueue && moderationTranslation?.state!=='pending') {
         moderationTranslation={state:'pending'};
         render();
       }
-      const result=await api('moderation_translation',{id:listing.id,revision_id:listing.revision_id,lang:requestedLanguage});
+      const result=await api('moderation_translation',{id:listing.id,revision_id:listing.revision_id,lang:requestedLanguage,enqueue,override});
       if (!current()) return;
       if (gallery?.open || unconfirmed || busy) {
-        if(attempts>0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+        if(attempts>0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1,enqueue,override),3000);
         return;
       }
       const translation=result.ok===true ? result.translation : null;
-      if (translation?.state==='pending' && attempts>1) {
-        translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+      if (enqueue && translation?.state==='pending' && attempts>1) {
+        translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1,enqueue,override),3000);
         return;
       }
-      moderationTranslation=translation?.state==='pending' ? {state:'unavailable'} : translation || {state:'unavailable'};
+      moderationTranslation=translation?.state==='pending' ? {state:enqueue?'unavailable':'manual'} : translation || {state:'unavailable'};
       render();
     }
 
@@ -1226,6 +1226,8 @@ window.AOZBoard09 = (() => {
       description.dir = 'auto';
       const translationControls=ready?actions(node('span','b9-muted',strings(translated?'translated':'original')),
         button(translated?'viewOriginal':'viewTranslated',()=>{moderationOriginal=translated;render();})):
+        translation?.state==='manual'?actions(button('translationRequest',()=>{void loadModerationTranslation(listing,language(),sequence,20,true,false);},{primary:true,disabled:busy})):
+        translation?.state==='quota'?nodeWithChildren('div','b9-list',empty('translationDailyLimit'),isOwner(role)?actions(button('translationOverride',()=>{void loadModerationTranslation(listing,language(),sequence,20,true,true);},{disabled:busy})):null):
         translation?.state&&!['original','same_language'].includes(translation.state)?empty(translation.state==='pending'?'translationPending':'translationUnavailable'):null;
       const explanation = field('moderationNotes', 'b9-moderation-notes', {
         type: 'textarea', value: moderationReason, maxLength: 500,
