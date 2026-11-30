@@ -12,7 +12,7 @@ window.AOZBoard09 = (() => {
   const reasons = ['spam', 'scam', 'prohibited', 'abuse', 'other'];
   const roles = ['member', 'tester', 'moderator', 'blocked'];
   const notices = {
-    approved: 'notice_approved', rejected: 'notice_rejected', hidden: 'notice_hidden',
+    moderation_pending:'notice_moderation_pending', approved: 'notice_approved', rejected: 'notice_rejected', hidden: 'notice_hidden',
     closed: 'notice_closed', expired: 'notice_expired', report_resolved: 'notice_report_resolved',
   };
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -1044,7 +1044,7 @@ window.AOZBoard09 = (() => {
           card.append(reason);
         }
         card.append(actions(
-          safeId(notice.listing_id) && button('detail', () => openDetail(notice.listing_id)),
+          notice.kind==='moderation_pending' ? (canModerate(role)&&button('openModeration',()=>{adminTab='moderation';switchTab('admin');})) : (safeId(notice.listing_id) && button('detail', () => openDetail(notice.listing_id))),
           !notice.read_at && safeId(notice.id) && button('markRead', () => markNotices(notice.id), { disabled: busy }),
         ));
         column.append(card);
@@ -1285,7 +1285,15 @@ window.AOZBoard09 = (() => {
           }
         }
       }
-      return nodeWithChildren('div', 'b9-list', menu, actions(button('refresh', loadAdmin, { disabled: busy })), content);
+      let alerts=null;
+      if(!collection?.loading&&typeof collection?.moderation_alerts==='boolean'){
+        const pref=field('moderationAlertsHelp','b9-moderation-alerts',{type:'checkbox',wide:true});
+        pref.label.classList.add('b9-checkbox');
+        pref.control.checked=collection.moderation_alerts;pref.control.disabled=busy;
+        pref.control.addEventListener('change',()=>mutation('moderation_alerts',{enabled:pref.control.checked},'saved',loadAdmin));
+        alerts=panel('moderationAlerts',pref.label);
+      }
+      return nodeWithChildren('div', 'b9-list', menu, alerts, actions(button('refresh', loadAdmin, { disabled: busy })), content);
     }
 
     function switchTab(next) {
@@ -1415,7 +1423,8 @@ window.AOZBoard09 = (() => {
       const id=pendingEntry;pendingEntry=null;enterAccepted(id);
     }
     function enterAccepted(id){
-      if(id==='mine')switchTab('mine');
+      if(id==='admin'&&canModerate(role)){adminTab='moderation';switchTab('admin');}
+      else if(id==='mine')switchTab('mine');
       else if(safeId(id))openDetail(id);
       else if(!collection&&view==='collection')switchTab(tab);
       else render();
