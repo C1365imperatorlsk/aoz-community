@@ -194,7 +194,7 @@ window.AOZBoard09 = (() => {
 
     const gameChoices = () => games.map(game => [game, strings('game_' + game)]);
     const allowedCategory = entry => entry.enabled === true &&
-      entry.game !== 'global' && tradeCategories.includes(entry.category);
+      tradeCategories.includes(entry.category);
 
     function categoryChoices(game) {
       return [...new Set(categories.filter(entry => allowedCategory(entry) && (!game || entry.game === game))
@@ -1293,7 +1293,7 @@ window.AOZBoard09 = (() => {
       for (const game of games) {
         const wrapper = panel('game_' + game);
         for (const category of categories.filter(entry => entry.game === game)) {
-          const restricted = category.restricted || game === 'global';
+          const restricted = category.restricted;
           const next = !category.enabled;
           const row = actions(node('strong', '', categoryName(category.category)),
             node('span', 'b9-muted', strings(category.enabled ? 'enabled' : 'disabled')),
