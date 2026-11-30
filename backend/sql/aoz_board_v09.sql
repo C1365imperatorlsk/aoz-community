@@ -281,6 +281,11 @@ BEGIN
       'paths',CASE WHEN r.state='uploading' THEN r.upload_paths ELSE '{}'::text[] END);
   END IF;
 
+  IF (
+    SELECT count(*) FROM board09.requests AS k JOIN board09.revisions AS recent ON recent.id=k.revision_id
+    WHERE k.author_id=p_actor AND recent.created_at>now()-interval '1 day'
+  ) >= 10 THEN RETURN board09.failure('quota'); END IF;
+
   IF p_action = 'create' THEN
     IF (
       SELECT count(*) FROM board09.listings AS x
@@ -290,9 +295,7 @@ BEGIN
           SELECT FROM board09.revisions AS candidate WHERE candidate.listing_id=x.id AND candidate.state IN ('uploading','pending')
         ))
       )
-    ) >= 20 OR (
-      SELECT count(*) FROM board09.listings AS x WHERE x.author_id=p_actor AND x.created_at>now()-interval '1 day'
-    ) >= 10 THEN RETURN board09.failure('quota'); END IF;
+    ) >= 20 THEN RETURN board09.failure('quota'); END IF;
   ELSE
     SELECT * INTO l FROM board09.listings WHERE id=listing_id AND author_id=p_actor AND state <> 'deleted' FOR UPDATE;
     IF NOT FOUND THEN RETURN board09.failure('not_found'); END IF;
@@ -342,6 +345,7 @@ BEGIN
   IF world_name IS NULL OR length(world_name) NOT BETWEEN 1 AND 32
     OR listing_title IS NULL OR length(listing_title) NOT BETWEEN 1 AND 100
     OR listing_description IS NULL OR length(listing_description) NOT BETWEEN 1 AND 1500
+    OR (listing_title||' '||listing_description) ~* '(https?://|www\.|telegram\.me/|t\.me/|tg://)'
     OR listing_language IS NULL OR listing_language NOT IN ('ru','en','es','vi','ar','zh','hr','it')
     OR (listing_level IS NOT NULL AND listing_level NOT BETWEEN 1 AND 99)
     OR (listing_power IS NOT NULL AND listing_power NOT BETWEEN 0 AND 999999999999)
@@ -451,7 +455,7 @@ BEGIN
     END IF;
     SELECT * INTO r FROM board09.revisions WHERE id=revision_id AND board09.revisions.listing_id=l.id FOR UPDATE;
     IF NOT FOUND THEN RETURN board09.failure('not_found'); END IF;
-    IF r.state=CASE decision WHEN 'approve' THEN 'approved' ELSE 'rejected' END THEN
+    IF r.state=(CASE decision WHEN 'approve' THEN 'approved' ELSE 'rejected' END) THEN
       RETURN jsonb_build_object('ok',true,'id',l.id,'revision_id',r.id,'status',r.state);
     END IF;
     IF r.state<>'pending' THEN RETURN board09.failure('state'); END IF;
@@ -481,7 +485,7 @@ BEGIN
   IF l.author_id<>p_actor THEN RETURN board09.failure('not_found'); END IF;
   IF p_action IN ('close','delete') THEN
     IF p_action='close' AND l.state NOT IN ('published','expired','closed') THEN RETURN board09.failure('state'); END IF;
-    IF l.state <> CASE p_action WHEN 'close' THEN 'closed' ELSE 'deleted' END THEN
+    IF l.state <> (CASE p_action WHEN 'close' THEN 'closed' ELSE 'deleted' END) THEN
       UPDATE board09.listings SET state=CASE p_action WHEN 'close' THEN 'closed' ELSE 'deleted' END,
         removed_at=now(),updated_at=now() WHERE id=l.id;
       UPDATE board09.revisions SET state='cancelled',updated_at=now()
@@ -519,3 +523,449 @@ BEGIN
   RETURN jsonb_build_object('ok',true,'id',l.id,'revision_id',r.id,'status','pending');
 END;
 $$;
+
+CREATE TABLE board09.audit (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  actor_id bigint NOT NULL CHECK (actor_id > 0),
+  action text NOT NULL CHECK (action IN ('moderate','resolve_report','set_user','set_settings','set_category')),
+  subject text NOT NULL,
+  outcome text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE board09.audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON board09.audit FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON board09.audit TO service_role;
+CREATE INDEX board09_audit_recent ON board09.audit(created_at DESC,id DESC);
+CREATE INDEX board09_report_author ON board09.reports(reporter_id,created_at DESC);
+CREATE INDEX board09_notice_owner ON public.aoz_board_v09_notices(created_at DESC,id DESC) WHERE recipient_id IS NULL;
+CREATE INDEX board09_revisions_cleanup ON board09.revisions(updated_at,id)
+  WHERE state IN ('rejected','superseded','cancelled');
+
+CREATE FUNCTION board09.feed(p_actor bigint, p_input jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  page_size integer := coalesce((p_input->>'limit')::integer,20);
+  cursor_at timestamptz := (p_input#>>'{cursor,published_at}')::timestamptz;
+  cursor_id uuid := (p_input#>>'{cursor,id}')::uuid;
+  game_code text := nullif(p_input->>'game','');
+  category_code text := nullif(p_input->>'category','');
+  world_name text := nullif(lower(btrim(p_input->>'world')),'');
+  search_term text := nullif(lower(btrim(coalesce(p_input->>'q',p_input->>'query'))),'');
+  currency_code text := nullif(p_input->>'currency','');
+  min_level integer := nullif(p_input->>'level_min','')::integer;
+  max_level integer := nullif(p_input->>'level_max','')::integer;
+  min_power bigint := nullif(p_input->>'power_min','')::bigint;
+  max_power bigint := nullif(p_input->>'power_max','')::bigint;
+  min_price numeric := nullif(p_input->>'price_min','')::numeric;
+  max_price numeric := nullif(p_input->>'price_max','')::numeric;
+BEGIN
+  IF page_size NOT BETWEEN 1 AND 20 OR (cursor_at IS NULL) <> (cursor_id IS NULL)
+    OR (p_input->'cursor' IS NOT NULL AND p_input->'cursor'<>'null'::jsonb AND (cursor_id IS NULL OR cursor_at IS NULL))
+    OR (game_code IS NOT NULL AND game_code NOT IN ('global','v1','v3'))
+    OR (category_code IS NOT NULL AND category_code NOT IN ('alliance_recruitment','looking_for_alliance','other','account_sale'))
+    OR (currency_code IS NOT NULL AND currency_code NOT IN ('USD','EUR','RUB','CNY','VND'))
+    OR ((min_price IS NOT NULL OR max_price IS NOT NULL) AND currency_code IS NULL)
+    OR length(world_name)>32 OR length(search_term)>120
+    OR min_level NOT BETWEEN 1 AND 99 OR max_level NOT BETWEEN 1 AND 99 OR min_level>max_level
+    OR min_power NOT BETWEEN 0 AND 999999999999 OR max_power NOT BETWEEN 0 AND 999999999999 OR min_power>max_power
+    OR min_price NOT BETWEEN 0 AND 9999999999.99 OR max_price NOT BETWEEN 0 AND 9999999999.99 OR min_price>max_price
+  THEN RETURN board09.failure('invalid'); END IF;
+
+  RETURN (
+    WITH candidates AS (
+      SELECT l.published_at,l.id,board09.card(p_actor,l,r) AS card
+      FROM board09.listings AS l JOIN board09.revisions AS r ON r.id=l.published_revision_id
+      WHERE l.state='published' AND l.expires_at>now()
+        AND (cursor_at IS NULL OR (l.published_at,l.id)<(cursor_at,cursor_id))
+        AND board09.can_see(p_actor,l,r)
+        AND (game_code IS NULL OR r.game=game_code)
+        AND (category_code IS NULL OR r.category=category_code)
+        AND (world_name IS NULL OR lower(r.world)=world_name)
+        AND (search_term IS NULL OR strpos(lower(r.title||' '||r.description),search_term)>0)
+        AND (currency_code IS NULL OR r.currency=currency_code)
+        AND (min_level IS NULL OR r.city_level>=min_level) AND (max_level IS NULL OR r.city_level<=max_level)
+        AND (min_power IS NULL OR r.power>=min_power) AND (max_power IS NULL OR r.power<=max_power)
+        AND (min_price IS NULL OR r.price>=min_price) AND (max_price IS NULL OR r.price<=max_price)
+      ORDER BY l.published_at DESC,l.id DESC LIMIT page_size+1
+    ), page AS (
+      SELECT * FROM candidates ORDER BY published_at DESC,id DESC LIMIT page_size
+    )
+    SELECT jsonb_build_object('ok',true,
+      'listings',coalesce((SELECT jsonb_agg(card ORDER BY published_at DESC,id DESC) FROM page),'[]'),
+      'next',CASE WHEN (SELECT count(*) FROM candidates)>page_size
+        THEN (SELECT jsonb_build_object('published_at',published_at,'id',id) FROM page ORDER BY published_at,id LIMIT 1)
+      END)
+  );
+END;
+$$;
+
+CREATE FUNCTION board09.mine(p_actor bigint, p_input jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  page_size integer := coalesce((p_input->>'limit')::integer,20);
+  cursor_at timestamptz := (p_input#>>'{cursor,created_at}')::timestamptz;
+  cursor_id uuid := (p_input#>>'{cursor,id}')::uuid;
+BEGIN
+  IF page_size NOT BETWEEN 1 AND 20 OR (cursor_at IS NULL) <> (cursor_id IS NULL)
+    OR (p_input->'cursor' IS NOT NULL AND p_input->'cursor'<>'null'::jsonb AND (cursor_id IS NULL OR cursor_at IS NULL))
+  THEN RETURN board09.failure('invalid'); END IF;
+  RETURN (
+    WITH candidates AS (
+      SELECT l.created_at,l.id,board09.mine_card(p_actor,l,base,draft) AS card
+      FROM board09.listings AS l
+      JOIN LATERAL (
+        SELECT r.* FROM board09.revisions AS r WHERE r.listing_id=l.id
+        ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+      ) AS newest ON true
+      JOIN board09.revisions AS base ON base.id=coalesce(l.published_revision_id,newest.id)
+      LEFT JOIN LATERAL (
+        SELECT r.* FROM board09.revisions AS r WHERE r.listing_id=l.id AND r.state IN ('uploading','pending','rejected')
+          AND (r.created_at,r.id)>(base.created_at,base.id)
+        ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+      ) AS draft ON true
+      WHERE l.author_id=p_actor AND l.state<>'deleted'
+        AND (cursor_at IS NULL OR (l.created_at,l.id)<(cursor_at,cursor_id))
+      ORDER BY l.created_at DESC,l.id DESC LIMIT page_size+1
+    ), page AS (
+      SELECT * FROM candidates ORDER BY created_at DESC,id DESC LIMIT page_size
+    )
+    SELECT jsonb_build_object('ok',true,
+      'listings',coalesce((SELECT jsonb_agg(card ORDER BY created_at DESC,id DESC) FROM page),'[]'),
+      'next',CASE WHEN (SELECT count(*) FROM candidates)>page_size
+        THEN (SELECT jsonb_build_object('created_at',created_at,'id',id) FROM page ORDER BY created_at,id LIMIT 1)
+      END)
+  );
+END;
+$$;
+
+CREATE FUNCTION board09.read_listing(p_actor bigint, p_role text, p_action text, p_input jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  l board09.listings%ROWTYPE;
+  r board09.revisions%ROWTYPE;
+  draft board09.revisions%ROWTYPE;
+  listing_id uuid := (p_input->>'id')::uuid;
+  wanted_revision uuid := (p_input->>'revision_id')::uuid;
+  own boolean;
+  review boolean := p_role IN ('owner','moderator') AND wanted_revision IS NOT NULL;
+BEGIN
+  IF listing_id IS NULL THEN RETURN board09.failure('invalid'); END IF;
+  SELECT * INTO l FROM board09.listings WHERE id=listing_id AND state<>'deleted';
+  IF NOT FOUND THEN RETURN board09.failure('not_found'); END IF;
+  own := l.author_id=p_actor;
+
+  IF p_action='contact' THEN
+    SELECT * INTO r FROM board09.revisions WHERE id=l.published_revision_id;
+    IF NOT FOUND OR NOT board09.can_see(p_actor,l,r) OR l.contact_revoked OR r.contact_username IS NULL
+      THEN RETURN board09.failure('not_found'); END IF;
+    RETURN jsonb_build_object('ok',true,'username',r.contact_username);
+  END IF;
+
+  IF wanted_revision IS NOT NULL AND (own OR review) THEN
+    SELECT * INTO r FROM board09.revisions WHERE id=wanted_revision AND listing_id=l.id;
+  ELSIF l.published_revision_id IS NOT NULL THEN
+    SELECT * INTO r FROM board09.revisions WHERE id=l.published_revision_id;
+  ELSIF own THEN
+    SELECT * INTO r FROM board09.revisions WHERE listing_id=l.id
+    ORDER BY created_at DESC,id DESC LIMIT 1;
+  END IF;
+  IF r.id IS NULL OR (NOT own AND NOT review AND NOT board09.can_see(p_actor,l,r))
+    OR (wanted_revision IS NOT NULL AND wanted_revision<>r.id)
+  THEN RETURN board09.failure('not_found'); END IF;
+
+  IF p_action='images' THEN
+    IF r.state IN ('uploading','cancelled') THEN RETURN board09.failure('not_found'); END IF;
+    RETURN jsonb_build_object('ok',true,'paths',r.image_paths,
+      'expires_at',CASE WHEN NOT own AND NOT review THEN l.expires_at END);
+  END IF;
+
+  IF own THEN
+    IF wanted_revision IS NULL THEN
+      SELECT * INTO draft FROM board09.revisions AS candidate WHERE candidate.listing_id=l.id
+        AND candidate.state IN ('uploading','pending','rejected')
+        AND (candidate.created_at,candidate.id)>(r.created_at,r.id)
+      ORDER BY candidate.created_at DESC,candidate.id DESC LIMIT 1;
+    END IF;
+    RETURN jsonb_build_object('ok',true,'listing',board09.mine_card(p_actor,l,r,draft));
+  END IF;
+  IF review THEN
+    RETURN jsonb_build_object('ok',true,'listing',board09.card(p_actor,l,r)||jsonb_build_object('author_id',l.author_id::text));
+  END IF;
+  RETURN jsonb_build_object('ok',true,'listing',board09.card(p_actor,l,r));
+END;
+$$;
+
+CREATE FUNCTION board09.admin_data(p_actor bigint, p_role text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path = '' AS $$
+  SELECT jsonb_build_object('ok',true,
+    'settings',(SELECT jsonb_build_object('enabled',s.enabled,'public_enabled',s.public_enabled) FROM board09.settings AS s),
+    'categories',board09.categories_json(),
+    'members',CASE WHEN p_role='owner' THEN coalesce((
+      SELECT jsonb_agg(jsonb_build_object('telegram_id',m.telegram_id::text,'role',m.role,'updated_at',m.updated_at)
+        ORDER BY m.updated_at DESC,m.telegram_id)
+      FROM (SELECT * FROM board09.members ORDER BY updated_at DESC,telegram_id LIMIT 50) AS m
+    ),'[]') ELSE '[]'::jsonb END,
+    'reports',coalesce((
+      SELECT jsonb_agg(report ORDER BY created_at,id) FROM (
+        SELECT rp.id,rp.created_at,jsonb_build_object('id',rp.id,'listing_id',rp.listing_id,'revision_id',rp.revision_id,
+          'reporter_id',rp.reporter_id::text,'reason',rp.reason,'note',rp.note,'status',rp.status,'created_at',rp.created_at,
+          'listing',board09.card(p_actor,l,r)||jsonb_build_object('author_id',l.author_id::text)) AS report
+        FROM board09.reports AS rp JOIN board09.listings AS l ON l.id=rp.listing_id
+        JOIN board09.revisions AS r ON r.id=rp.revision_id
+        WHERE rp.status='open' ORDER BY rp.created_at,rp.id LIMIT 30
+      ) AS reports
+    ),'[]'),
+    'pending',coalesce((
+      SELECT jsonb_agg(card ORDER BY created_at,id) FROM (
+        SELECT r.id,r.created_at,board09.card(p_actor,l,r)||jsonb_build_object('author_id',l.author_id::text) AS card
+        FROM board09.revisions AS r JOIN board09.listings AS l ON l.id=r.listing_id
+        WHERE r.state='pending' AND l.state<>'deleted'
+        ORDER BY r.created_at,r.id LIMIT 30
+      ) AS revisions
+    ),'[]'),
+    'stats',jsonb_build_object(
+      'published',(SELECT count(*) FROM board09.listings AS l JOIN board09.revisions AS r ON r.id=l.published_revision_id
+        WHERE l.state='published' AND l.expires_at>now() AND board09.can_see(p_actor,l,r)),
+      'pending',(SELECT count(*) FROM board09.revisions WHERE state='pending'),
+      'reports',(SELECT count(*) FROM board09.reports WHERE status='open'),
+      'blocked',(SELECT count(*) FROM board09.members WHERE role='blocked'),
+      'media_cleanup',(SELECT count(*) FROM board09.cleanup)
+    ));
+$$;
+
+CREATE FUNCTION public.aoz_board_v09(p_actor bigint,p_username text,p_action text,p_input jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  actor_role text;
+  allowed boolean;
+  cfg board09.settings%ROWTYPE;
+  target_id bigint;
+  new_role text;
+  result jsonb;
+  changed boolean;
+BEGIN
+  IF p_actor IS NULL OR p_actor<=0 OR p_action IS NULL OR jsonb_typeof(p_input) IS DISTINCT FROM 'object'
+  THEN RETURN board09.failure('invalid'); END IF;
+  actor_role := public.aoz_board_v09_role(p_actor);
+  SELECT * INTO cfg FROM board09.settings WHERE singleton;
+  allowed := coalesce(board09.allowed(p_actor,actor_role),false);
+  IF p_action='access' THEN
+    RETURN jsonb_build_object('ok',true,'api',9,'allowed',(allowed OR actor_role='owner'),
+      'role',actor_role,
+      'settings',jsonb_build_object('enabled',cfg.enabled,'public_enabled',cfg.public_enabled),
+      'categories',CASE WHEN allowed OR actor_role='owner' THEN board09.categories_json() ELSE '[]'::jsonb END);
+  END IF;
+
+  IF p_action='set_settings' THEN
+    IF actor_role<>'owner' THEN RETURN board09.failure('forbidden'); END IF;
+    IF (p_input ? 'enabled' AND jsonb_typeof(p_input->'enabled') IS DISTINCT FROM 'boolean')
+      OR (p_input ? 'public_enabled' AND jsonb_typeof(p_input->'public_enabled') IS DISTINCT FROM 'boolean')
+      OR NOT (p_input ? 'enabled' OR p_input ? 'public_enabled')
+    THEN RETURN board09.failure('invalid'); END IF;
+    SELECT * INTO cfg FROM board09.settings WHERE singleton FOR UPDATE;
+    cfg.enabled := coalesce((p_input->>'enabled')::boolean,cfg.enabled);
+    cfg.public_enabled := cfg.enabled AND coalesce((p_input->>'public_enabled')::boolean,cfg.public_enabled);
+    UPDATE board09.settings SET enabled=cfg.enabled,public_enabled=cfg.public_enabled WHERE singleton;
+    result := jsonb_build_object('enabled',cfg.enabled,'public_enabled',cfg.public_enabled);
+    INSERT INTO board09.audit(actor_id,action,subject,outcome) VALUES (p_actor,p_action,'access',result::text);
+    RETURN jsonb_build_object('ok',true,'settings',result);
+  END IF;
+
+  IF p_action='set_category' THEN
+    IF actor_role<>'owner' THEN RETURN board09.failure('forbidden'); END IF;
+    IF jsonb_typeof(p_input->'enabled') IS DISTINCT FROM 'boolean' THEN RETURN board09.failure('invalid'); END IF;
+    changed := (p_input->>'enabled')::boolean;
+    IF p_input->>'game'='global' AND p_input->>'category'='account_sale' AND changed
+      THEN RETURN board09.failure('restricted_category'); END IF;
+    UPDATE board09.categories SET enabled=changed WHERE game=p_input->>'game' AND category=p_input->>'category';
+    IF NOT FOUND THEN RETURN board09.failure('invalid'); END IF;
+    INSERT INTO board09.audit(actor_id,action,subject,outcome)
+    VALUES (p_actor,p_action,(p_input->>'game')||'/'||(p_input->>'category'),changed::text);
+    RETURN jsonb_build_object('ok',true,'categories',board09.categories_json());
+  END IF;
+
+  IF p_action='admin' THEN
+    IF actor_role='owner' OR allowed AND actor_role='moderator' THEN RETURN board09.admin_data(p_actor,actor_role); END IF;
+    RETURN board09.failure('forbidden');
+  END IF;
+
+  IF p_action='set_user' THEN
+    IF actor_role<>'owner' AND (NOT allowed OR actor_role<>'moderator') THEN RETURN board09.failure('forbidden'); END IF;
+    target_id := (p_input->>'telegram_id')::bigint;
+    new_role := p_input->>'role';
+    IF target_id IS NULL OR target_id<=0 OR new_role IS NULL OR new_role NOT IN ('tester','moderator','blocked','member')
+    THEN RETURN board09.failure('invalid'); END IF;
+    PERFORM pg_advisory_xact_lock(90411,hashint8(target_id));
+    IF target_id=p_actor OR public.aoz_board_v09_role(target_id)='owner' OR
+      (actor_role='moderator' AND (
+        new_role<>'blocked' OR public.aoz_board_v09_role(target_id) NOT IN ('member','tester','blocked')
+      ))
+    THEN RETURN board09.failure('forbidden'); END IF;
+    IF new_role='member' THEN
+      DELETE FROM board09.members WHERE telegram_id=target_id;
+    ELSE
+      INSERT INTO board09.members(telegram_id,role) VALUES (target_id,new_role)
+      ON CONFLICT (telegram_id) DO UPDATE SET role=EXCLUDED.role,updated_at=now();
+    END IF;
+    INSERT INTO board09.audit(actor_id,action,subject,outcome) VALUES (p_actor,p_action,target_id::text,new_role);
+    RETURN '{"ok":true}'::jsonb;
+  END IF;
+
+  IF p_action IN ('notifications','read_notifications') AND (allowed OR actor_role='owner') THEN
+    IF p_action='read_notifications' THEN
+      UPDATE public.aoz_board_v09_notices SET read_at=now()
+        WHERE read_at IS NULL AND (recipient_id=p_actor OR recipient_id IS NULL AND actor_role='owner')
+          AND (NOT (p_input ? 'id') OR id=(p_input->>'id')::uuid);
+      RETURN '{"ok":true}'::jsonb;
+    END IF;
+    RETURN (SELECT jsonb_build_object('ok',true,'notifications',
+      coalesce(jsonb_agg(jsonb_build_object('id',n.id,'kind',n.kind,'listing_id',n.listing_id,'data',n.data,
+        'created_at',n.created_at,'read_at',n.read_at) ORDER BY n.created_at DESC,n.id DESC),'[]'))
+      FROM (SELECT * FROM public.aoz_board_v09_notices
+        WHERE recipient_id=p_actor OR recipient_id IS NULL AND actor_role='owner'
+        ORDER BY created_at DESC,id DESC LIMIT 30) AS n);
+  END IF;
+
+  IF NOT allowed THEN RETURN board09.failure(CASE WHEN actor_role='blocked' THEN 'blocked' ELSE 'disabled' END); END IF;
+
+  CASE
+    WHEN p_action='categories' THEN RETURN jsonb_build_object('ok',true,'categories',board09.categories_json());
+    WHEN p_action='list' THEN RETURN board09.feed(p_actor,p_input);
+    WHEN p_action='mine' THEN RETURN board09.mine(p_actor,p_input);
+    WHEN p_action IN ('detail','contact','images') THEN
+      IF p_action='contact' THEN
+        PERFORM pg_advisory_xact_lock(90412,hashint8(p_actor));
+        IF (SELECT count(*) FROM board09.contact_access WHERE actor_id=p_actor AND created_at>now()-interval '1 hour')>=30
+        THEN RETURN board09.failure('rate'); END IF;
+        result := board09.read_listing(p_actor,actor_role,p_action,p_input);
+        IF result->>'ok'='true' THEN
+          INSERT INTO board09.contact_access(actor_id) VALUES (p_actor);
+        END IF;
+        RETURN result;
+      END IF;
+      RETURN board09.read_listing(p_actor,actor_role,p_action,p_input);
+    WHEN p_action IN ('create','edit','renew') THEN RETURN board09.stage(p_actor,p_username,p_action,p_input);
+    WHEN p_action IN ('delete','close','report','block','moderate','resolve_report','finalize_upload','abort_upload') THEN
+      result := board09.mutation(p_actor,actor_role,p_action,p_input);
+      IF p_action IN ('moderate','resolve_report') AND result->>'ok'='true' THEN
+        INSERT INTO board09.audit(actor_id,action,subject,outcome)
+        VALUES (p_actor,p_action,coalesce(p_input->>'report_id',p_input->>'id'),coalesce(p_input->>'status',p_input->>'decision'));
+      END IF;
+      RETURN result;
+    WHEN p_action='blocks' THEN
+      RETURN (SELECT jsonb_build_object('ok',true,'blocks',coalesce(jsonb_agg(b.seller_id::text ORDER BY b.seller_id),'[]'))
+        FROM (SELECT seller_id FROM board09.blocks WHERE viewer_id=p_actor ORDER BY seller_id LIMIT 100) AS b);
+    ELSE RETURN board09.failure('invalid');
+  END CASE;
+EXCEPTION
+  WHEN invalid_text_representation OR invalid_datetime_format OR datetime_field_overflow OR
+    numeric_value_out_of_range OR check_violation OR string_data_right_truncation THEN
+    RETURN board09.failure('invalid');
+END;
+$$;
+
+CREATE TABLE board09.contact_access (
+  actor_id bigint NOT NULL CHECK (actor_id > 0),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE board09.contact_access ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON board09.contact_access FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON board09.contact_access TO service_role;
+CREATE INDEX board09_contact_rate ON board09.contact_access(actor_id,created_at DESC);
+CREATE INDEX board09_contact_cleanup ON board09.contact_access(created_at);
+
+CREATE FUNCTION public.aoz_board_v09_cleanup(p_action text,p_input jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
+DECLARE
+  l board09.listings%ROWTYPE;
+  r board09.revisions%ROWTYPE;
+  page_size integer;
+  lease uuid;
+  paths text[];
+BEGIN
+  IF p_action IS NULL OR jsonb_typeof(p_input) IS DISTINCT FROM 'object' THEN RETURN board09.failure('invalid'); END IF;
+  IF p_action='finish' THEN
+    lease := (p_input->>'lease_id')::uuid;
+    IF lease IS NULL OR jsonb_typeof(p_input->'paths') IS DISTINCT FROM 'array'
+      OR jsonb_array_length(p_input->'paths') NOT BETWEEN 1 AND 20 THEN RETURN board09.failure('invalid'); END IF;
+    DELETE FROM board09.cleanup WHERE lease_id=lease AND path IN (SELECT jsonb_array_elements_text(p_input->'paths'));
+    RETURN '{"ok":true}'::jsonb;
+  END IF;
+  IF p_action<>'claim' THEN RETURN board09.failure('invalid'); END IF;
+  page_size := coalesce((p_input->>'limit')::integer,20);
+  IF page_size NOT BETWEEN 1 AND 20 THEN RETURN board09.failure('invalid'); END IF;
+
+  FOR l IN SELECT * FROM board09.listings WHERE state='published' AND expires_at<=now()
+    ORDER BY expires_at,id LIMIT 50 FOR UPDATE SKIP LOCKED
+  LOOP
+    UPDATE board09.listings SET state='expired',removed_at=expires_at,updated_at=now() WHERE id=l.id;
+    INSERT INTO public.aoz_board_v09_notices(recipient_id,kind,listing_id)
+      VALUES (l.author_id,'expired',l.id);
+  END LOOP;
+
+  FOR r IN SELECT candidate.* FROM board09.revisions AS candidate
+    WHERE candidate.state='uploading' AND candidate.updated_at<=now()-interval '30 minutes'
+    ORDER BY candidate.updated_at,candidate.id LIMIT 50 FOR UPDATE SKIP LOCKED
+  LOOP
+    UPDATE board09.revisions SET state='cancelled',image_paths='{}',updated_at=now() WHERE id=r.id;
+    PERFORM board09.enqueue_paths(r.upload_paths);
+  END LOOP;
+
+  FOR l IN SELECT x.* FROM board09.listings AS x
+    WHERE x.state IN ('expired','closed','hidden') AND x.removed_at<=now()-interval '30 days'
+      AND EXISTS (SELECT FROM board09.revisions AS candidate WHERE candidate.listing_id=x.id AND cardinality(candidate.image_paths)>0)
+      AND NOT EXISTS (SELECT FROM board09.revisions AS candidate WHERE candidate.listing_id=x.id AND candidate.state IN ('uploading','pending'))
+    ORDER BY x.removed_at,x.id LIMIT 30 FOR UPDATE SKIP LOCKED
+  LOOP
+    PERFORM board09.enqueue_paths(ARRAY(
+      SELECT DISTINCT file FROM board09.revisions AS candidate CROSS JOIN LATERAL unnest(candidate.image_paths) AS pictures(file)
+      WHERE candidate.listing_id=l.id
+    ));
+    UPDATE board09.revisions SET image_paths='{}' WHERE listing_id=l.id AND cardinality(image_paths)>0;
+  END LOOP;
+
+  FOR r IN SELECT candidate.* FROM board09.revisions AS candidate
+    JOIN board09.listings AS x ON x.id=candidate.listing_id
+    WHERE candidate.state IN ('rejected','superseded','cancelled') AND cardinality(candidate.image_paths)>0
+      AND candidate.updated_at<=now()-interval '30 days' AND candidate.id IS DISTINCT FROM x.published_revision_id
+    ORDER BY candidate.updated_at,candidate.id LIMIT 30 FOR UPDATE OF x,candidate SKIP LOCKED
+  LOOP
+    UPDATE board09.revisions SET image_paths='{}' WHERE id=r.id;
+    PERFORM board09.enqueue_paths(ARRAY(
+      SELECT file FROM unnest(r.image_paths) AS pictures(file)
+      WHERE NOT EXISTS (SELECT FROM board09.revisions AS retained WHERE retained.image_paths @> ARRAY[file])
+    ));
+  END LOOP;
+
+  DELETE FROM board09.contact_access WHERE ctid IN (
+    SELECT ctid FROM board09.contact_access WHERE created_at<=now()-interval '1 day' ORDER BY created_at LIMIT 500
+  );
+
+  lease := gen_random_uuid();
+  WITH picked AS (
+    SELECT path FROM board09.cleanup
+    WHERE (lease_until IS NULL OR lease_until<=now()) AND created_at<=now()-interval '5 minutes'
+      AND NOT EXISTS (SELECT FROM board09.revisions AS retained WHERE retained.image_paths @> ARRAY[board09.cleanup.path])
+    ORDER BY created_at,path LIMIT page_size FOR UPDATE SKIP LOCKED
+  ), leased AS (
+    UPDATE board09.cleanup AS item SET lease_id=lease,lease_until=now()+interval '5 minutes'
+    FROM picked WHERE item.path=picked.path RETURNING item.path
+  )
+  SELECT coalesce(array_agg(path ORDER BY path),'{}') INTO paths FROM leased;
+  RETURN jsonb_build_object('ok',true,'lease_id',CASE WHEN cardinality(paths)>0 THEN lease END,'paths',paths);
+EXCEPTION
+  WHEN invalid_text_representation OR numeric_value_out_of_range THEN RETURN board09.failure('invalid');
+END;
+$$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA board09 FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA board09 TO service_role;
+REVOKE ALL ON FUNCTION public.aoz_board_v09_role(bigint),
+  public.aoz_board_v09_translation_source(bigint,uuid),
+  public.aoz_board_v09(bigint,text,text,jsonb),
+  public.aoz_board_v09_cleanup(text,jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.aoz_board_v09_role(bigint),
+  public.aoz_board_v09_translation_source(bigint,uuid),
+  public.aoz_board_v09(bigint,text,text,jsonb),
+  public.aoz_board_v09_cleanup(text,jsonb) TO service_role;
+COMMIT;

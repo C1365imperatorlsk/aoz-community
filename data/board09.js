@@ -3,11 +3,11 @@ window.AOZBoard09 = (() => {
   'use strict';
 
   const games = ['global', 'v1', 'v3'];
-  const currencies = ['USD', 'EUR', 'RUB', 'CNY'];
+  const currencies = ['USD', 'EUR', 'RUB', 'CNY', 'VND'];
   const reasons = ['spam', 'scam', 'prohibited', 'abuse', 'other'];
   const roles = ['member', 'tester', 'moderator', 'blocked'];
   const notices = {
-    approved: 'notice_approved', rejected: 'notice_rejected', hidden: 'notice_closed',
+    approved: 'notice_approved', rejected: 'notice_rejected', hidden: 'notice_hidden',
     closed: 'notice_closed', expired: 'notice_expired', report_resolved: 'notice_report_resolved',
   };
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -65,6 +65,7 @@ window.AOZBoard09 = (() => {
     let gallery = null;
     let unconfirmed = null;
     let reportDraft = null;
+    let translationTimer = null;
 
     const node = (tag, cls, text) => {
       const element = document.createElement(tag);
@@ -102,7 +103,9 @@ window.AOZBoard09 = (() => {
     function errorMessage(code) {
       const aliases = { telegram_auth: 'telegram_auth', unavailable: 'disabled', forbidden: 'forbidden',
         invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
-        limit: 'limit', rate: 'rate', expired: 'stale', not_found: 'not_found', conflict: 'conflict',
+        limit: 'limit', quota: 'limit', rate: 'rate', expired: 'stale', not_found: 'not_found', conflict: 'conflict',
+        state: 'state', pending_upload: 'pending_upload', already_reported: 'already_reported',
+        self_action: 'self_action', contact_unavailable: 'contact_unavailable', restricted_category: 'restricted_category',
         stale: 'stale', blocked: 'blocked', owner_only: 'owner_only' };
       setMessage('error_' + (aliases[code] || 'default'), true);
     }
@@ -115,6 +118,7 @@ window.AOZBoard09 = (() => {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...parameters, api: 9, action, initData }),
           credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(40_000),
         });
         const result = await response.json();
         return result && typeof result === 'object' ? result : { ok: false };
@@ -174,11 +178,11 @@ window.AOZBoard09 = (() => {
       wrapper.append(...children.filter(Boolean));
       return wrapper;
     };
-    const empty = key => node('p', 'b9-muted', strings(key));
+    const empty = (key, vars) => node('p', 'b9-muted', strings(key, vars));
     const safePhoto = value => {
       try {
         const source = new URL(value);
-        return source.origin === imageOrigin && source.pathname.startsWith('/storage/v1/object/sign/')
+        return source.origin === imageOrigin && source.pathname.startsWith('/storage/v1/object/sign/aoz-board-v09-private/')
           ? source.href : '';
       } catch {
         return '';
@@ -230,12 +234,12 @@ window.AOZBoard09 = (() => {
       const options = [
         ['game', 'game', { choices: [['', strings('allGames')], ...gameChoices()] }],
         ['category', 'category', { choices: [['', strings('allCategories')], ...categoryChoices(filterDraft.game)] }],
-        ['world', 'world', { maxLength: 40 }],
+        ['world', 'world', { maxLength: 32 }],
         ['currency', 'currency', { choices: [['', strings('anyCurrency')], ...currencyChoices()] }],
         ['priceMin', 'price_min', { type: 'number', min: 0, step: '0.01' }],
         ['priceMax', 'price_max', { type: 'number', min: 0, step: '0.01' }],
-        ['levelMin', 'level_min', { type: 'number', min: 1, max: 999 }],
-        ['levelMax', 'level_max', { type: 'number', min: 1, max: 999 }],
+        ['levelMin', 'level_min', { type: 'number', min: 1, max: 99 }],
+        ['levelMax', 'level_max', { type: 'number', min: 1, max: 99 }],
         ['powerMin', 'power_min', { type: 'number', min: 0 }],
         ['powerMax', 'power_max', { type: 'number', min: 0 }],
       ];
@@ -290,7 +294,9 @@ window.AOZBoard09 = (() => {
         badges.append(badge);
       }
       const header = node('header');
-      header.append(badges, node('h3', '', label));
+      const title = node('h3', '', label);
+      title.dir = 'auto';
+      header.append(badges, title);
       if (listing.price != null && currencies.includes(listing.currency)) {
         header.append(node('p', 'b9-price', new Intl.NumberFormat(displayLanguage(), {
           style: 'currency', currency: listing.currency,
@@ -301,8 +307,14 @@ window.AOZBoard09 = (() => {
 
     function listingCard(listing, admin = false) {
       const article = node('article', 'b9-card');
-      article.append(listingHeader(listing, listing.title, admin || tab === 'mine'), listingMetadata(listing));
-      if (listing.description) article.append(node('p', 'b9-summary', listing.description));
+      const translation = !admin && tab === 'feed' && listing.translation?.state === 'ready' ? listing.translation : null;
+      article.append(listingHeader(listing, translation?.title || listing.title, admin || tab === 'mine'), listingMetadata(listing));
+      if (translation?.description || listing.description) {
+        const summary = node('p', 'b9-summary', translation?.description || listing.description);
+        summary.dir = 'auto';
+        article.append(summary);
+      }
+      if (translation) article.append(empty('translatedBy'));
       const photoCount = Number(listing.image_count) || 0;
       const footer = actions(button('detail', () => {
         if (admin) showModeration(listing);
@@ -338,7 +350,7 @@ window.AOZBoard09 = (() => {
       setMessage(null);
       render();
       const params = tab === 'feed' ? filters : {};
-      const result = await api(tab === 'mine' ? 'mine' : 'list', { ...params, cursor, limit: 20 });
+      const result = await api(tab === 'mine' ? 'mine' : 'list', { ...params, cursor, limit: 20, lang: language() });
       if (sequence !== step) return;
       collection = { loading: false, listings: [...listings, ...first(result.listings)], next: result.next || null };
       if (!result.ok) errorMessage(result.error);
@@ -346,6 +358,7 @@ window.AOZBoard09 = (() => {
     }
 
     function navigate(nextView) {
+      clearTimeout(translationTimer);
       sequence++;
       view = nextView;
       setMessage(null);
@@ -355,21 +368,38 @@ window.AOZBoard09 = (() => {
 
     async function openDetail(id, retain = false) {
       if (!safeId(id)) return;
+      clearTimeout(translationTimer);
+      const requestedLanguage = language();
       const previous = retain ? detail : null;
       detail = { id, loading: true, listing: previous?.listing, photos: previous?.photos };
       if (!retain) navigate('detail');
-      else render();
+      else { sequence++; render(); }
       const step = sequence;
-      const result = await api('detail', { id, lang: language() });
-      if (step !== sequence || view !== 'detail') return;
+      const result = await api('detail', { id, lang: requestedLanguage });
+      if (step !== sequence || view !== 'detail' || language() !== requestedLanguage) return;
       if (!result.ok) {
-        detail.loading = false;
+        detail = { id, loading: false };
         errorMessage(result.error);
       } else {
         detail = { id, listing: result.listing, translation: result.translation,
-          original: previous?.original, photos: previous?.photos };
+          original: previous?.original, photos: previous?.listing?.revision_id === result.listing?.revision_id ? previous?.photos : null };
+        if (result.translation?.state === 'pending') waitForTranslation(id, requestedLanguage, step, 3);
       }
       render();
+    }
+
+    function waitForTranslation(id, requestedLanguage, step, attempts) {
+      translationTimer = setTimeout(async () => {
+        if (root.hidden || step !== sequence || view !== 'detail' || language() !== requestedLanguage) return;
+        const result = await api('translation', { id, lang: requestedLanguage });
+        if (root.hidden || step !== sequence || view !== 'detail' || language() !== requestedLanguage) return;
+        if (result.translation?.state === 'pending' && attempts > 1) {
+          waitForTranslation(id, requestedLanguage, step, attempts - 1);
+          return;
+        }
+        detail.translation = result.translation?.state === 'pending' ? { state: 'unavailable' } : result.translation;
+        render();
+      }, 2500);
     }
 
     async function loadPhotos() {
@@ -489,8 +519,8 @@ window.AOZBoard09 = (() => {
             detail.original = translated;
             render();
           })));
-      } else if (!detail.loading && translation?.state && translation.state !== 'same_language') {
-        card.append(empty('translationUnavailable'));
+      } else if (!detail.loading && translation?.state && !['original', 'same_language'].includes(translation.state)) {
+        card.append(empty(translation.state === 'pending' ? 'translationPending' : 'translationUnavailable'));
       }
       if (item.draft || ['pending', 'rejected', 'uploading'].includes(item.status)) {
         card.append(empty('pendingModeration'));
@@ -498,14 +528,14 @@ window.AOZBoard09 = (() => {
         if (reason) card.append(node('p', 'b9-muted', reason));
       }
       const footer = actions(
-        item.own && item.status !== 'deleted' && button('edit', () => startForm(item), { disabled: busy }),
-        item.own && ['published', 'closed', 'expired', 'rejected'].includes(item.status) &&
+        item.own && ['published', 'pending', 'rejected'].includes(item.status) && button('edit', () => startForm(item), { disabled: busy }),
+        item.own && ['published', 'closed', 'expired', 'hidden'].includes(item.status) &&
           button('renew', () => confirmAction('confirmRenew', () => renewListing(item)), { disabled: busy }),
         item.own && item.status === 'published' && button('hideListing',
           () => confirmAction('confirmHide', () => changeListing('close', item.id, 'closed')), { disabled: busy }),
         item.own && item.status !== 'deleted' && button('delete',
           () => confirmAction('confirmDelete', () => changeListing('delete', item.id, 'deleted')), { className: 'b9-danger', disabled: busy }),
-        !item.own && item.status === 'published' && button('contact', contactSeller, { primary: true }),
+        !item.own && item.status === 'published' && item.contact === true && button('contact', contactSeller, { primary: true }),
         !item.own && item.status === 'published' && button('report', () => {
           reportDraft = { id: item.id, reason: '', note: '' };
           navigate('report');
@@ -543,7 +573,7 @@ window.AOZBoard09 = (() => {
         values: {
           game: source.game || '', category: source.category || '', world: source.world || '', title: source.title || '',
           description: source.description || '', price: source.price ?? '', currency: source.currency || '',
-          city_level: source.city_level ?? '', power: source.power ?? '', contact: source.contact || '',
+          city_level: source.city_level ?? '', power: source.power ?? '', contact: source.contact === true,
           source_lang: source.source_lang || language(),
         },
         keepImages: Boolean(source.image_count), existing: Number(source.image_count) || 0,
@@ -581,6 +611,7 @@ window.AOZBoard09 = (() => {
     function editPhotos() {
       const entries = [];
       const uploader = field('photos', 'b9-photos', { type: 'file', wide: true });
+      uploader.control.disabled = busy;
       uploader.control.accept = 'image/jpeg,image/png,image/webp';
       uploader.control.multiple = true;
       uploader.control.addEventListener('change', () => replaceFiles([...uploader.control.files]));
@@ -629,19 +660,17 @@ window.AOZBoard09 = (() => {
       const inputs = [
         ['game', 'game', { required: true, choices: [['', strings('selectOption')], ...gameOptions] }],
         ['category', 'category', { required: true, choices: [['', strings('selectOption')], ...categoryChoices(draft.values.game)] }],
-        ['world', 'world', { required: true, maxLength: 40 }],
-        ['cityLevel', 'city_level', { type: 'number', min: 1, max: 999 }],
+        ['world', 'world', { required: true, maxLength: 32 }],
+        ['cityLevel', 'city_level', { type: 'number', min: 1, max: 99 }],
         ['power', 'power', { type: 'number', min: 0 }],
         ['price', 'price', { type: 'number', min: 0, step: '0.01' }],
         ['currency', 'currency', { choices: [['', strings('selectOption')], ...currencyChoices()] }],
-        ['contact', 'contact', { maxLength: 33 }],
         ['titleField', 'title', { required: true, maxLength: 100, wide: true }],
         ['description', 'description', { type: 'textarea', required: true, maxLength: 1500, wide: true }],
       ];
       for (const [key, name, options] of inputs) {
         const { label, control } = field(key, 'b9-listing-' + name, { ...options, value: draft.values[name] });
         if (['title', 'description', 'world'].includes(name)) control.dir = 'auto';
-        if (name === 'contact') control.dir = 'ltr';
         control.disabled = busy;
         control.addEventListener('input', () => {
           draft.values[name] = control.value;
@@ -655,6 +684,14 @@ window.AOZBoard09 = (() => {
         });
         grid.append(label);
       }
+      const verifiedUsername = telegram()?.initDataUnsafe?.user?.username;
+      const contact = field('contactConsent', 'b9-listing-contact', { type: 'checkbox', wide: true });
+      contact.label.classList.add('b9-checkbox');
+      contact.control.checked = draft.values.contact;
+      contact.control.disabled = busy;
+      contact.control.addEventListener('change', () => { draft.values.contact = contact.control.checked; draft.request = null; });
+      grid.append(contact.label);
+      if (validUsername(verifiedUsername)) grid.append(empty('contactPublicName', { username: '@' + verifiedUsername }));
       const submit = button(draft.id ? 'save' : 'submit', () => {}, { primary: true, disabled: busy });
       submit.type = 'submit';
       form.addEventListener('submit', event => {
@@ -693,16 +730,15 @@ window.AOZBoard09 = (() => {
         setMessage('error_invalid', true);
         return;
       }
-      const username = values.contact.replace(/^@/, '');
-      if ((username && !validUsername(username)) || (values.price && !currencies.includes(values.currency))) {
+      if (values.price && !currencies.includes(values.currency)) {
         setMessage('error_invalid', true);
         return;
       }
       const action = current.id ? 'edit' : 'create';
       const payload = {
-        ...values, price: values.price === '' ? null : Number(values.price), currency: values.currency || null,
+        ...values, price: values.price === '' ? null : Number(values.price), currency: values.price && values.currency || null,
         city_level: values.city_level === '' ? null : Number(values.city_level),
-        power: values.power === '' ? null : Number(values.power), contact: username || null,
+        power: values.power === '' ? null : Number(values.power), contact: current.values.contact,
       };
       if (current.files.length && !current.images) {
         busy = true;
@@ -756,3 +792,369 @@ window.AOZBoard09 = (() => {
       form.append(reason.label, note.label, actions(submit, button('cancel', back, { disabled: busy })));
       return form;
     }
+
+    function notificationsView() {
+      const column = node('div', 'b9-list');
+      const rows = first(collection?.notifications);
+      const unread = rows.some(notice => !notice.read_at);
+      column.append(actions(button('refresh', loadNotices), unread && button('markAllRead', () => markNotices())));
+      if (!rows.length) {
+        column.append(panel('', empty(collection?.loading ? 'loading' : 'emptyNotices')));
+        return column;
+      }
+      for (const notice of rows) {
+        const threshold = Number(notice.data?.threshold);
+        const caption = notice.kind === 'translation_quota' && [70, 85, 95].includes(threshold)
+          ? strings('usageWarning', { percent: formatNumber(threshold) })
+          : strings(notices[notice.kind] || (notice.kind === 'translation_quota' ? 'notice_translation_quota' : 'notice_default'));
+        const card = panel('', node('h3', '', caption), node('p', 'b9-muted', formatDate(notice.created_at)));
+        card.classList.add('b9-notice');
+        card.dataset.unread = String(!notice.read_at);
+        if (typeof notice.data?.reason === 'string' && notice.data.reason) {
+          const reason = node('p', 'b9-muted', notice.data.reason);
+          reason.dir = 'auto';
+          card.append(reason);
+        }
+        card.append(actions(
+          safeId(notice.listing_id) && button('detail', () => openDetail(notice.listing_id)),
+          !notice.read_at && safeId(notice.id) && button('markRead', () => markNotices(notice.id), { disabled: busy }),
+        ));
+        column.append(card);
+      }
+      return column;
+    }
+
+    async function loadNotices() {
+      const step = ++sequence;
+      collection = { ...collection, loading: true };
+      setMessage(null);
+      render();
+      const result = await api('notifications');
+      if (step !== sequence) return;
+      collection = { notifications: first(result.notifications) };
+      if (!result.ok) errorMessage(result.error);
+      render();
+    }
+
+    function markNotices(id) {
+      mutation('read_notifications', id ? { id } : {}, null, loadNotices);
+    }
+
+    async function loadAdmin() {
+      const step = ++sequence;
+      collection = { ...collection, loading: true };
+      setMessage(null);
+      render();
+      const result = await api('admin');
+      if (step !== sequence) return;
+      collection = result.ok ? { ...result, translation: collection?.translation } : {};
+      if (result.ok) categories = first(result.categories);
+      else errorMessage(result.error);
+      render();
+      if (result.ok && adminTab === 'translation') await loadTranslator();
+    }
+
+    async function loadTranslator() {
+      const step = sequence;
+      collection = { ...collection, translation: { loading: true } };
+      render();
+      const result = await api('translation_settings');
+      if (step !== sequence || adminTab !== 'translation') return;
+      collection = { ...collection, translation: result };
+      if (!result.ok) errorMessage(result.error);
+      render();
+    }
+
+    let moderation = null;
+    let moderationReason = '';
+    let userId = '';
+    let userRole = 'blocked';
+
+    function showModeration(listing) {
+      if (!safeId(listing?.id)) return;
+      moderation = listing;
+      moderationReason = '';
+      detail = { id: listing.id, listing };
+      navigate('moderation');
+    }
+
+    function moderationView() {
+      if (!moderation) return panel('', empty('adminEmpty'));
+      const listing = moderation;
+      const description = node('p', 'b9-description', listing.description);
+      description.dir = 'auto';
+      const explanation = field('moderationNotes', 'b9-moderation-notes', {
+        type: 'textarea', value: moderationReason, maxLength: 500,
+      });
+      explanation.control.dir = 'auto';
+      explanation.control.addEventListener('input', () => { moderationReason = explanation.control.value; });
+      const decide = decision => mutation('moderate', {
+        id: listing.id, revision_id: listing.revision_id, decision, reason: moderationReason.trim(),
+      }, 'saved', () => switchTab('admin'));
+      const card = panel('', listingHeader(listing, listing.title, true), listingMetadata(listing), description,
+        explanation.label, actions(
+          listing.status === 'pending' && button('approve', () => decide('approve'), { primary: true, disabled: busy }),
+          listing.status === 'pending' && button('reject', () => decide('reject'), { className: 'b9-danger', disabled: busy }),
+          listing.status === 'published' && button('hideListing',
+            () => confirmAction('confirmHide', () => decide('hide')), { className: 'b9-danger', disabled: busy }),
+        ));
+      return nodeWithChildren('div', 'b9-list', card, photosView(), confirmationView());
+    }
+
+    function nodeWithChildren(tag, className, ...children) {
+      const container = node(tag, className);
+      container.append(...children.filter(Boolean));
+      return container;
+    }
+
+    function reportsView() {
+      const rows = first(collection?.reports);
+      if (!rows.length) return panel('', empty('adminEmpty'));
+      const list = node('div', 'b9-list');
+      for (const report of rows) {
+        const reportLabel = reasons.includes(report.reason) ? strings('report_' + report.reason) : strings('report_other');
+        const reportStatus = { open: 'reportOpen', resolved: 'reportResolved', dismissed: 'reportDismissed' };
+        const card = panel('', node('h3', '', reportLabel), node('p', 'b9-muted',
+          strings(reportStatus[report.status] || 'reportOpen') + ' · ' + formatDate(report.created_at)));
+        if (report.listing?.title) {
+          const title = node('p', '', report.listing.title);
+          title.dir = 'auto';
+          card.append(title);
+        }
+        if (report.note) {
+          const note = node('p', 'b9-description', report.note);
+          note.dir = 'auto';
+          card.append(note);
+        }
+        const resolve = status => mutation('resolve_report', { report_id: report.id, status }, 'saved', loadAdmin);
+        card.append(actions(
+          report.listing?.status === 'published' && button('detail', () => showModeration(report.listing)),
+          report.status === 'open' && button('resolve', () => resolve('resolved'), { disabled: busy }),
+          report.status === 'open' && button('dismiss', () => resolve('dismissed'), { disabled: busy }),
+        ));
+        list.append(card);
+      }
+      return list;
+    }
+
+    function categoriesView() {
+      const group = node('div', 'b9-list');
+      for (const game of games) {
+        const wrapper = panel('game_' + game);
+        for (const category of categories.filter(entry => entry.game === game)) {
+          const restricted = category.restricted || (game === 'global' && category.category === 'account_sale');
+          const next = !category.enabled;
+          const row = actions(node('strong', '', categoryName(category.category)),
+            node('span', 'b9-muted', strings(category.enabled ? 'enabled' : 'disabled')),
+            button(next ? 'enableCategory' : 'disableCategory', () => mutation('set_category', {
+              game, category: category.category, enabled: next,
+            }, 'saved', loadAdmin), { disabled: busy || restricted }));
+          if (restricted) row.append(empty('categoryUnavailable'));
+          wrapper.append(row);
+        }
+        group.append(wrapper);
+      }
+      return group;
+    }
+
+    function usersView() {
+      const form = node('form', 'b9-panel');
+      const input = field('telegramId', 'b9-user-id', { required: true, value: userId, maxLength: 16 });
+      input.control.inputMode = 'numeric';
+      input.control.dir = 'ltr';
+      input.control.pattern = '[1-9][0-9]{0,15}';
+      const choices = (isOwner(role) ? roles : ['member', 'blocked']).map(value => [value, strings('role_' + value)]);
+      const selected = field('userRestriction', 'b9-user-role', { value: userRole, choices });
+      input.control.addEventListener('input', () => { userId = input.control.value; });
+      selected.control.addEventListener('change', () => { userRole = selected.control.value; });
+      const submit = button('save', () => {}, { primary: true, disabled: busy });
+      submit.type = 'submit';
+      const update = () => mutation('set_user', { telegram_id: userId, role: userRole }, 'saved', loadAdmin);
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (!/^[1-9][0-9]{0,15}$/.test(userId) || !Number.isSafeInteger(Number(userId))) {
+          setMessage('invalidUser', true);
+          return;
+        }
+        if (userRole === 'blocked') confirmAction('confirmBlockSeller', update);
+        else update();
+      });
+      form.append(node('h3', '', strings('manageUser')), nodeWithChildren('div', 'b9-fields', input.label, selected.label), actions(submit));
+      const list = nodeWithChildren('div', 'b9-list', form, confirmationView());
+      for (const entry of first(collection?.members)) {
+        const text = strings('role_' + entry.role);
+        const current = panel('', node('strong', '', String(entry.telegram_id)),
+          node('p', 'b9-muted', text), button('manageUser', () => {
+            userId = String(entry.telegram_id);
+            userRole = choices.some(([value]) => value === entry.role) ? entry.role : 'blocked';
+            render();
+            root.querySelector('#b9-user-id')?.focus();
+          }, { disabled: !isOwner(role) && entry.role === 'moderator' }));
+        list.append(current);
+      }
+      return list;
+    }
+
+    function translationView() {
+      const translation = collection?.translation;
+      if (translation?.loading || !translation) return panel('', empty('loading'));
+      if (!translation.ok) return panel('', empty('translationUnavailable'), button('refresh', loadTranslator));
+      const shown = (key, value) => value == null ? null : stat(key, formatNumber(value));
+      const usage = nodeWithChildren('dl', 'b9-stats',
+        translation.month && stat('usageMonth', formatDate(translation.month)),
+        shown('usageUsed', translation.used), shown('usageLimit', translation.quota),
+        shown('usageRemaining', translation.remaining));
+      const alerts = first(translation.alerts).filter(value => [70, 85, 95].includes(Number(value)));
+      return panel('adminTranslation', node('p', 'b9-muted', strings(translation.enabled ? 'enabled' : 'disabled')),
+        usage, alerts.length && node('h3', '', strings('usageAlerts')),
+        ...alerts.map(percent => node('p', 'b9-muted', strings('usageWarning', { percent: formatNumber(percent) }))),
+        actions(button(translation.enabled ? 'translationOff' : 'translationOn', () => mutation('translation_settings',
+          { enabled: !translation.enabled }, 'translationSaved', result => { collection.translation = result; }), { disabled: busy }),
+        button('refresh', loadTranslator)));
+    }
+
+    function statsView() {
+      const stats = collection?.stats;
+      if (!stats) return panel('', empty('adminEmpty'));
+      const rows = Object.entries({
+        total: 'statsAll', published: 'statsPublished', pending: 'statsPending', reports: 'statsReports',
+        users: 'statsUsers', blocked: 'blocked', media_cleanup: 'statsMediaCleanup', media_bytes: 'statsMediaBytes',
+      }).filter(([key]) => stats[key] != null).map(([key, label]) => stat(label, formatNumber(stats[key])));
+      return panel('adminStats', nodeWithChildren('dl', 'b9-stats', ...rows));
+    }
+
+    function adminView() {
+      const tabs = [
+        ['moderation', 'moderation'], ['reports', 'adminReports'], ['users', 'adminUsers'],
+        ...(isOwner(role) ? [['categories', 'adminCategories'], ['translation', 'adminTranslation'], ['stats', 'adminStats']] : []),
+      ];
+      const menu = nodeWithChildren('div', 'b9-tabs', ...tabs.map(([value, label]) => button(label, () => {
+        adminTab = value;
+        unconfirmed = null;
+        setMessage(null);
+        if (value === 'translation') loadTranslator();
+        else render();
+      }, { pressed: adminTab === value, disabled: busy })));
+      let content = panel('', empty('loading'));
+      if (!collection?.loading) {
+        switch (adminTab) {
+          case 'reports': content = reportsView(); break;
+          case 'users': content = usersView(); break;
+          case 'categories': content = categoriesView(); break;
+          case 'translation': content = translationView(); break;
+          case 'stats': content = statsView(); break;
+          default: {
+            const pending = first(collection?.pending);
+            content = pending.length ? nodeWithChildren('div', 'b9-list', ...pending.map(listing => listingCard(listing, true)))
+              : panel('', empty('adminEmpty'));
+          }
+        }
+      }
+      return nodeWithChildren('div', 'b9-list', menu, actions(button('refresh', loadAdmin, { disabled: busy })), content);
+    }
+
+    function switchTab(next) {
+      clearTimeout(translationTimer);
+      if (!['feed', 'mine', 'notices', 'admin'].includes(next) || next === 'admin' && !canModerate(role)) return;
+      sequence++;
+      if (gallery?.open) gallery.close();
+      discardDraft();
+      unconfirmed = null;
+      reportDraft = null;
+      moderation = null;
+      detail = null;
+      if (tab !== next) collection = null;
+      tab = next;
+      view = 'collection';
+      window.scrollTo(0, 0);
+      if (next === 'notices') return loadNotices();
+      if (next === 'admin') return loadAdmin();
+      return loadCollection();
+    }
+
+    function back() {
+      if (gallery?.open) { gallery.close(); return true; }
+      if (busy) return true;
+      if (unconfirmed) { unconfirmed = null; render(); return true; }
+      if (view === 'form') {
+        discardDraft();
+        navigate(detail?.listing ? 'detail' : 'collection');
+        return true;
+      }
+      if (view === 'report') {
+        reportDraft = null;
+        navigate('detail');
+        return true;
+      }
+      if (view === 'detail' || view === 'moderation') {
+        detail = null;
+        if (!collection) switchTab(tab);
+        else navigate('collection');
+        return true;
+      }
+      return false;
+    }
+
+    function render() {
+      root.lang = displayLanguage();
+      root.dir = locales.direction(language());
+      if (gallery?.open) gallery.close();
+      const shell = node('div', 'b9-shell');
+      shell.append(nodeWithChildren('div', 'b9-hero', node('h2', '', strings('title')),
+        node('p', 'b9-muted', strings('intro'))));
+      if (!role) return;
+      const tabs = [
+        ['feed', 'feed'], ['mine', 'mine'], ['notices', 'notifications'],
+        ...(canModerate(role) ? [['admin', 'admin']] : []),
+      ];
+      shell.append(nodeWithChildren('div', 'b9-tabs', ...tabs.map(([key, label]) => button(label, () => switchTab(key),
+        { pressed: tab === key && view === 'collection', disabled: busy }))));
+      if (view !== 'collection') shell.append(actions(button('back', back, { disabled: busy })));
+      shell.append(status);
+      switch (view) {
+        case 'detail': shell.append(detailView()); break;
+        case 'form': shell.append(listingsForm()); break;
+        case 'report': shell.append(reportView()); break;
+        case 'moderation': shell.append(moderationView()); break;
+        default:
+          if (tab === 'notices') shell.append(notificationsView());
+          else if (tab === 'admin') shell.append(adminView());
+          else shell.append(collectionView());
+      }
+      renderStatus();
+      root.replaceChildren(shell);
+      onBackState();
+    }
+
+    async function init() {
+      if (!telegram()?.initData) return false;
+      const access = await api('access');
+      if (access.api !== 9 || access.ok !== true || access.allowed !== true) return false;
+      role = access.role;
+      categories = first(access.categories);
+      root.classList.add('b9');
+      render();
+      onAvailable();
+      return true;
+    }
+
+    function open(id) {
+      if (!role) return false;
+      if (safeId(id)) openDetail(id);
+      else if (!collection && view === 'collection') switchTab(tab);
+      else render();
+      return true;
+    }
+
+    function relabel() {
+      if (!role) return;
+      render();
+      if (detail?.id && view === 'detail') openDetail(detail.id, true);
+      else if (tab === 'feed' && collection && view === 'collection') loadCollection();
+    }
+
+    return { init, open, back, relabel, canBack: () => Boolean(gallery?.open || unconfirmed || view !== 'collection') };
+  }
+
+  return { install };
+})();

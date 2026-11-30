@@ -107,10 +107,11 @@ async function parseBody(req:Request){
  catch{return null;}
 }
 
-function validBoardJpeg(bytes:Uint8Array){
- if(bytes.length<16||bytes.length>maxImageBytes||bytes[0]!==0xff||bytes[1]!==0xd8)return false;
+function cleanBoardJpeg(bytes:Uint8Array):Uint8Array|null{
+ if(bytes.length<16||bytes.length>maxImageBytes||bytes[0]!==0xff||bytes[1]!==0xd8)return null;
  let offset=2,components=0,inScan=false,scanSeen=false;
  let quantization=false,huffman=false;
+ const profiles:{start:number;end:number}[]=[];
  while(offset<bytes.length){
   if(inScan){
    if(bytes[offset]!==0xff){offset++;continue;}
@@ -119,42 +120,64 @@ function validBoardJpeg(bytes:Uint8Array){
    if(next===0||next>=0xd0&&next<=0xd7){offset+=2;continue;}
    inScan=false;
   }
-  if(bytes[offset++]!==0xff)return false;
+  const markerStart=offset;
+  if(bytes[offset++]!==0xff)return null;
   while(bytes[offset]===0xff)offset++;
   const marker=bytes[offset++];
-  if(marker===0xd9)return scanSeen&&offset===bytes.length;
-  if(offset+2>bytes.length)return false;
+  if(marker===0xd9){
+   if(!scanSeen||offset!==bytes.length)return null;
+   return withoutJpegProfiles(bytes,profiles);
+  }
+  if(offset+2>bytes.length)return null;
   const length=bytes[offset]*256+bytes[offset+1];
   const start=offset+2,end=offset+length;
-  if(length<2||end>bytes.length)return false;
+  if(length<2||end>bytes.length)return null;
   if(marker===0xe0){
    // Canvas-produced JFIF headers are accepted without embedded thumbnails.
-   if(offset!==4||length!==16||String.fromCharCode(...bytes.subarray(start,start+5))!=="JFIF\0"||bytes[start+12]||bytes[start+13])return false;
+   if(offset!==4||length!==16||String.fromCharCode(...bytes.subarray(start,start+5))!=="JFIF\0"||bytes[start+12]||bytes[start+13])return null;
+  }else if(marker===0xe2){
+   // Browser canvases can include an ICC profile. Strip it before storing the JPEG.
+   if(scanSeen||length<17||String.fromCharCode(...bytes.subarray(start,start+12))!=="ICC_PROFILE\0")return null;
+   if(bytes[start+12]<1||bytes[start+12]>bytes[start+13])return null;
+   profiles.push({start:markerStart,end});
   }else if(marker===0xc0||marker===0xc1||marker===0xc2){
    const height=bytes[start+1]*256+bytes[start+2],width=bytes[start+3]*256+bytes[start+4];
-   if(components||bytes[start]!==8||!height||!width||height>maxImageSide||width>maxImageSide)return false;
+   if(components||bytes[start]!==8||!height||!width||height>maxImageSide||width>maxImageSide)return null;
    components=bytes[start+5];
-   if(![1,3].includes(components)||length!==8+3*components)return false;
+   if(![1,3].includes(components)||length!==8+3*components)return null;
   }else if(marker===0xdb){
-   if(length<67)return false;
+   if(length<67)return null;
    quantization=true;
   }else if(marker===0xc4){
-   if(length<19)return false;
+   if(length<19)return null;
    huffman=true;
   }else if(marker===0xdd){
-   if(length!==4)return false;
+   if(length!==4)return null;
   }else if(marker===0xda){
    const count=bytes[start];
-   if(!components||!quantization||!huffman||count<1||count>components||length!==6+2*count)return false;
+   if(!components||!quantization||!huffman||count<1||count>components||length!==6+2*count)return null;
    scanSeen=true;
    inScan=true;
   }else{
    // Reject metadata segments, comments, unknown frames and extra payloads.
-   return false;
+   return null;
   }
   offset=end;
  }
- return false;
+ return null;
+}
+
+function withoutJpegProfiles(bytes:Uint8Array,profiles:{start:number;end:number}[]){
+ if(!profiles.length)return bytes;
+ const clean=new Uint8Array(bytes.length-profiles.reduce((total,profile)=>total+profile.end-profile.start,0));
+ let input=0,output=0;
+ for(const profile of profiles){
+  clean.set(bytes.subarray(input,profile.start),output);
+  output+=profile.start-input;
+  input=profile.end;
+ }
+ clean.set(bytes.subarray(input),output);
+ return clean;
 }
 
 function readBoardImages(value:unknown){
@@ -163,8 +186,8 @@ function readBoardImages(value:unknown){
  const images:Uint8Array[]=[];
  for(const encoded of value){
   if(typeof encoded!=="string"||encoded.length>Math.ceil(maxImageBytes/3)*4||encoded.length%4!==0||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return null;
-  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
-  if(!validBoardJpeg(bytes))return null;
+  const bytes=cleanBoardJpeg(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
+  if(!bytes)return null;
   images.push(bytes);
  }
  return images;
@@ -262,7 +285,13 @@ async function signBoardImages(result:BoardObject,connection:BoardConnection,bas
 async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang:string){
  if(!Array.isArray(result.listings))throw Error("feed_response");
  const listings=result.listings.map(objectValue);
- const ids=[...new Set(listings.flatMap(listing=>typeof listing?.id==="string"&&uuid.test(listing.id)?[listing.id]:[]))].slice(0,20);
+ const revisions=new Map<string,string>();
+ for(const item of listings){
+  if(typeof item?.id==="string"&&uuid.test(item.id)&&typeof item.revision_id==="string"&&uuid.test(item.revision_id)){
+   revisions.set(item.id,item.revision_id);
+  }
+ }
+ const ids=[...revisions.keys()].slice(0,20);
  if(!ids.length)return result;
  try{
   const cached=await rpc("aoz_board_v09_translation_cached",{p_actor:actor,p_ids:ids,p_lang:lang});
@@ -270,12 +299,29 @@ async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang
   const translations=new Map<string,BoardObject>();
   for(const raw of cached.translations){
    const item=objectValue(raw);
-   if(typeof item?.id==="string"&&ids.includes(item.id)&&item.state==="ready"&&typeof item.title==="string"&&typeof item.description==="string"){
+   if(typeof item?.id==="string"&&typeof item.revision_id==="string"&&revisions.get(item.id)===item.revision_id&&item.state==="ready"&&typeof item.title==="string"&&typeof item.description==="string"){
     translations.set(item.id,{state:"ready",title:item.title,description:item.description});
    }
   }
   return {...result,listings:listings.map(listing=>typeof listing?.id==="string"&&translations.has(listing.id)?{...listing,translation:translations.get(listing.id)}:listing)};
  }catch{return result;}
+}
+
+function boardTranslationConfigured(){
+ const env=(name:string)=>Deno.env.get(name)?.trim();
+ const provider=env("AOZ_BOARD_TRANSLATION_PROVIDER");
+ const worker=env("AOZ_BOARD_TRANSLATION_WORKER_SECRET")??"";
+ if(!/^[a-f0-9]{64}$/.test(worker))return false;
+ if(provider==="azure"){
+  const region=env("AZURE_TRANSLATOR_REGION");
+  return !!env("AZURE_TRANSLATOR_KEY")&&env("AOZ_BOARD_TRANSLATION_F0_CONFIRMED")==="true"
+   &&(!region||/^[a-z0-9-]+$/i.test(region));
+ }
+ if(provider==="gemini"){
+  return !!env("GEMINI_API_KEY")&&env("AOZ_BOARD_GEMINI_FREE_CONFIRMED")==="true"
+   &&/^gemini-[a-z0-9][a-z0-9.-]{1,79}$/i.test(env("GEMINI_TRANSLATOR_MODEL")??"");
+ }
+ return false;
 }
 
 async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,service:string){
@@ -300,12 +346,14 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang));
  if(action==="detail"||action==="translation"){
   let translation:BoardObject={state:"unavailable"};
+  const revision=objectValue(result.listing)?.revision_id;
   try{
-   const translated=await connection.rpc("aoz_board_v09_translation_get",{p_actor:actor.id,p_listing:input.id,p_lang:lang});
+   const translated=await connection.rpc("aoz_board_v09_translation_get",{p_actor:actor.id,p_listing:input.id,p_lang:lang,p_enqueue:boardTranslationConfigured()});
    if(translated.ok===true){
-    translation={state:translated.state};
-    if(typeof translated.title==="string")translation.title=translated.title;
-    if(typeof translated.description==="string")translation.description=translated.description;
+    if(translated.state!=="ready")translation={state:translated.state};
+    else if(typeof revision==="string"&&translated.revision_id===revision&&typeof translated.title==="string"&&typeof translated.description==="string"){
+     translation={state:"ready",title:translated.title,description:translated.description};
+    }
    }
   }catch{/* The approved original is still available when translation is down. */}
   return reply(action==="detail"?{...result,translation}:{ok:true,translation});

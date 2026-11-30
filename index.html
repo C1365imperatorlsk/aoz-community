@@ -989,6 +989,39 @@ try{
 }catch(error){console.warn('HUB language picker initialization',error)}
 
 // Localize installed modules together after they finish registering their screens.
+/* Board 0.9 is activated only by a configured endpoint and a v9 access grant. */
+(function(){
+ const config=window.AOZ_BOARD09_CONFIG, app=ntTg();
+ if(!config||typeof config.endpoint!=='string'||!app?.initData)return;
+ const root=document.createElement('div');root.id='hubBoard09';root.className='hubscreen';root.hidden=true;
+ const entry=document.createElement('button');entry.id='board09Open';entry.type='button';entry.className='installButton';entry.hidden=true;
+ $('hubBoard').after(root);$('boardOpen').after(entry);hubScreens.board09=root.id;
+ const load=src=>new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;
+  script.onload=resolve;script.onerror=reject;document.head.append(script);
+ });
+ const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0';document.head.append(css);
+ Promise.all([load('data/board09-locales.js?v=0.9.0'),load('data/board09.js?v=0.9.0')]).then(()=>{
+  let board;
+  const label=()=>{entry.textContent=window.AOZBoard09Locales.t(lang(),'board');};
+  const enter=listing=>{hubShow('board09');board.open(listing);};
+  board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:bdCompress,
+   onAvailable(){
+    label();entry.hidden=false;
+    const start=app.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'';
+    if(/^board_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(start))enter(start.slice(6));
+   },
+   onBackState:()=>syncHubBack()
+  });
+  if(!board)return;
+  entry.onclick=()=>enter();
+  hubBackLayers.push({active:()=>hubActive==='board09'&&board.canBack(),close:()=>board.back()});
+  const beforeLabels=hubLabels;
+  hubLabels=function(){beforeLabels();label();board.relabel();};
+  return board.init();
+ }).catch(()=>{});
+})();
+
 try{hubLabels()}catch(error){console.warn('HUB localization initialization',error)}
 
 /* AOZ Tactical 2.0 — incremental home/search integration; original calculators unchanged. */
@@ -1014,7 +1047,8 @@ const home=$('hubHome'),oldnav=document.querySelector('.hubnav');
 if(!home||!oldnav)throw Error('Missing home or navigation');
 const available=k=>!!hubScreens[k]&&!!$(hubScreens[k]);
 const codeReady=()=>!!$('ntOpen')&&!$('notifyPanel')?.hidden;
-const boardReady=()=>available('board')&&!!$('boardOpen')&&!$('boardOpen').hidden;
+const boardEntry=()=>{const next=$('board09Open');return next&&!next.hidden?next:$('boardOpen')};
+const boardReady=()=>!!boardEntry()&&!boardEntry().hidden;
 const routeKeys=['build','city','titan','plane','officer','biolab','island','tech','editor','download','install','codes','board','feedback','troops','equip'];
 const valid=k=>routeKeys.includes(k)&&(k==='codes'?codeReady():k==='board'?boardReady():available(k));
 const keys=()=>routeKeys.filter(valid);
@@ -1036,7 +1070,7 @@ hubBackLayers.push(
  {active:()=>hubActive==='home'&&!$('ntBody').hidden,close:()=>{$('ntOpen').click()}}
 );
 new MutationObserver(syncHubBack).observe($('ntBody'),{attributes:true,attributeFilter:['hidden']});
-const open=(k,option)=>{if(!valid(k))return;input.blur();input.value='';renderSearch();draft=null;if(k==='board'){$('boardOpen').click();return}if(k==='codes'){keepHomeHistory=true;try{hubShow('home')}finally{keepHomeHistory=false}if($('ntBody')?.hidden)$('ntOpen').click();$('notifyPanel')?.scrollIntoView({block:'start'});track(k);return}hubShow(k);if(option?.adapter){const root=$(hubScreens[k]);try{const revision=navigationRevision;const pending=root?.aozSearchOpen?.(option.id,option.mode,()=>hubActive===k&&navigationRevision===revision);if(pending&&typeof pending.catch==='function')pending.catch(error=>console.warn('AOZ search navigation',error))}catch(error){console.warn('AOZ search navigation',error)}return}if(option){const sel=$(option.id);if(sel&&[...sel.options].some(o=>o.value===option.value)){sel.value=option.value;sel.dispatchEvent(new Event('change',{bubbles:true}));sel.scrollIntoView({block:'center'})}}};
+const open=(k,option)=>{if(!valid(k))return;input.blur();input.value='';renderSearch();draft=null;if(k==='board'){boardEntry()?.click();return}if(k==='codes'){keepHomeHistory=true;try{hubShow('home')}finally{keepHomeHistory=false}if($('ntBody')?.hidden)$('ntOpen').click();$('notifyPanel')?.scrollIntoView({block:'start'});track(k);return}hubShow(k);if(option?.adapter){const root=$(hubScreens[k]);try{const revision=navigationRevision;const pending=root?.aozSearchOpen?.(option.id,option.mode,()=>hubActive===k&&navigationRevision===revision);if(pending&&typeof pending.catch==='function')pending.catch(error=>console.warn('AOZ search navigation',error))}catch(error){console.warn('AOZ search navigation',error)}return}if(option){const sel=$(option.id);if(sel&&[...sel.options].some(o=>o.value===option.value)){sel.value=option.value;sel.dispatchEvent(new Event('change',{bubbles:true}));sel.scrollIntoView({block:'center'})}}};
 function setHomeStatus(index){homeStatus=index;status.textContent=index===null?'':L(index)}
 function track(k){if(!valid(k))return;state.recent=[k,...state.recent.filter(x=>x!==k)].slice(0,5);persist();renderHome()}
 function pin(k){state.pins=state.pins.includes(k)?state.pins.filter(x=>x!==k):[...state.pins,k];const saved=persist();renderHome();renderCatalogs();if(!saved)setHomeStatus(32)}
@@ -1076,15 +1110,15 @@ search.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||!input.value)return;
  e.preventDefault();input.value='';renderSearch();input.focus();
 });
-function renderNav(){nav.replaceChildren();nav.setAttribute('aria-label',L(23));for(const [k,i,symbol] of [['home',23,'⌂'],['tools',21,'▦'],['search',28,'⌕'],['city',17,'▤'],['guides',22,'▣']]){const target=k==='city'&&!available(k)?'build':k;if(k==='search'){const b=button('',()=>{search.scrollIntoView({block:'start'});input.focus()},'at-navbtn');const icon=svg('search');icon.querySelector('path').setAttribute('d','M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15 15l6 6');b.append(icon,el('span','',L(28)));nav.append(b);continue}if(!available(target))continue;const b=button('',()=>{input.value='';renderSearch();hubShow(target)},'at-navbtn');const icon=svg(k);icon.querySelector('path').setAttribute('d',({home:'M3 10l9-7 9 7M5 9v12h14V9M9 21v-8h6v8',tools:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',city:'M3 21h18M5 21V9h5v12M10 21V3h9v18',guides:'M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3'})[k]);b.append(icon,el('span','',target===k?L(i):name(target)));if(hubActive===target||(target==='tools'&&valid(hubActive)&&!serviceKeys.has(hubActive)&&hubActive!=='city')||(target==='guides'&&serviceKeys.has(hubActive)&&valid(hubActive)))b.setAttribute('aria-current','page');nav.append(b)}}
-const priorShow=hubShow;hubShow=function(k,scroll=true){navigationRevision++;priorShow(k,scroll);if(hubActive===k&&valid(k))track(k);renderNav()};
+function renderNav(){nav.replaceChildren();nav.setAttribute('aria-label',L(23));for(const [k,i,symbol] of [['home',23,'⌂'],['tools',21,'▦'],['search',28,'⌕'],['city',17,'▤'],['guides',22,'▣']]){const target=k==='city'&&!available(k)?'build':k;if(k==='search'){const b=button('',()=>{search.scrollIntoView({block:'start'});input.focus()},'at-navbtn');const icon=svg('search');icon.querySelector('path').setAttribute('d','M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM15 15l6 6');b.append(icon,el('span','',L(28)));nav.append(b);continue}if(!available(target))continue;const b=button('',()=>{input.value='';renderSearch();hubShow(target)},'at-navbtn');const icon=svg(k);icon.querySelector('path').setAttribute('d',({home:'M3 10l9-7 9 7M5 9v12h14V9M9 21v-8h6v8',tools:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',city:'M3 21h18M5 21V9h5v12M10 21V3h9v18',guides:'M4 4h7v16H4zM13 4h7v16h-7zM6 8h3M15 8h3'})[k]);b.append(icon,el('span','',target===k?L(i):name(target)));if(hubActive===target||(target==='tools'&&valid(hubActive)&&!serviceKeys.has(hubActive)&&hubActive!=='city')||(target==='guides'&&(hubActive==='board09'||(serviceKeys.has(hubActive)&&valid(hubActive)))))b.setAttribute('aria-current','page');nav.append(b)}}
+const priorShow=hubShow;hubShow=function(k,scroll=true){navigationRevision++;priorShow(k,scroll);const route=k==='board09'?'board':k;if(hubActive===k&&valid(route))track(route);renderNav()};
 const priorLabels=hubLabels;hubLabels=function(){priorLabels();if($('foot'))$('foot').textContent='AOZ COMMUNITY • '+hubBuildVersion;renderHome();renderCatalogs();renderSearch();renderNav()};
 if($('foot'))$('foot').textContent='AOZ COMMUNITY • '+hubBuildVersion;
 renderHome();renderCatalogs();renderSearch();renderNav();
 if(typeof MutationObserver==='function'){const screenObserver=new MutationObserver(()=>{renderNav();if(hubActive!=='home'&&draft){draft=null;renderHome()}});for(const id of Object.values(hubScreens)){const n=$(id);if(n)screenObserver.observe(n,{attributes:true,attributeFilter:['hidden']})}}
 const adjustKeyboard=()=>{const vv=window.visualViewport;const focused=document.activeElement;const isTyping=focused&&((focused.tagName==='TEXTAREA')||(focused.tagName==='INPUT'&&!['checkbox','radio','range','color','button','submit','hidden','file'].includes(focused.type))||focused.isContentEditable);document.body.classList.toggle('at-searching',!!(isTyping&&vv&&window.innerHeight-vv.height>120))};window.visualViewport?.addEventListener('resize',adjustKeyboard);document.addEventListener('focusin',adjustKeyboard);document.addEventListener('focusout',()=>requestAnimationFrame(adjustKeyboard));
 for(const id of ['allCalcTiles','allGuideTiles'])$(id)?.classList.add('at-hide');
-if(typeof MutationObserver==='function'&&$('boardOpen'))new MutationObserver(()=>{renderHome();renderCatalogs();if(input.value)renderSearch()}).observe($('boardOpen'),{attributes:true,attributeFilter:['hidden']});
+if(typeof MutationObserver==='function'){const boardObserver=new MutationObserver(()=>{renderHome();renderCatalogs();if(input.value)renderSearch()});for(const id of ['boardOpen','board09Open'])if($(id))boardObserver.observe($(id),{attributes:true,attributeFilter:['hidden']})}
 document.body.classList.add('at-enabled');
 for(const id of ['homeCalcTiles','homeGuideTiles']){const node=$(id);if(node){node.classList.add('at-hide');if(node.previousElementSibling?.classList.contains('hubcaption'))node.previousElementSibling.classList.add('at-hide')}}
 })()}catch(error){console.warn('AOZ Tactical integration',error)}

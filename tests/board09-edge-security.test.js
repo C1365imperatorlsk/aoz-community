@@ -34,7 +34,7 @@ function json(value, status = 200) {
   return new Response(JSON.stringify(value), {status});
 }
 
-function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexpected Storage call')) {
+function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexpected Storage call'), env = {}) {
   const calls = [];
   let handler;
   vm.runInNewContext(source, {
@@ -43,7 +43,8 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
       env: {get: key => ({
         TELEGRAM_BOT_TOKEN: TOKEN,
         SUPABASE_URL: BASE,
-        SUPABASE_SERVICE_ROLE_KEY: SERVICE
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE,
+        ...env
       })[key]}
     },
     fetch: async (input, options = {}) => {
@@ -56,8 +57,8 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
       if (url.pathname === '/rest/v1/aoz_notification_owner') {
         return json([{telegram_id: OWNER, admin_enabled: true}]);
       }
-      if (url.pathname === '/rest/v1/rpc/aoz_board_v09') return rpc(payload);
-      if (url.pathname.startsWith('/storage/v1/')) return storage(url, payload);
+      if (url.pathname.startsWith('/rest/v1/rpc/')) return rpc(payload, url.pathname.split('/').at(-1));
+      if (url.pathname.startsWith('/storage/v1/')) return storage(url, payload, headers);
       assert.fail(`Unexpected external call ${url.pathname}`);
     },
     crypto: webcrypto, Response, Request, Headers, URL, URLSearchParams, TextEncoder, TextDecoder,
@@ -66,10 +67,11 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
   assert.equal(typeof handler, 'function');
   return {
     calls,
-    async request(body, {origin = ORIGIN, method = 'POST', raw = false} = {}) {
+    async request(body, {origin = ORIGIN, method = 'POST', raw = false, route = '', authorization} = {}) {
       const headers = {'content-type': 'application/json'};
       if (origin !== null) headers.origin = origin;
-      const request = new Request('https://edge-test.invalid/aoz-board', {
+      if (authorization !== undefined) headers.authorization = authorization;
+      const request = new Request('https://edge-test.invalid/aoz-board' + route, {
         method, headers, body: method === 'GET' || method === 'OPTIONS' ? undefined : raw ? body : JSON.stringify(body)
       });
       const response = await handler(request);
@@ -89,6 +91,33 @@ test('board v0.9 requires the intended origin and a valid, fresh Telegram identi
     params.initData.replace(/hash=[\da-f]/, 'hash=z')]) {
     assert.equal((await f.request({...params, initData: signed})).status, 401);
   }
+  assert.deepEqual(f.calls, []);
+});
+
+test('an explicit test origin only serves v0.9 and does not change the legacy pilot origin', async () => {
+  const origin = 'https://board-preview.invalid';
+  const f = fixture(() => json({ok: true, allowed: false}), undefined, {AOZ_BOARD_V09_ORIGIN: origin});
+  const verified = {action: 'access', initData: initData(SELLER)};
+  const preflight = await f.request(null, {origin, method: 'OPTIONS'});
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await f.request(verified, {origin})).status, 403);
+  assert.equal((await f.request({...verified, api: 9}, {origin: ORIGIN})).status, 403);
+  assert.deepEqual(f.calls, []);
+  const access = await f.request({...verified, api: 9}, {origin});
+  assert.equal(access.status, 200);
+  assert.equal(access.headers.get('access-control-allow-origin'), origin);
+  assert.equal(access.body.allowed, false);
+  assert.equal((await f.request(verified)).status, 200);
+  assert.equal(f.calls.length, 2);
+});
+
+test('invalid v0.9 configuration and an untrusted preflight do not grant access', async () => {
+  const f = fixture(undefined, undefined, {AOZ_BOARD_V09_ORIGIN: 'https://board-preview.invalid/extra'});
+  const options = {origin: 'https://foreign.invalid', method: 'OPTIONS'};
+  const response = await f.request(null, options);
+  assert.notEqual(response.headers.get('access-control-allow-origin'), options.origin);
+  assert.equal((await f.request({api: 9, action: 'access', initData: initData(SELLER)})).status, 403);
   assert.deepEqual(f.calls, []);
 });
 
@@ -131,6 +160,19 @@ test('board v0.9 uses only the verified actor and username and keeps initData ou
   }
 });
 
+test('all board locales reach the RPC as supported language codes', async () => {
+  const f = fixture(() => json({ok: true, allowed: false}));
+  const identity = initData(SELLER, {user: {language_code: 'en'}});
+  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it']) {
+    const response = await f.request({api: 9, action: 'access', initData: identity, lang: code});
+    assert.equal(response.status, 200);
+    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code);
+  }
+  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'pt-BR'});
+  assert.equal(unsupported.status, 200);
+  assert.equal(f.calls.at(-1).payload.p_input.lang, 'en');
+});
+
 test('board v0.9 rejects an oversized request without reaching the database or Storage', async () => {
   const f = fixture();
   const body = JSON.stringify({api: 9, action: 'create', initData: initData(SELLER), data: 'x'.repeat(3_000_000)});
@@ -144,6 +186,19 @@ test('only the Edge upload workflow can invoke its internal transitions', async 
   for (const action of ['finalize_upload', 'abort_upload']) {
     const response = await f.request({api: 9, action, initData: initData(SELLER)});
     assert.ok(response.status >= 400);
+  }
+  assert.deepEqual(f.calls, []);
+});
+
+test('maintenance requires its own credential even for the verified pilot owner', async () => {
+  const secret = 'fixture-maintenance-only-32-bytes-0123';
+  const f = fixture(undefined, undefined, {AOZ_BOARD_MAINTENANCE_SECRET: secret});
+  const body = {initData: initData(OWNER)};
+  const route = '/maintenance';
+  for (const authorization of [undefined, 'Bearer fixture-unrelated']) {
+    const response = await f.request(body, {route, authorization});
+    assert.equal(response.status, 403);
+    assert.equal(response.body.error, 'forbidden');
   }
   assert.deepEqual(f.calls, []);
 });
@@ -172,12 +227,62 @@ test('photos are signed only after SQL authorizes a live listing and use a short
   assert.equal(allow.calls.length, 2);
 });
 
+test('an expired listing yields no new signed links', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const revision = '22222222-2222-4222-8222-222222222222';
+  const f = fixture(() => json({
+    ok: true,
+    paths: [`${id}/${revision}/0.jpg`],
+    expires_at: new Date(Date.now() - 1_000).toISOString(),
+  }));
+  const response = await f.request({api: 9, action: 'images', id, initData: initData(SELLER)});
+  assert.equal(response.status, 404);
+  assert.deepEqual(response.body, {ok: false, error: 'not_found'});
+  assert.equal(f.calls.length, 1);
+});
+
 test('non-JPEG uploads are refused before a revision or Storage object is written', async () => {
   const f = fixture();
   const response = await f.request({api: 9, action: 'create', initData: initData(SELLER),
     images: ['bm90IGEganBlZw==']});
   assert.equal(response.status, 400);
   assert.deepEqual(f.calls, []);
+});
+
+test('five approved JPEG uploads are written privately before finalizing the revision', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const revision = '22222222-2222-4222-8222-222222222222';
+  const image = '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAACAAIBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AEr/2Q==';
+  const paths = Array.from({length: 5}, (_, n) => `${id}/${revision}/${n}.jpg`);
+  const uploaded = [];
+  const f = fixture(({p_action, p_input: input}) => {
+    if (p_action === 'create') {
+      assert.equal(input.image_count, paths.length);
+      assert.equal(input.image_digests.length, paths.length);
+      assert.equal(input.images, undefined);
+      assert.ok(input.image_digests.every(digest => /^[0-9a-f]{64}$/.test(digest)));
+      return json({ok: true, id, revision_id: revision, status: 'uploading', paths});
+    }
+    assert.equal(p_action, 'finalize_upload');
+    assert.deepEqual(uploaded.sort(), paths);
+    return json({ok: true, status: 'pending'});
+  }, (url, payload, headers) => {
+    const prefix = '/storage/v1/object/aoz-board-v09-private/';
+    assert.ok(url.pathname.startsWith(prefix));
+    assert.equal(headers.get('content-type'), 'image/jpeg');
+    assert.equal(headers.get('x-upsert'), 'false');
+    assert.deepEqual(Buffer.from(payload), Buffer.from(image, 'base64'));
+    uploaded.push(url.pathname.slice(prefix.length));
+    return json({ok: true});
+  });
+  const payload = {api: 9, action: 'create', initData: initData(SELLER), images: Array(5).fill(image)};
+  const response = await f.request(payload);
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {ok: true, id, revision_id: revision, status: 'pending'});
+  assert.equal(f.calls.length, 7);
+  const excessive = await f.request({...payload, images: Array(6).fill(image)});
+  assert.equal(excessive.status, 400);
+  assert.equal(f.calls.length, 7);
 });
 
 test('board v0.9 keeps private backend errors out of the HTTP response', async () => {
@@ -188,4 +293,66 @@ test('board v0.9 keeps private backend errors out of the HTTP response', async (
   for (const privateValue of ['internal-only-fixture', SERVICE, TOKEN]) {
     assert.ok(!safeBody.includes(privateValue));
   }
+});
+
+test('translations decorate only the approved listing revision returned to the viewer', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const old = '22222222-2222-4222-8222-222222222222';
+  const current = '33333333-3333-4333-8333-333333333333';
+  const listing = {id, revision_id: current, title: 'current original'};
+  const params = {api: 9, id, initData: initData(SELLER)};
+  const withTranslation = revision_id => fixture((payload, rpc) => {
+    const translation = {id, revision_id, state: 'ready', title: 'cached title', description: 'cached description'};
+    if (rpc === 'aoz_board_v09') return json(payload.p_action === 'list' ? {ok: true, listings: [listing]} : {ok: true, listing});
+    if (rpc === 'aoz_board_v09_translation_cached') return json({ok: true, translations: [translation]});
+    if (rpc === 'aoz_board_v09_translation_get') return json({ok: true, ...translation});
+    return assert.fail(`Unexpected fixture RPC ${rpc}`);
+  });
+  const stale = withTranslation(old);
+  const fresh = withTranslation(current);
+  const staleFeed = await stale.request({...params, action: 'list'});
+  const staleDetail = await stale.request({...params, action: 'detail'});
+  assert.deepEqual(staleFeed.body.listings, [listing]);
+  assert.deepEqual(staleDetail.body.translation, {state: 'unavailable'});
+
+  const freshFeed = await fresh.request({...params, action: 'list'});
+  const freshDetail = await fresh.request({...params, action: 'detail'});
+  const cache = {state: 'ready', title: 'cached title', description: 'cached description'};
+  assert.deepEqual(freshFeed.body.listings, [{...listing, translation: cache}]);
+  assert.deepEqual(freshDetail.body.translation, cache);
+});
+
+test('five Chrome canvas photos reach Storage with their color profile metadata stripped', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const revision_id = '22222222-2222-4222-8222-222222222222';
+  const chromeJpeg = '/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAcFBQYFBAcGBgYIBwcICxILCwoKCxYPEA0SGhYbGhkWGRgcICgiHB4mHhgZIzAkJiorLS4tGyIyNTEsNSgsLSz/2wBDAQcICAsJCxULCxUsHRkdLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCwsLCz/wAARCAAYACADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAYH/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8ApALVnoAAAAAD/9k=';
+  const bytes = Buffer.from(chromeJpeg, 'base64');
+  const profile = Buffer.from('ICC_PROFILE\0');
+  assert.ok(bytes.includes(profile));
+  const paths = Array.from({length: 5}, (_, index) => `${id}/${revision_id}/${index}.jpg`);
+  const stored = [];
+  const f = fixture(payload => {
+    if (payload.p_action === 'create') {
+      assert.equal(payload.p_input.image_count, 5);
+      assert.equal(new Set(payload.p_input.image_digests).size, 1);
+      assert.match(payload.p_input.image_digests[0], /^[a-f0-9]{64}$/);
+      return json({ok: true, id, revision_id, paths, status: 'uploading'});
+    }
+    assert.deepEqual(payload.p_input, {id, revision_id});
+    assert.equal(payload.p_action, 'finalize_upload');
+    assert.equal(stored.length, 5);
+    return json({ok: true, id, revision_id, status: 'pending'});
+  }, (url, payload) => {
+    const jpeg = Buffer.from(payload);
+    assert.equal(url.pathname, '/storage/v1/object/aoz-board-v09-private/' + paths[stored.length]);
+    assert.ok(jpeg.length < bytes.length);
+    assert.ok(!jpeg.includes(profile));
+    assert.deepEqual([...jpeg.subarray(0, 2)], [0xff, 0xd8]);
+    assert.deepEqual([...jpeg.subarray(-2)], [0xff, 0xd9]);
+    stored.push(jpeg);
+    return json({});
+  });
+  const response = await f.request({api: 9, action: 'create', initData: initData(SELLER), images: Array(5).fill(chromeJpeg)});
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.body, {ok: true, id, revision_id, status: 'pending'});
 });

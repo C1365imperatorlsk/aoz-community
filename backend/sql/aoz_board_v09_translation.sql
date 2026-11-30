@@ -85,10 +85,10 @@ $$;
 create function board09_translation.content_key(p_title text, p_description text, p_from text, p_to text)
 returns text language sql immutable set search_path = '' as $$
  select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
-   pg_catalog.jsonb_build_array('azure-nmt-v3-redaction1',p_from,p_to,p_title,p_description)::text, 'UTF8')), 'hex')
+   pg_catalog.jsonb_build_array('translation-redaction1',p_from,p_to,p_title,p_description)::text, 'UTF8')), 'hex')
 $$;
 
-create function public.aoz_board_v09_translation_get(p_actor bigint, p_listing uuid, p_lang text)
+create function public.aoz_board_v09_translation_get(p_actor bigint, p_listing uuid, p_lang text, p_enqueue boolean default true)
 returns jsonb language plpgsql set search_path = '' as $$
 declare
  v_source jsonb;
@@ -110,14 +110,16 @@ begin
  if v_from = v_to then return jsonb_build_object('ok',true,'state','original'); end if;
  v_title := board09_translation.clean(v_source->>'title');
  v_description := board09_translation.clean(v_source->>'description');
- if v_title = '' or length(v_title) > 80 or length(v_description) > 1500 then
+ if v_title = '' or length(v_title) > 100 or length(v_description) > 1500 then
    return jsonb_build_object('ok',true,'state','unavailable');
  end if;
  v_key := board09_translation.content_key(v_title,v_description,v_from,v_to);
  select * into v_cached from board09_translation.cache where cache_key=v_key;
  if found then
-   return jsonb_build_object('ok',true,'state','ready','title',v_cached.title,'description',v_cached.description);
+   return jsonb_build_object('ok',true,'state','ready','revision_id',v_source->>'revision_id','title',v_cached.title,'description',v_cached.description);
  end if;
+
+ if p_enqueue is distinct from true then return jsonb_build_object('ok',true,'state','disabled'); end if;
 
  -- Lock only the miss path. The same short lock protects the work queue cap,
  -- admission accounting and administrator toggle from concurrent workers.
@@ -125,7 +127,7 @@ begin
  if not v_enabled then return jsonb_build_object('ok',true,'state','disabled'); end if;
  select * into v_cached from board09_translation.cache where cache_key=v_key;
  if found then
-   return jsonb_build_object('ok',true,'state','ready','title',v_cached.title,'description',v_cached.description);
+   return jsonb_build_object('ok',true,'state','ready','revision_id',v_source->>'revision_id','title',v_cached.title,'description',v_cached.description);
  end if;
  select state into v_state from board09_translation.jobs where cache_key=v_key;
  if v_state = 'failed' then return jsonb_build_object('ok',true,'state','unavailable'); end if;
@@ -196,7 +198,7 @@ begin
      board09_translation.clean(v_source->>'description'),v_from,v_to);
    select * into v_cached from board09_translation.cache where cache_key=v_key;
    if found then
-     v_found := v_found || jsonb_build_array(jsonb_build_object('id',v_listing,'state','ready',
+     v_found := v_found || jsonb_build_array(jsonb_build_object('id',v_listing,'state','ready','revision_id',v_source->>'revision_id',
        'title',v_cached.title,'description',v_cached.description));
    end if;
  end loop;
@@ -224,7 +226,7 @@ declare
 begin
  select enabled into v_enabled from board09_translation.settings where singleton for update;
  if not v_enabled then return jsonb_build_object('state','disabled'); end if;
- -- A worker that may have contacted Azure is never automatically reissued.
+ -- A worker that may have contacted the provider is never automatically reissued.
  update board09_translation.jobs set state='failed',lease=null,lease_until=null
  where state='leased' and lease_until <= now();
  select coalesce(sum(units) filter (where usage_day >= v_month),0),coalesce(sum(units),0)
@@ -311,12 +313,12 @@ $$;
 
 revoke all on all functions in schema board09_translation from public, anon, authenticated;
 grant execute on all functions in schema board09_translation to service_role;
-revoke all on function public.aoz_board_v09_translation_get(bigint,uuid,text) from public, anon, authenticated;
+revoke all on function public.aoz_board_v09_translation_get(bigint,uuid,text,boolean) from public, anon, authenticated;
 revoke all on function public.aoz_board_v09_translation_admin(bigint,boolean) from public, anon, authenticated;
 revoke all on function public.aoz_board_v09_translation_cached(bigint,uuid[],text) from public, anon, authenticated;
 revoke all on function public.aoz_board_v09_translation_claim() from public, anon, authenticated;
 revoke all on function public.aoz_board_v09_translation_complete(uuid,uuid,text,text,text,integer) from public, anon, authenticated;
-grant execute on function public.aoz_board_v09_translation_get(bigint,uuid,text) to service_role;
+grant execute on function public.aoz_board_v09_translation_get(bigint,uuid,text,boolean) to service_role;
 grant execute on function public.aoz_board_v09_translation_admin(bigint,boolean) to service_role;
 grant execute on function public.aoz_board_v09_translation_cached(bigint,uuid[],text) to service_role;
 grant execute on function public.aoz_board_v09_translation_claim() to service_role;

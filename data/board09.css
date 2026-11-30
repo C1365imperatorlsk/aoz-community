@@ -177,3 +177,5 @@
   .b9-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b9 button { font-size: 12px; }
 }
+.b9-checkbox { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
+.b9-checkbox > input[type="checkbox"] { inline-size: 24px; min-block-size: 24px; flex: none; accent-color: var(--b9-accent); }

@@ -1,26 +1,14 @@
-const azureEndpoint = "https://api.cognitive.microsofttranslator.com/translate";
-const languageCodes = {
-  ru: "ru", en: "en", es: "es", vi: "vi", ar: "ar", zh: "zh-Hant", hr: "hr", it: "it",
-} as const;
+import { createTranslationProvider, type Fetch, type ReadEnv, type TranslationInput } from "./providers.ts";
 
-type Language = keyof typeof languageCodes;
-type ReadEnv = (name: string) => string | undefined;
-type Fetch = typeof fetch;
 type Claim = {
   state: string;
   id?: string;
   lease?: string;
-  from?: Language | null;
-  to?: Language;
+  from?: TranslationInput["from"];
+  to?: TranslationInput["to"];
   title?: string;
   description?: string;
 };
-type AzureItem = { translations?: { text?: unknown; to?: unknown }[] };
-type TranslationResult =
-  | { outcome: "ready"; title: string; description: string }
-  | { outcome: "rate_limited"; retrySeconds: number }
-  | { outcome: "failed" };
-
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const secretFormat = /^[0-9a-f]{64}$/;
 const responseHeaders = { "content-type": "application/json", "cache-control": "no-store" };
@@ -36,61 +24,6 @@ function authorized(expected: string, supplied: string): boolean {
   return diff === 0;
 }
 
-function isLanguage(value: unknown): value is Language {
-  return typeof value === "string" && Object.hasOwn(languageCodes, value);
-}
-
-function retrySeconds(header: string | null): number {
-  if (!header) return 60;
-  const seconds = /^[0-9]+$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000);
-  return Number.isFinite(seconds) ? Math.max(60, Math.min(3600, seconds)) : 60;
-}
-
-async function translate(claim: Claim, key: string, region: string | undefined, fetcher: Fetch): Promise<TranslationResult> {
-  const { title, description, from, to } = claim;
-  if (!isLanguage(to) || (from != null && !isLanguage(from))
-      || typeof title !== "string" || !title.trim() || title.length > 160
-      || typeof description !== "string" || description.length > 3000) {
-    return { outcome: "failed" };
-  }
-  const url = new URL(azureEndpoint);
-  url.searchParams.set("api-version", "3.0");
-  url.searchParams.set("textType", "plain");
-  url.searchParams.set("to", languageCodes[to]);
-  if (from) url.searchParams.set("from", languageCodes[from]);
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json; charset=utf-8",
-    "Ocp-Apim-Subscription-Key": key,
-  };
-  if (region) headers["Ocp-Apim-Subscription-Region"] = region;
-  const text = description ? [title, description] : [title];
-  try {
-    const response = await fetcher(url, {
-      method: "POST", headers, body: JSON.stringify(text.map((Text) => ({ Text }))),
-      redirect: "error", signal: AbortSignal.timeout(8_000),
-    });
-    if (response.status === 429) {
-      return { outcome: "rate_limited", retrySeconds: retrySeconds(response.headers.get("Retry-After")) };
-    }
-    if (!response.ok) return { outcome: "failed" };
-
-    const body = await response.json() as AzureItem[];
-    if (!Array.isArray(body) || body.length !== text.length) return { outcome: "failed" };
-    const values = body.map((item) => {
-      const row = Array.isArray(item?.translations) && item.translations.length === 1 ? item.translations[0] : null;
-      const target = typeof row?.to === "string" ? row.to.toLowerCase() : null;
-      return target === languageCodes[to].toLowerCase() && typeof row?.text === "string" ? row.text.trim() : null;
-    });
-    if (values.some((value) => value === null) || !values[0] || values[0].length > 1000
-        || (values[1] && values[1].length > 10000)) return { outcome: "failed" };
-    return { outcome: "ready", title: values[0], description: values[1] ?? "" };
-  } catch {
-    // Lost or malformed replies have unknown billing outcomes. Do not retry them.
-    return { outcome: "failed" };
-  }
-}
-
 export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (request: Request) => Promise<Response> {
   return async (request) => {
     if (request.method !== "POST") return reply(405, { ok: false, error: "method" });
@@ -99,14 +32,12 @@ export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (
       return reply(403, { ok: false, error: "forbidden" });
     }
 
-    const key = env("AZURE_TRANSLATOR_KEY")?.trim();
-    const region = env("AZURE_TRANSLATOR_REGION")?.trim();
+    const provider = createTranslationProvider(env, fetcher);
+    if (!provider) return reply(200, { ok: true, state: "disabled", processed: 0, translated: 0 });
+
     const serviceRole = env("SUPABASE_SERVICE_ROLE_KEY")?.trim();
     const supabaseUrl = env("SUPABASE_URL")?.replace(/\/$/, "");
-    if (!key || !serviceRole || !supabaseUrl || (region && !/^[a-z0-9-]+$/i.test(region))
-        || env("AOZ_BOARD_TRANSLATION_F0_CONFIRMED") !== "true") {
-      return reply(503, { ok: false, error: "configuration" });
-    }
+    if (!serviceRole || !supabaseUrl) return reply(503, { ok: false, error: "configuration" });
 
     async function rpc<T>(action: "claim" | "complete", body: object): Promise<T> {
       const result = await fetcher(`${supabaseUrl}/rest/v1/rpc/aoz_board_v09_translation_${action}`, {
@@ -127,7 +58,9 @@ export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (
         if (claim.state !== "claimed") return reply(200, { ok: true, state: claim.state, processed, translated });
         if (!claim.id || !uuid.test(claim.id) || !claim.lease || !uuid.test(claim.lease)) throw new Error("invalid lease");
 
-        const result = await translate(claim, key, region, fetcher);
+        const result = claim.title === undefined || claim.description === undefined || claim.to === undefined
+          ? { outcome: "failed" } as const
+          : await provider({ title: claim.title, description: claim.description, from: claim.from, to: claim.to });
         const completion = {
           p_id: claim.id, p_lease: claim.lease, p_outcome: result.outcome,
           p_title: result.outcome === "ready" ? result.title : null,

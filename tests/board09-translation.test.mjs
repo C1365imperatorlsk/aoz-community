@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createTranslationWorker} from '../backend/aoz-board-translator/worker.ts';
+
+const workerSecret='f'.repeat(64);
+const fixtureClaim={
+  state:'claimed',id:'11111111-1111-1111-1111-111111111111',
+  lease:'22222222-2222-2222-2222-222222222222',
+  from:'en',to:'zh',title:'Synthetic listing',description:'Synthetic text',
+};
+const baseEnv={
+  AOZ_BOARD_TRANSLATION_WORKER_SECRET:workerSecret,
+  SUPABASE_URL:'https://board.test.invalid',
+  SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
+};
+function fixture(options={},providerReply=()=>Response.json({})){
+  const calls=[];
+  const env={...baseEnv,...options};
+  const fetcher=async(url,init)=>{
+    const u=new URL(url), body=JSON.parse(init.body);
+    calls.push({u, body, headers:new Headers(init.headers)});
+    if(u.pathname.endsWith('_claim')) {
+      const claimed=calls.filter(c=>c.u.pathname.endsWith('_claim')).length;
+      return Response.json(claimed===1?fixtureClaim:{state:'empty'});
+    }
+    if(u.pathname.endsWith('_complete'))return Response.json(true);
+    return providerReply();
+  };
+  const handler=createTranslationWorker(name=>env[name],fetcher);
+  const run=(secret=workerSecret)=>handler(new Request('https://worker.test.invalid', {
+    method:'POST', headers:{'x-aoz-board-worker-secret':secret},
+  }));
+  return {calls,run};
+}
+const gemini={
+  AOZ_BOARD_TRANSLATION_PROVIDER:'gemini',AOZ_BOARD_GEMINI_FREE_CONFIRMED:'true',
+  GEMINI_API_KEY:'fixture-key',GEMINI_TRANSLATOR_MODEL:'gemini-fixture',
+};
+const geminiSuccess=()=>Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({
+  title:'測試標題',description:'測試說明',
+})}]}}]});
+const azure={
+  AOZ_BOARD_TRANSLATION_PROVIDER:'azure',AOZ_BOARD_TRANSLATION_F0_CONFIRMED:'true',
+  AZURE_TRANSLATOR_KEY:'fixture-key',
+};
+
+test('worker rejects an unauthenticated call before touching quota or provider',async()=>{
+  const f=fixture(gemini,geminiSuccess);
+  assert.equal((await f.run('a'.repeat(64))).status,403);
+  assert.equal(f.calls.length,0);
+});
+
+test('no provider or unconfirmed free tier leaves the board offline without reservations',async()=>{
+  for(const config of [{},{...gemini,AOZ_BOARD_GEMINI_FREE_CONFIRMED:'false'},{...azure,AZURE_TRANSLATOR_KEY:''}]){
+    const f=fixture(config);
+    const r=await f.run();assert.equal(r.status,200);
+    assert.equal((await r.json()).state,'disabled');
+    assert.equal(f.calls.length,0);
+  }
+});
+
+test('Gemini receives just moderated text and languages through a fixed endpoint',async()=>{
+  const f=fixture(gemini,geminiSuccess);
+  const r=await f.run();assert.equal(r.status,200);
+  assert.equal((await r.json()).translated,1);
+  const call=f.calls.find(c=>c.u.hostname==='generativelanguage.googleapis.com');
+  assert.equal(call.u.pathname,'/v1beta/models/gemini-fixture:generateContent');
+  assert.equal(call.u.search,'');
+  assert.equal(call.headers.get('x-goog-api-key'),'fixture-key');
+  assert.equal(call.headers.get('authorization'),null);
+  assert.deepEqual(JSON.parse(call.body.contents[0].parts[0].text),{from:'en',to:'zh-Hant',title:fixtureClaim.title,description:fixtureClaim.description});
+  assert.equal(Object.hasOwn(call.body,'tools'),false);
+  const completion=f.calls.find(c=>c.u.pathname.endsWith('_complete')).body;
+  assert.equal(completion.p_title,'測試標題');
+  assert.equal(completion.p_outcome,'ready');
+});
+
+test('invalid model name does not allocate a translation job',async()=>{
+  const f=fixture({...gemini,GEMINI_TRANSLATOR_MODEL:'gemini-../test'},geminiSuccess);
+  assert.equal((await (await f.run()).json()).state,'disabled');
+  assert.equal(f.calls.length,0);
+});
+
+test('invalid Gemini output is archived as failed and does not retry immediately',async()=>{
+  const f=fixture(gemini,()=>Response.json({candidates:[{finishReason:'MAX_TOKENS',content:{parts:[]}}]}));
+  assert.equal((await (await f.run()).json()).state,'failed');
+  assert.equal(f.calls.filter(c=>c.u.pathname.endsWith('_claim')).length,1);
+  assert.equal(f.calls.find(c=>c.u.pathname.endsWith('_complete')).body.p_outcome,'failed');
+});
+
+test('provider rate limit preserves bounded retry state without an immediate second call',async()=>{
+  const f=fixture(gemini,()=>new Response(null,{status:429,headers:{'Retry-After':'99999'}}));
+  assert.equal((await (await f.run()).json()).state,'rate_limited');
+  const completion=f.calls.find(c=>c.u.pathname.endsWith('_complete')).body;
+  assert.equal(completion.p_retry_seconds,3600);
+  assert.equal(f.calls.filter(c=>c.u.hostname==='generativelanguage.googleapis.com').length,1);
+});
+
+test('Azure remains replaceable without changing the worker or cache DTO',async()=>{
+  const f=fixture(azure,()=>Response.json([
+    {translations:[{to:'zh-Hant',text:'測試標題'}]},{translations:[{to:'zh-Hant',text:'測試說明'}]},
+  ]));
+  assert.equal((await (await f.run()).json()).translated,1);
+  const call=f.calls.find(c=>c.u.hostname==='api.cognitive.microsofttranslator.com');
+  assert.equal(call.u.searchParams.get('to'),'zh-Hant');
+  assert.equal(call.headers.get('Ocp-Apim-Subscription-Key'),'fixture-key');
+  assert.deepEqual(call.body,[{Text:fixtureClaim.title},{Text:fixtureClaim.description}]);
+});
