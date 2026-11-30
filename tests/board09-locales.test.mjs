@@ -12,7 +12,8 @@ test('board filter labels are translated in every supported language', async () 
   const keys = [...filter.matchAll(/\[\s*['"]([A-Za-z0-9_]+)['"]\s*,\s*['"][a-z][a-z_]+['"]\s*,\s*\{/g)].map(m => m[1]);
   assert.equal(keys.length, 12);
   for (const key of ['tradeSide','tradeSubject','resourceType','resourceAmount','category_account_buy','category_rss_buy','category_rss_sale']) assert.ok(locales.has('en',key));
-  assert.equal(locales.languages.length, 8);
+  assert.equal(locales.languages.length, 9);
+  for (const key of locales.keys) assert.ok(locales.has('pt', key), 'pt:' + key);
   for (const lang of locales.languages) for (const key of keys) {
     assert.ok(locales.has(lang, key), lang + ':' + key);
     assert.notEqual(locales.t(lang,key), locales.t(lang,'error_default'), lang + ':' + key);
