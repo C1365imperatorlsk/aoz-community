@@ -1160,7 +1160,8 @@ window.AOZBoard09 = (() => {
 
     function open(id) {
       if (!role) return false;
-      if (safeId(id)) openDetail(id);
+      if (id === 'mine') switchTab('mine');
+      else if (safeId(id)) openDetail(id);
       else if (!collection && view === 'collection') switchTab(tab);
       else render();
       return true;
