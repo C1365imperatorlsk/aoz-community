@@ -42,7 +42,7 @@ const maxImageSide=1920;
 const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
- "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules",
+ "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
  "read_notifications","blocks"
 ]);
 const uploadActions=new Set(["create","edit","renew"]);
