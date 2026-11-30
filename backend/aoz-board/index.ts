@@ -39,7 +39,7 @@ const boardBucket="aoz-board-v09-private";
 const maxRequestBytes=3_600_000;
 const maxImageBytes=500_000;
 const maxImageSide=1920;
-const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it"]);
+const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
  "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
