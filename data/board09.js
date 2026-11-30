@@ -1313,9 +1313,9 @@ window.AOZBoard09 = (() => {
       onBackState();
     }
 
-    async function init() {
+    async function init(initialAccess) {
       if (!telegram()?.initData) return false;
-      const access = await api('access');
+      const access = await (initialAccess || api('access'));
       if (access.api !== 9 || access.ok !== true || access.allowed !== true) return false;
       role = access.role;
       rulesVersion=access.rules_version;
@@ -1360,8 +1360,9 @@ window.AOZBoard09 = (() => {
       else if(!collection&&view==='collection')switchTab(tab);
       else render();
     }
-    function open(id){
+    function open(id, justVerified=false){
       if(!role)return false;
+      if(justVerified){pendingEntry=id;if(rulesAccepted){pendingEntry=null;enterAccepted(id);}else render();return true;}
       if(submissionProgress||rulesSaving)return true;
       pendingEntry=id;
       const step=++entrySequence;
