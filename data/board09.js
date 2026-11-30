@@ -3,6 +3,9 @@ window.AOZBoard09 = (() => {
   'use strict';
 
   const games = ['global', 'v1', 'v3'];
+  const tradeCategories = ['account_buy','account_sale','rss_buy','rss_sale'];
+  const resourceKinds = ['food','oil','steel','minerals','mixed'];
+  const categoryFor = (subject,side) => subject && side ? subject + '_' + (side === 'sell' ? 'sale' : 'buy') : '';
   const currencies = ['USD', 'EUR', 'RUB', 'CNY', 'VND'];
   const reasons = ['spam', 'scam', 'prohibited', 'abuse', 'other'];
   const roles = ['member', 'tester', 'moderator', 'blocked'];
@@ -158,13 +161,16 @@ window.AOZBoard09 = (() => {
 
     const gameChoices = () => games.map(game => [game, strings('game_' + game)]);
     const allowedCategory = entry => entry.enabled === true &&
-      !(entry.game === 'global' && entry.category === 'account_sale');
+      entry.game !== 'global' && tradeCategories.includes(entry.category);
 
     function categoryChoices(game) {
       return [...new Set(categories.filter(entry => allowedCategory(entry) && (!game || entry.game === game))
         .map(entry => entry.category))].map(slug => [slug, categoryName(slug)]);
     }
 
+    const sideChoices = () => [['buy',strings('tradeBuy')],['sell',strings('tradeSell')]];
+    const subjectChoices = () => [['account',strings('subjectAccount')],['rss',strings('subjectRss')]];
+    const resourceChoices = () => resourceKinds.map(code => [code,strings('resource_'+code)]);
     const currencyChoices = () => currencies.map(code => [code, code]);
     const dateEntry = (key, value) => (value && formatDate(value) ? [key, formatDate(value)] : null);
     const stat = (key, value) => {
@@ -233,7 +239,8 @@ window.AOZBoard09 = (() => {
       const group = node('div', 'b9-fields');
       const options = [
         ['game', 'game', { choices: [['', strings('allGames')], ...gameChoices()] }],
-        ['category', 'category', { choices: [['', strings('allCategories')], ...categoryChoices(filterDraft.game)] }],
+        ['tradeSide', 'trade_side', { choices: [['', strings('tradeAll')], ...sideChoices()] }],
+        ['tradeSubject', 'trade_subject', { choices: [['', strings('subjectAll')], ...subjectChoices()] }],
         ['world', 'world', { maxLength: 32 }],
         ['currency', 'currency', { choices: [['', strings('anyCurrency')], ...currencyChoices()] }],
         ['priceMin', 'price_min', { type: 'number', min: 0, step: '0.01' }],
@@ -243,15 +250,16 @@ window.AOZBoard09 = (() => {
         ['powerMin', 'power_min', { type: 'number', min: 0 }],
         ['powerMax', 'power_max', { type: 'number', min: 0 }],
       ];
+      if(filterDraft.trade_subject==='rss') options.push(['resourceType','resource_type',{choices:[['',strings('selectOption')],...resourceChoices()]}]);
       for (const [key, name, props] of options) {
+        if(filterDraft.trade_subject!=='account' && ['level_min','level_max','power_min','power_max'].includes(name)) continue;
         const entry = field(key, 'b9-filter-' + name, { ...props, value: filterDraft[name] });
         entry.control.addEventListener('input', () => {
           filterDraft[name] = entry.control.value;
-          if (name === 'game') {
-            filterDraft.category = '';
-            const category = form.querySelector('#b9-filter-category');
-            category.replaceChildren(new Option(strings('allCategories'), ''),
-              ...categoryChoices(filterDraft.game).map(([value, label]) => new Option(label, value)));
+          if (name === 'trade_subject') {
+            for(const k of ['level_min','level_max','power_min','power_max','resource_type']) delete filterDraft[k];
+            filtersOpen=true;
+            render();
           }
         });
         group.append(entry.label);
@@ -277,6 +285,8 @@ window.AOZBoard09 = (() => {
       const rows = [
         listing.world && ['world', listing.world], listing.city_level != null && ['cityLevel', formatNumber(listing.city_level)],
         listing.power != null && ['power', formatNumber(listing.power)],
+        resourceKinds.includes(listing.resource_type) && ['resourceType',strings('resource_'+listing.resource_type)],
+        listing.resource_amount != null && ['resourceAmount',formatNumber(listing.resource_amount)],
         dateEntry('expires', listing.expires_at),
       ];
       for (const entry of rows.filter(Boolean)) meta.append(stat(...entry));
@@ -574,6 +584,9 @@ window.AOZBoard09 = (() => {
           game: source.game || '', category: source.category || '', world: source.world || '', title: source.title || '',
           description: source.description || '', price: source.price ?? '', currency: source.currency || '',
           city_level: source.city_level ?? '', power: source.power ?? '', contact: source.contact === true,
+          trade_side: source.category?.endsWith('_buy') ? 'buy' : source.category?.endsWith('_sale') ? 'sell' : '',
+          trade_subject: source.category?.startsWith('rss_') ? 'rss' : source.category?.startsWith('account_') ? 'account' : '',
+          resource_type: source.resource_type || '', resource_amount: source.resource_amount ?? '',
           source_lang: source.source_lang || language(),
         },
         keepImages: Boolean(source.image_count), existing: Number(source.image_count) || 0,
@@ -659,27 +672,30 @@ window.AOZBoard09 = (() => {
       const gameOptions = gameChoices().filter(([value]) => categoryChoices(value).length > 0);
       const inputs = [
         ['game', 'game', { required: true, choices: [['', strings('selectOption')], ...gameOptions] }],
-        ['category', 'category', { required: true, choices: [['', strings('selectOption')], ...categoryChoices(draft.values.game)] }],
+        ['tradeSide','trade_side',{required:true,choices:[['',strings('selectOption')],...sideChoices()]}],
+        ['tradeSubject','trade_subject',{required:true,choices:[['',strings('selectOption')],...subjectChoices()]}],
         ['world', 'world', { required: true, maxLength: 32 }],
         ['cityLevel', 'city_level', { type: 'number', min: 1, max: 99 }],
         ['power', 'power', { type: 'number', min: 0 }],
+        ['resourceType','resource_type',{required:true,choices:[['',strings('selectOption')],...resourceChoices()]}],
+        ['resourceAmount','resource_amount',{type:'number',required:true,min:1,max:999999999999,step:1}],
         ['price', 'price', { type: 'number', min: 0, step: '0.01' }],
         ['currency', 'currency', { choices: [['', strings('selectOption')], ...currencyChoices()] }],
         ['titleField', 'title', { required: true, maxLength: 100, wide: true }],
         ['description', 'description', { type: 'textarea', required: true, maxLength: 1500, wide: true }],
       ];
       for (const [key, name, options] of inputs) {
+        if(['city_level','power'].includes(name)&&draft.values.trade_subject!=='account')continue;
+        if(['resource_type','resource_amount'].includes(name)&&draft.values.trade_subject!=='rss')continue;
         const { label, control } = field(key, 'b9-listing-' + name, { ...options, value: draft.values[name] });
         if (['title', 'description', 'world'].includes(name)) control.dir = 'auto';
         control.disabled = busy;
         control.addEventListener('input', () => {
           draft.values[name] = control.value;
           draft.request = null;
-          if (name === 'game') {
-            draft.values.category = '';
-            const next = grid.querySelector('#b9-listing-category');
-            next.replaceChildren(new Option(strings('selectOption'), ''),
-              ...categoryChoices(control.value).map(([value, text]) => new Option(text, value)));
+          if(name==='trade_subject'){
+            for(const k of ['city_level','power','resource_type','resource_amount'])draft.values[k]='';
+            render();
           }
         });
         grid.append(label);
@@ -725,6 +741,8 @@ window.AOZBoard09 = (() => {
       if (busy || !draft) return;
       const current = draft;
       const values = Object.fromEntries(Object.entries(current.values).map(([key, value]) => [key, String(value).trim()]));
+      values.category=categoryFor(values.trade_subject,values.trade_side);
+      if(values.trade_subject==='rss'&&(!resourceKinds.includes(values.resource_type)||!Number.isSafeInteger(Number(values.resource_amount))||Number(values.resource_amount)<1||Number(values.resource_amount)>999999999999)){setMessage('error_invalid',true);return;}
       if (!values.title || !values.description || !values.world ||
         !categoryChoices(values.game).some(([slug]) => slug === values.category)) {
         setMessage('error_invalid', true);
@@ -737,8 +755,10 @@ window.AOZBoard09 = (() => {
       const action = current.id ? 'edit' : 'create';
       const payload = {
         ...values, price: values.price === '' ? null : Number(values.price), currency: values.price && values.currency || null,
-        city_level: values.city_level === '' ? null : Number(values.city_level),
-        power: values.power === '' ? null : Number(values.power), contact: current.values.contact,
+        city_level: values.trade_subject==='account'&&values.city_level!==''?Number(values.city_level):null,
+        power: values.trade_subject==='account'&&values.power!==''?Number(values.power):null, contact: current.values.contact,
+        resource_type: values.trade_subject==='rss'?values.resource_type:null,
+        resource_amount: values.trade_subject==='rss'?Number(values.resource_amount):null,
       };
       if (current.files.length && !current.images) {
         busy = true;
@@ -942,7 +962,7 @@ window.AOZBoard09 = (() => {
       for (const game of games) {
         const wrapper = panel('game_' + game);
         for (const category of categories.filter(entry => entry.game === game)) {
-          const restricted = category.restricted || (game === 'global' && category.category === 'account_sale');
+          const restricted = category.restricted || game === 'global';
           const next = !category.enabled;
           const row = actions(node('strong', '', categoryName(category.category)),
             node('span', 'b9-muted', strings(category.enabled ? 'enabled' : 'disabled')),
