@@ -182,12 +182,27 @@ async function test(name,run){
       await click(page,'report');await page.locator('#b9-report-reason').selectOption('scam');await page.locator('#b9-report-note').fill('A test report.');
       await click(page,'report');await page.getByText(t('en','reportSent'),{exact:true}).waitFor();
       assert.ok(packets.some(p=>p.action==='report'&&p.reason==='scam'));
-      await click(page,'feed');await page.locator('#b9-query').fill('Synthetic');await click(page,'apply');
-      await page.waitForFunction(()=>document.querySelector('.b9-card')!==null);
+      const listResponse = predicate => page.waitForResponse(response => {
+        const request=response.request();
+        if(request.url()!==endpoint||request.method()!=='POST')return false;
+        const payload=request.postDataJSON();
+        return payload.action==='list'&&predicate(payload);
+      });
+      const initialResponse=listResponse(p=>!p.q&&!p.cursor);
+      await click(page,'feed');
+      assert.equal((await initialResponse).status(),200);
+      await page.locator('#hubBoard09 .b9-card').first().waitFor();
+      await page.locator('#b9-query').fill('Synthetic');
+      const searchResponse=listResponse(p=>p.q==='Synthetic'&&!p.cursor);
+      await click(page,'apply');
+      assert.equal((await searchResponse).status(),200);
+      await page.locator('#hubBoard09 .b9-card').first().waitFor();
+      assert.equal(await page.locator('#b9-query').inputValue(),'Synthetic');
       assert.ok(packets.some(p=>p.action==='list'&&p.q==='Synthetic'));
-      const moreRequest=page.waitForRequest(request=>request.url()===endpoint&&request.postDataJSON().cursor==='cursor-fixture');
-      await click(page,'more');await moreRequest;
-      assert.ok(packets.some(p=>p.action==='list'&&p.cursor==='cursor-fixture'));
+      const moreResponse=listResponse(p=>p.cursor==='cursor-fixture'&&p.q==='Synthetic');
+      await click(page,'more');
+      assert.equal((await moreResponse).status(),200);
+      assert.ok(packets.some(p=>p.action==='list'&&p.cursor==='cursor-fixture'&&p.q==='Synthetic'));
       assert.deepEqual(f.errors,[]);
     }finally{await f.context.close();}
   });
