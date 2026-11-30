@@ -1,4 +1,4 @@
-// Private classifieds pilot. Reuse Telegram-signed identity; no public listings.
+// Telegram entrypoint shared by the private pilot and the board API.
 const origin="https://c1365imperatorlsk.github.io";
 const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
 const reply=(x:object,status=200)=>new Response(JSON.stringify(x),{status,headers});
@@ -15,7 +15,15 @@ async function identity(raw:unknown,token:string){
  if(!eq(hex(await hmac(new Uint8Array(key),data)),hash))return null;
  const t=Number(q.get("auth_date")),now=Math.floor(Date.now()/1000);
  if(!Number.isSafeInteger(t)||t>now+60||now-t>1800)return null;
- try{const u=JSON.parse(q.get("user")||"null");return Number.isSafeInteger(u?.id)&&u.id>0?String(u.id):null}catch{return null}
+ try{
+  const u=JSON.parse(q.get("user")||"null");
+  if(!Number.isSafeInteger(u?.id)||u.id<=0)return null;
+  return {
+   id:String(u.id),
+   username:typeof u.username==="string"&&/^[A-Za-z0-9_]{1,32}$/.test(u.username)?u.username:null,
+   language:boardLanguage(u.language_code)
+  };
+ }catch{return null}
 }
 
 
@@ -23,15 +31,327 @@ const bucket="aoz-board-private";
 const fields="id,game_version,world,city_level,power,price,currency,title,description,image_count,status,created_at,published_at,expires_at,updated_at";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clean=(x:unknown,max:number,min=0)=>typeof x==="string"&&x.trim().length>=min&&x.trim().length<=max?x.trim():null;
-Deno.serve(async(req:Request)=>{
- if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
- if(req.method!=="POST"||req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
- const token=Deno.env.get("TELEGRAM_BOT_TOKEN"),base=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
- if(!token||!base||!service)return reply({ok:false,error:"configuration"},503);
+
+type BoardObject=Record<string,unknown>;
+type BoardIdentity={id:string;username:string|null;language:string|null};
+type BoardRpc=(name:string,input:BoardObject)=>Promise<BoardObject>;
+const boardBucket="aoz-board-v09-private";
+const maxRequestBytes=1_800_000;
+const maxImageBytes=256_000;
+const maxImageSide=1280;
+const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it"]);
+const boardActions=new Set([
+ "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
+ "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications",
+ "read_notifications","blocks"
+]);
+const uploadActions=new Set(["create","edit","renew"]);
+const imageObjectPath=new RegExp(`^${uuid.source.slice(1,-1)}/${uuid.source.slice(1,-1)}/[0-4]\\.jpg$`);
+const responseStatus:Record<string,number>={
+ invalid:400, image:400, telegram_auth:401, forbidden:403, owner_only:403, disabled:403, blocked:403,
+ not_found:404, state:409, conflict:409, limit:409, rate:429, configuration:503, unavailable:503, server:500
+};
+
+function boardLanguage(value:unknown){
+ if(typeof value!=="string")return null;
+ const lang=value.toLowerCase().split(/[-_]/,1)[0];
+ return languageCodes.has(lang)?lang:null;
+}
+
+function v09Origin():string|null{
+ const value=Deno.env.get("AOZ_BOARD_V09_ORIGIN");
+ if(value===undefined)return origin;
  try{
-  if(Number(req.headers.get("content-length"))>1800000)return reply({ok:false,error:"invalid"},400);
-  const raw=await req.text();if(raw.length>1800000)return reply({ok:false,error:"invalid"},400);
-  const b=JSON.parse(raw);const id=await identity(b.initData,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
+  const url=new URL(value);
+  const secure=url.protocol==="https:"||url.protocol==="http:"&&["127.0.0.1","localhost","[::1]"].includes(url.hostname);
+  return secure&&url.origin===value?value:null;
+ }catch{return null;}
+}
+
+function corsResponse(response:Response,requestOrigin:string|null){
+ if(requestOrigin===null||requestOrigin===origin)return response;
+ const adjusted=new Headers(response.headers);
+ adjusted.set("Access-Control-Allow-Origin",requestOrigin);
+ return new Response(response.body,{status:response.status,statusText:response.statusText,headers:adjusted});
+}
+
+function objectValue(value:unknown):BoardObject|null{
+ return value!==null&&typeof value==="object"&&!Array.isArray(value)?value as BoardObject:null;
+}
+
+async function limitedBytes(stream:ReadableStream<Uint8Array>|null,limit:number){
+ if(!stream)return null;
+ const reader=stream.getReader(),chunks:Uint8Array[]=[];
+ let length=0;
+ try{
+  for(;;){
+   const {done,value}=await reader.read();
+   if(done)break;
+   length+=value.byteLength;
+   if(length>limit){await reader.cancel();return null;}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const bytes=new Uint8Array(length);
+ let offset=0;
+ for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+ return bytes;
+}
+
+async function parseBody(req:Request){
+ const header=req.headers.get("content-length");
+ if(header!==null&&(!/^\d+$/.test(header)||Number(header)>maxRequestBytes))return null;
+ const bytes=await limitedBytes(req.body,maxRequestBytes);
+ if(!bytes)return null;
+ try{return objectValue(JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes)));}
+ catch{return null;}
+}
+
+function validBoardJpeg(bytes:Uint8Array){
+ if(bytes.length<16||bytes.length>maxImageBytes||bytes[0]!==0xff||bytes[1]!==0xd8)return false;
+ let offset=2,components=0,inScan=false,scanSeen=false;
+ let quantization=false,huffman=false;
+ while(offset<bytes.length){
+  if(inScan){
+   if(bytes[offset]!==0xff){offset++;continue;}
+   while(bytes[offset+1]===0xff)offset++;
+   const next=bytes[offset+1];
+   if(next===0||next>=0xd0&&next<=0xd7){offset+=2;continue;}
+   inScan=false;
+  }
+  if(bytes[offset++]!==0xff)return false;
+  while(bytes[offset]===0xff)offset++;
+  const marker=bytes[offset++];
+  if(marker===0xd9)return scanSeen&&offset===bytes.length;
+  if(offset+2>bytes.length)return false;
+  const length=bytes[offset]*256+bytes[offset+1];
+  const start=offset+2,end=offset+length;
+  if(length<2||end>bytes.length)return false;
+  if(marker===0xe0){
+   // Canvas-produced JFIF headers are accepted without embedded thumbnails.
+   if(offset!==4||length!==16||String.fromCharCode(...bytes.subarray(start,start+5))!=="JFIF\0"||bytes[start+12]||bytes[start+13])return false;
+  }else if(marker===0xc0||marker===0xc1||marker===0xc2){
+   const height=bytes[start+1]*256+bytes[start+2],width=bytes[start+3]*256+bytes[start+4];
+   if(components||bytes[start]!==8||!height||!width||height>maxImageSide||width>maxImageSide)return false;
+   components=bytes[start+5];
+   if(![1,3].includes(components)||length!==8+3*components)return false;
+  }else if(marker===0xdb){
+   if(length<67)return false;
+   quantization=true;
+  }else if(marker===0xc4){
+   if(length<19)return false;
+   huffman=true;
+  }else if(marker===0xdd){
+   if(length!==4)return false;
+  }else if(marker===0xda){
+   const count=bytes[start];
+   if(!components||!quantization||!huffman||count<1||count>components||length!==6+2*count)return false;
+   scanSeen=true;
+   inScan=true;
+  }else{
+   // Reject metadata segments, comments, unknown frames and extra payloads.
+   return false;
+  }
+  offset=end;
+ }
+ return false;
+}
+
+function readBoardImages(value:unknown){
+ if(value===undefined)return [];
+ if(!Array.isArray(value)||value.length>5)return null;
+ const images:Uint8Array[]=[];
+ for(const encoded of value){
+  if(typeof encoded!=="string"||encoded.length>Math.ceil(maxImageBytes/3)*4||encoded.length%4!==0||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return null;
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  if(!validBoardJpeg(bytes))return null;
+  images.push(bytes);
+ }
+ return images;
+}
+
+function boardResponse(result:BoardObject){
+ if(result.ok===true)return reply(result);
+ const error=typeof result.error==="string"&&/^[a-z][a-z_]{0,39}$/.test(result.error)?result.error:"server";
+ return reply({ok:false,error},Object.hasOwn(responseStatus,error)?responseStatus[error]:400);
+}
+
+function connectBoard(base:string,service:string){
+ const auth={apikey:service,Authorization:"Bearer "+service};
+ const rpc:BoardRpc=async(name,input)=>{
+  const r=await fetch(`${base}/rest/v1/rpc/${name}`,{
+   method:"POST",headers:{...auth,"Content-Type":"application/json"},body:JSON.stringify(input),signal:AbortSignal.timeout(8000)
+  });
+  if(!r.ok){console.warn("board_v09_db",r.status);throw Error("db");}
+  const value=objectValue(await r.json());
+  if(!value)throw Error("db_response");
+  return value;
+ };
+ function storage(route:string,method:string,body?:BodyInit,type="application/json",newObject=false){
+  return fetch(`${base}/storage/v1/${route}`,{
+   method,headers:{...auth,"Content-Type":type,...(newObject?{"x-upsert":"false"}:{})},body,signal:AbortSignal.timeout(8000)
+  });
+ }
+ return {rpc,storage};
+}
+
+type BoardConnection=ReturnType<typeof connectBoard>;
+
+function checkedPaths(value:unknown,max:number){
+ if(!Array.isArray(value)||value.length>max||value.some(x=>typeof x!=="string"||!imageObjectPath.test(x)))throw Error("image_path");
+ if(new Set(value).size!==value.length)throw Error("image_path");
+ return value as string[];
+}
+
+async function uploadBoardImage(connection:BoardConnection,path:string,bytes:Uint8Array,digest:string){
+ const route=`object/${boardBucket}/${path}`;
+ const r=await connection.storage(route,"POST",bytes,"image/jpeg",true);
+ if(r.ok)return;
+ if(r.status!==409){
+  if(r.status!==400)throw Error("storage_upload");
+  const data=objectValue(await r.json().catch(()=>null));
+  if(data?.error!=="Duplicate"&&data?.message!=="The resource already exists")throw Error("storage_upload");
+ }
+ // Retrying the same revision must never replace an existing image.
+ const current=await connection.storage(`object/authenticated/${boardBucket}/${path}`,"GET");
+ const existing=current.ok?await limitedBytes(current.body,maxImageBytes):null;
+ if(!existing||!eq(hex(await crypto.subtle.digest("SHA-256",existing)),digest))throw Error("storage_conflict");
+}
+
+async function uploadRevision(connection:BoardConnection,call:(action:string,input:BoardObject)=>Promise<BoardObject>,action:string,request:BoardObject,input:BoardObject){
+ const images=readBoardImages(request.images);
+ const keepImages=request.keep_images===true||(action==="renew"&&request.keep_images===undefined&&images?.length===0);
+ if(!images||keepImages&&images.length>0||request.keep_images!==undefined&&typeof request.keep_images!=="boolean")return reply({ok:false,error:"image"},400);
+ const digests=await Promise.all(images.map(async bytes=>hex(await crypto.subtle.digest("SHA-256",bytes))));
+ const staged=await call(action,{...input,keep_images:keepImages,image_count:images.length,image_digests:digests});
+ if(staged.ok!==true)return boardResponse(staged);
+ const {id,revision_id,status}=staged;
+ if(typeof id!=="string"||!uuid.test(id)||typeof revision_id!=="string"||!uuid.test(revision_id))throw Error("upload_state");
+ const paths=checkedPaths(staged.paths,5);
+ if(status!=="uploading"){
+  if(paths.length!==0)throw Error("upload_state");
+  return reply({ok:true,id,revision_id,status});
+ }
+ if(paths.length!==images.length||paths.some((path,index)=>path!==`${id}/${revision_id}/${index}.jpg`))throw Error("upload_state");
+ // A failed transfer leaves a retryable reservation; cleanup reclaims abandoned revisions.
+ await Promise.all(paths.map((path,index)=>uploadBoardImage(connection,path,images[index],digests[index])));
+ const completed=await call("finalize_upload",{id,revision_id});
+ if(completed.ok!==true)return boardResponse(completed);
+ return reply({ok:true,id,revision_id,status:completed.status??"pending"});
+}
+
+async function signBoardImages(result:BoardObject,connection:BoardConnection,base:string){
+ const paths=checkedPaths(result.paths,5);
+ const deadline=result.expires_at==null?null:typeof result.expires_at==="string"?Date.parse(result.expires_at):NaN;
+ const seconds=deadline===null?120:Math.min(120,Math.floor((deadline-Date.now())/1000)-8);
+ if(!Number.isFinite(seconds)||seconds<1)return reply({ok:false,error:"not_found"},404);
+ const urls=await Promise.all(paths.map(async path=>{
+  const signedPath=`/object/sign/${boardBucket}/${path}`;
+  const r=await connection.storage(signedPath.slice(1),"POST",JSON.stringify({expiresIn:seconds}));
+  if(!r.ok)throw Error("storage_sign");
+  const payload=objectValue(await r.json());
+  const signed=payload?.signedURL;
+  if(typeof signed!=="string"||!signed.startsWith(`${signedPath}?token=`))throw Error("storage_sign");
+  const url=new URL(base+"/storage/v1"+signed);
+  if(url.origin!==new URL(base).origin||url.pathname!==`/storage/v1${signedPath}`||!url.searchParams.get("token")||url.hash)throw Error("storage_sign");
+  return url.href;
+ }));
+ return reply({ok:true,urls});
+}
+
+async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang:string){
+ if(!Array.isArray(result.listings))throw Error("feed_response");
+ const listings=result.listings.map(objectValue);
+ const ids=[...new Set(listings.flatMap(listing=>typeof listing?.id==="string"&&uuid.test(listing.id)?[listing.id]:[]))].slice(0,20);
+ if(!ids.length)return result;
+ try{
+  const cached=await rpc("aoz_board_v09_translation_cached",{p_actor:actor,p_ids:ids,p_lang:lang});
+  if(cached.ok!==true||!Array.isArray(cached.translations))return result;
+  const translations=new Map<string,BoardObject>();
+  for(const raw of cached.translations){
+   const item=objectValue(raw);
+   if(typeof item?.id==="string"&&ids.includes(item.id)&&item.state==="ready"&&typeof item.title==="string"&&typeof item.description==="string"){
+    translations.set(item.id,{state:"ready",title:item.title,description:item.description});
+   }
+  }
+  return {...result,listings:listings.map(listing=>typeof listing?.id==="string"&&translations.has(listing.id)?{...listing,translation:translations.get(listing.id)}:listing)};
+ }catch{return result;}
+}
+
+async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,service:string){
+ const {action,api,initData,images,...input}=request;
+ if(typeof action!=="string"||!boardActions.has(action))return reply({ok:false,error:"invalid"},400);
+ if(JSON.stringify(input).length>16_000||images!==undefined&&!uploadActions.has(action))return reply({ok:false,error:"invalid"},400);
+ const lang=boardLanguage(input.lang)??actor.language??"en";
+ input.lang=lang;
+ const connection=connectBoard(base,service);
+ const call=(p_action:string,p_input:BoardObject)=>connection.rpc("aoz_board_v09",{p_actor:actor.id,p_username:actor.username,p_action,p_input});
+ if(uploadActions.has(action))return uploadRevision(connection,call,action,request,input);
+
+ if(action==="translation_settings"){
+  if(input.enabled!==undefined&&typeof input.enabled!=="boolean")return reply({ok:false,error:"invalid"},400);
+  return boardResponse(await connection.rpc("aoz_board_v09_translation_admin",{p_actor:actor.id,p_enabled:input.enabled??null}));
+ }
+
+ if((action==="detail"||action==="translation")&&(typeof input.id!=="string"||!uuid.test(input.id)))return reply({ok:false,error:"invalid"},400);
+ const result=await call(action==="translation"?"detail":action,input);
+ if(result.ok!==true)return boardResponse(result);
+ if(action==="images")return signBoardImages(result,connection,base);
+ if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang));
+ if(action==="detail"||action==="translation"){
+  let translation:BoardObject={state:"unavailable"};
+  try{
+   const translated=await connection.rpc("aoz_board_v09_translation_get",{p_actor:actor.id,p_listing:input.id,p_lang:lang});
+   if(translated.ok===true){
+    translation={state:translated.state};
+    if(typeof translated.title==="string")translation.title=translated.title;
+    if(typeof translated.description==="string")translation.description=translated.description;
+   }
+  }catch{/* The approved original is still available when translation is down. */}
+  return reply(action==="detail"?{...result,translation}:{ok:true,translation});
+ }
+ return boardResponse(result);
+}
+
+async function maintainBoard(connection:BoardConnection){
+ const rpc=(p_action:string,p_input:BoardObject)=>connection.rpc("aoz_board_v09_cleanup",{p_action,p_input});
+ const claim=await rpc("claim",{limit:20});
+ if(claim.ok!==true)return boardResponse(claim);
+ const paths=checkedPaths(claim.paths,20);
+ if(paths.length===0)return reply({ok:true,removed:0});
+ if(typeof claim.lease_id!=="string"||!uuid.test(claim.lease_id))throw Error("cleanup_lease");
+ const removed=await connection.storage(`object/${boardBucket}`,"DELETE",JSON.stringify({prefixes:paths}));
+ if(!removed.ok)throw Error("cleanup_storage");
+ const finished=await rpc("finish",{lease_id:claim.lease_id,paths});
+ if(finished.ok!==true)return boardResponse(finished);
+ return reply({ok:true,removed:paths.length});
+}
+
+Deno.serve(async(req:Request)=>{
+ const requestOrigin=req.headers.get("origin"),versionOrigin=v09Origin();
+ const allowedOrigin=requestOrigin!==null&&(requestOrigin===origin||requestOrigin===versionOrigin)?requestOrigin:null;
+ if(req.method==="OPTIONS")return corsResponse(new Response(null,{status:204,headers}),allowedOrigin);
+ const maintenance=new URL(req.url).pathname.endsWith("/maintenance");
+ if(req.method!=="POST"||!maintenance&&!allowedOrigin)return reply({ok:false,error:"forbidden"},403);
+ const send=(data:object,status:number)=>corsResponse(reply(data,status),allowedOrigin);
+ const token=Deno.env.get("TELEGRAM_BOT_TOKEN"),base=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(maintenance){
+  const secret=Deno.env.get("AOZ_BOARD_MAINTENANCE_SECRET"),authorization=req.headers.get("authorization");
+  if(!secret||secret.length<32||!authorization||!eq(authorization,`Bearer ${secret}`))return reply({ok:false,error:"forbidden"},403);
+  if(!base||!service)return reply({ok:false,error:"configuration"},503);
+  try{return await maintainBoard(connectBoard(base,service));}
+  catch{console.warn("board_v09_cleanup_failed");return reply({ok:false,error:"server"},500);}
+ }
+ if(!token||!base||!service)return send({ok:false,error:"configuration"},503);
+ try{
+  const parsed=await parseBody(req);
+  if(!parsed)return send({ok:false,error:"invalid"},400);
+  const b=parsed as Record<string,any>;
+  if(b.api===9?requestOrigin!==versionOrigin:requestOrigin!==origin)return send({ok:false,error:"forbidden"},403);
+  if(b.api!==undefined&&b.api!==9)return send({ok:false,error:"invalid"},400);
+  const actor=await identity(b.initData,token);if(!actor)return send({ok:false,error:"telegram_auth"},401);
+  if(b.api===9)return corsResponse(await boardV09(b,actor,base,service),allowedOrigin);
+  const id=actor.id;
   const h={apikey:service,Authorization:"Bearer "+service};
   const rest=async(path:string,method="GET",body?:object,prefer?:string)=>{
    const hs:Record<string,string>={...h,"Content-Type":"application/json"};if(prefer)hs.Prefer=prefer;
@@ -97,5 +417,5 @@ Deno.serve(async(req:Request)=>{
   const updated=await rest(path(row.id)+"&status=eq."+row.status,"PATCH",{...next,updated_at:stamp},"return=representation");
   if(!updated.length)return reply({ok:false,error:"state"},409);
   return reply({ok:true});
- }catch(e){console.warn("board_error",e instanceof Error?e.message:"unknown");return reply({ok:false,error:"server"},500)}
+ }catch{console.warn("board_request_failed");return send({ok:false,error:"server"},500)}
 });
