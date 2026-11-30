@@ -163,12 +163,12 @@ test('board v0.9 uses only the verified actor and username and keeps initData ou
 test('all board locales reach the RPC as supported language codes', async () => {
   const f = fixture(() => json({ok: true, allowed: false}));
   const identity = initData(SELLER, {user: {language_code: 'en'}});
-  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it']) {
+  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it', 'pt', 'pt-BR', 'pt-PT']) {
     const response = await f.request({api: 9, action: 'access', initData: identity, lang: code});
     assert.equal(response.status, 200);
-    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code);
+    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code.startsWith('pt') ? 'pt' : code);
   }
-  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'pt-BR'});
+  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'de-DE'});
   assert.equal(unsupported.status, 200);
   assert.equal(f.calls.at(-1).payload.p_input.lang, 'en');
 });
