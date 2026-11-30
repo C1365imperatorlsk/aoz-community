@@ -5,6 +5,10 @@
   const languages = Object.freeze(['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it']);
   const messages = Object.freeze({
     en: Object.freeze({
+      moderationAlerts: "Moderation notifications",
+      moderationAlertsHelp: "Receive Telegram alerts when new listings or edits await review.",
+      notice_moderation_pending: "Listing awaiting review",
+      openModeration: "Open moderation",
       paymentChoose: "Choose payment methods",
       paymentSelected: "Selected: {count}",
       paymentDone: "Done",
@@ -295,6 +299,10 @@
       role_member: "Member",
     }),
     ru: Object.freeze({
+      moderationAlerts: "Уведомления модерации",
+      moderationAlertsHelp: "Получать в Telegram уведомления о новых объявлениях и изменениях на проверке.",
+      notice_moderation_pending: "Новое объявление на модерации",
+      openModeration: "Открыть модерацию",
       paymentChoose: "Выбрать способы оплаты",
       paymentSelected: "Выбрано: {count}",
       paymentDone: "Готово",
@@ -585,6 +593,10 @@
       role_member: "Участник",
     }),
     es: Object.freeze({
+      moderationAlerts: "Avisos de moderación",
+      moderationAlertsHelp: "Recibe avisos en Telegram cuando haya anuncios o cambios pendientes de revisión.",
+      notice_moderation_pending: "Anuncio pendiente de revisión",
+      openModeration: "Abrir moderación",
       paymentChoose: "Elegir métodos de pago",
       paymentSelected: "Seleccionados: {count}",
       paymentDone: "Listo",
@@ -875,6 +887,10 @@
       role_member: "Miembro",
     }),
     vi: Object.freeze({
+      moderationAlerts: "Thông báo kiểm duyệt",
+      moderationAlertsHelp: "Nhận thông báo Telegram khi có tin đăng mới hoặc thay đổi chờ duyệt.",
+      notice_moderation_pending: "Tin đăng chờ duyệt",
+      openModeration: "Mở kiểm duyệt",
       paymentChoose: "Chọn phương thức thanh toán",
       paymentSelected: "Đã chọn: {count}",
       paymentDone: "Xong",
@@ -1165,6 +1181,10 @@
       role_member: "Thành viên",
     }),
     ar: Object.freeze({
+      moderationAlerts: "إشعارات المراجعة",
+      moderationAlertsHelp: "تلقي إشعارات تيليجرام عند وجود إعلانات جديدة أو تعديلات بانتظار المراجعة.",
+      notice_moderation_pending: "إعلان بانتظار المراجعة",
+      openModeration: "فتح المراجعة",
       paymentChoose: "اختر طرق الدفع",
       paymentSelected: "المحدد: {count}",
       paymentDone: "تم",
@@ -1455,6 +1475,10 @@
       role_member: "عضو",
     }),
     zh: Object.freeze({
+      moderationAlerts: "審核通知",
+      moderationAlertsHelp: "有新公告或修改等待審核時，接收 Telegram 通知。",
+      notice_moderation_pending: "公告等待審核",
+      openModeration: "開啟審核",
       paymentChoose: "選擇付款方式",
       paymentSelected: "已選：{count}",
       paymentDone: "完成",
@@ -1745,6 +1769,10 @@
       role_member: "成員",
     }),
     hr: Object.freeze({
+      moderationAlerts: "Obavijesti o moderiranju",
+      moderationAlertsHelp: "Primajte Telegram obavijesti o novim oglasima ili izmjenama koje čekaju pregled.",
+      notice_moderation_pending: "Oglas čeka pregled",
+      openModeration: "Otvori moderiranje",
       paymentChoose: "Odaberite načine plaćanja",
       paymentSelected: "Odabrano: {count}",
       paymentDone: "Gotovo",
@@ -2035,6 +2063,10 @@
       role_member: "Član",
     }),
     it: Object.freeze({
+      moderationAlerts: "Notifiche di moderazione",
+      moderationAlertsHelp: "Ricevi avvisi su Telegram per nuovi annunci o modifiche in attesa di revisione.",
+      notice_moderation_pending: "Annuncio in attesa di revisione",
+      openModeration: "Apri moderazione",
       paymentChoose: "Scegli i metodi di pagamento",
       paymentSelected: "Selezionati: {count}",
       paymentDone: "Fatto",
