@@ -33,7 +33,7 @@ eq(C.insertionRange('A'+family+'B',3,3),[12,12]);eq(C.insertionRange('A'+family+
 eq(C.extraState({destination:'bad',symbolFavorites:['🔥','🔥','[sticker:1]'],recentSymbols:['❤️','bad']}).symbolFavorites,['🔥']);
 let seed=42;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed;};const alphabet=['a','Я','中','ع','🔥','❤️','👨‍👩‍👧‍👦','e\u0301',' ','\n','🇨🇳','👍🏽'];
 for(let n=0;n<45;n++){const parts=Array.from({length:80+rnd()%180},()=>alphabet[rnd()%alphabet.length]),text=parts.join(''),s=[];for(const g of C.graphemes(text)){const f={m:rnd()%16,c:rnd()%3?'':'33AA77FF'};for(let i=0;i<g.s.length;i++)s.push(f);}verify(C.encode(text,s),[65,100,140,480][n%4]);}
-const keys=Object.keys(words.ru).sort();eq(Object.keys(words).sort(),['ar','en','es','hr','it','ru','vi','zh']);
+const keys=Object.keys(words.ru).sort();eq(Object.keys(words).sort(),['ar','en','es','hr','it','pt','ru','vi','zh']);
 for(const [lang,w] of Object.entries(words)){eq(Object.keys(w).sort(),keys);eq(w.destinations.length,10);eq(w.symbolCategories.length,7);eq(w.templates.length,8);for(const [k,v] of Object.entries(w))if(typeof v==='string')ok(v.trim().length>0);for(const [name,body] of w.templates){ok(name.length>0);ok(body===null||body.length>0);}if(lang!=='en')ok(w.single!==words.en.single);}
 const fallback=vm.createContext({Intl:{}});vm.runInContext(source,fallback);const F=vm.runInContext('AOZMessageCore',fallback);eq(F.splitCode(family.repeat(5),12).error,'atomTooLarge');
 const long=('Long Привет 中 عرب 🔥 family 👨‍👩‍👧‍👦\n').repeat(500),t0=performance.now(),longCode=C.encode(long,Array(long.length).fill(C.plain)),longParts=C.splitCode(longCode,480);ok(!longParts.error);eq(longParts.parts.map(p=>p.text).join(''),long);const elapsed=Math.round(performance.now()-t0);ok(elapsed<5000);
