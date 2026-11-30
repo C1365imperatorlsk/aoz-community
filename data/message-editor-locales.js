@@ -14,6 +14,91 @@ const AOZEditorExtrasWords = {
     ready:'Готовые шаблоны',simplify:'Упростить градиент',simplifyHint:'Упрощение уменьшит число оттенков. Предыдущий вариант останется в истории отмены.',simplified:'Градиент упрощён по запросу.',
     templates:[['Объявление альянса',null],['Набор игроков',null],['Боевой приказ','⚔ БОЕВОЙ ПРИКАЗ ⚔\nЦель: [укажи цель]\nСбор: [время сервера]\nДействуем по команде!'],['Правила альянса',null],['Подготовка к событию','★ ГОТОВИМСЯ К СОБЫТИЮ ★\nНачало: [время сервера]\nПодготовьте войска и ресурсы.\nПроверьте инструкции альянса.'],['Поздравление','✦ ПОЗДРАВЛЯЕМ! ✦\nОтличный результат и сильная команда!\nСпасибо каждому за вклад!'],['Декоративные заголовки','╔══ ✦ АЛЬЯНС ✦ ══╗\n★ Важное сообщение ★\n╚════════════╝'],['Рамки и разделители','╔════════════╗\n  Ваш текст\n╚════════════╝\n✦ ━━━━━━━━━━ ✦']]
   },
+  pt: {
+    "destination": "Destino da mensagem",
+    "main": "Principais",
+    "special": "Especiais",
+    "destinations": [
+      "Chat privado",
+      "Chat da aliança",
+      "Chat da nação",
+      "Chat em grupo",
+      "Resposta a uma publicação mundial",
+      "Mural da aliança",
+      "Anúncio de criação da aliança",
+      "Chat da batalha de alianças",
+      "Chat rápido da batalha de alianças",
+      "Notificação mundial"
+    ],
+    "visible": "Texto visível",
+    "used": "Código do jogo",
+    "left": "Restante",
+    "budget": "Limite em unidades UTF-16",
+    "limitsNote": "O chat privado e o mural da aliança foram verificados por um jogador. Nem todos os limites dos demais destinos foram verificados na prática.",
+    "unknownLimits": "Os limites do correio do jogo e dos presentes ainda não foram definidos.",
+    "split": "Dividir sem perdas",
+    "splitTitle": "Partes da mensagem",
+    "splitHint": "Cada parte contém sua própria formatação. Os números das partes são exibidos separadamente e não são copiados.",
+    "single": "Este destino exige um único texto: encurte a mensagem ou a formatação. Colar partes em um único campo pode substituir seu conteúdo.",
+    "splitError": "Um caractere ou bloco indivisível formatado excede o limite. Reduza a formatação.",
+    "part": "Parte {n} de {total}",
+    "copyPart": "Copiar parte",
+    "more": "Mostrar mais",
+    "symbols": "Símbolos e decorações",
+    "symbolCategories": [
+      "Recentes",
+      "Favoritos",
+      "Combate",
+      "Decorativos",
+      "Setas",
+      "Molduras e separadores",
+      "Emojis"
+    ],
+    "symbolNote": "Estes 50 itens foram testados em grupos no chat privado do jogo. Sua aparência e compatibilidade com outros canais podem variar.",
+    "insert": "Inserir",
+    "favorite": "Adicionar aos favoritos",
+    "unfavorite": "Remover dos favoritos",
+    "emptyRecent": "Os símbolos inseridos recentemente aparecerão aqui.",
+    "emptyFavorite": "Use ☆ para adicionar símbolos aos favoritos.",
+    "ready": "Modelos editáveis",
+    "simplify": "Simplificar gradiente",
+    "simplifyHint": "A simplificação reduz a quantidade de tons. A versão anterior permanece no histórico de desfazer.",
+    "simplified": "Gradiente simplificado a pedido.",
+    "templates": [
+      [
+        "Anúncio da aliança",
+        null
+      ],
+      [
+        "Recrutamento de jogadores",
+        null
+      ],
+      [
+        "Ordem de batalha",
+        "⚔ ORDEM DE BATALHA ⚔\nAlvo: [informe o alvo]\nReunião: [horário do servidor]\nAvancem sob comando!"
+      ],
+      [
+        "Regras da aliança",
+        null
+      ],
+      [
+        "Preparação para evento",
+        "★ PREPARAÇÃO PARA O EVENTO ★\nInício: [horário do servidor]\nPreparem tropas e recursos.\nConfiram as instruções da aliança."
+      ],
+      [
+        "Parabéns",
+        "✦ PARABÉNS! ✦\nÓtimo resultado e equipe forte!\nObrigado a todos pela contribuição!"
+      ],
+      [
+        "Títulos decorativos",
+        "╔══ ✦ ALIANÇA ✦ ══╗\n★ Mensagem importante ★\n╚════════════╝"
+      ],
+      [
+        "Molduras e separadores",
+        "╔════════════╗\n  Seu texto\n╚════════════╝\n✦ ━━━━━━━━━━ ✦"
+      ]
+    ]
+  },
   en: {
     destination:'Message destination',main:'Main',special:'Special',
     destinations:['Private chat','Alliance chat','Nation chat','Group chat','Reply to a world post','Alliance wall','Alliance creation announcement','Alliance battle chat','Alliance battle quick chat','World notification'],
