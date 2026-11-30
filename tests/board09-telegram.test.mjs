@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildMessage,classify} from '../backend/aoz-board-telegram/messages.mjs';
 const listing='00000000-0000-4000-8000-000000000000';
-test('all eight languages and four notification types produce safe localized Telegram messages',()=>{
- for(const lang of ['ru','en','es','vi','ar','zh','hr','it'])for(const kind of ['approved','rejected','expired','hidden']){
+test('all nine languages and four notification types produce safe localized Telegram messages',()=>{
+ for(const lang of ['ru','en','es','vi','ar','zh','hr','it','pt'])for(const kind of ['approved','rejected','expired','hidden']){
   const m=buildMessage({lang,kind,listing,recipient:'123456',title:'Fixture',reason:'Test'});
   assert.ok(m.text.includes('Fixture'));
   assert.equal(m.parse_mode,undefined);
@@ -19,7 +19,7 @@ test('delivery acknowledgement, retry and uncertainty are separate',()=>{
 
 test('all rejection reasons are localized and emphasized without parsing user markup',()=>{
  const codes=['mod_photos_unreadable','mod_photos_inappropriate','mod_wrong_category','mod_missing_details','mod_misleading','mod_prohibited','mod_duplicate'];
- for(const lang of ['ru','en','es','vi','ar','zh','hr','it'])for(const reason of codes){
+ for(const lang of ['ru','en','es','vi','ar','zh','hr','it','pt'])for(const reason of codes){
   const m=buildMessage({lang,kind:'rejected',listing,recipient:'123456',title:'<b>Fixture</b>',reason});
   assert.ok(!m.text.includes(reason));
   assert.equal(m.parse_mode,undefined);
