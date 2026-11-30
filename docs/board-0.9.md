@@ -41,3 +41,8 @@
 - `AOZ_PGLITE_MODULE=<путь-к-модулю> node tests/board09-sql.test.mjs` прогоняет миграцию и жизненный цикл в одноразовой базе PostgreSQL.
 - `AOZ_BOARD_TEST_PGLITE=<путь-к-модулю> node tests/board09-integration.mjs` связывает реальные Edge-обработчики, SQL и подменённого провайдера. Для браузерного сценария дополнительно задаётся `AOZ_BOARD_TEST_PLAYWRIGHT`. Все запросы перехватываются локально.
 - Для сценариев Chromium запустить `python3 -m http.server 4333 --bind 127.0.0.1` из корня репозитория, затем `node tests/board09-browser.cjs` с установленным Playwright. Переменная `AOZ_BOARD_TEST_OUTPUT` задаёт каталог снимков и отчёта. Тест использует только локальный сервер и вымышленные данные.
+
+### Cloudflare Workers AI (подготовка адаптера)
+
+Модель Gemma 4: `@cf/google/gemma-4-26b-a4b-it`. Португальский перевод ориентирован на pt-BR. Адаптер использует только фиксированный API, модерированный текст и язык. Секреты `CLOUDFLARE_ACCOUNT_ID` и `CLOUDFLARE_API_TOKEN` вводятся в закрытых настройках проекта, не в репозиторий.
+Не включать `AOZ_BOARD_TRANSLATION_PROVIDER=cloudflare` в рабочей среде до проверки реальных ответов, условий обработки данных, тарифа и отдельного дневного ограничения 9500 нейронов. Флаги `AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED` и `AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED` должны оставаться выключенными до выполнения этих условий. Существующий лимит UTF-16 не заменяет лимит нейронов.

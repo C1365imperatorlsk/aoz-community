@@ -106,3 +106,47 @@ test('Azure remains replaceable without changing the worker or cache DTO',async(
   assert.equal(call.headers.get('Ocp-Apim-Subscription-Key'),'fixture-key');
   assert.deepEqual(call.body,[{Text:fixtureClaim.title},{Text:fixtureClaim.description}]);
 });
+
+const cf = {
+  AOZ_BOARD_TRANSLATION_PROVIDER:'cloudflare',
+  AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED:'true',
+  AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED:'true',
+  CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),
+  CLOUDFLARE_API_TOKEN:'fixture-only-token',
+};
+const cfText=JSON.stringify({title:'測試標題',description:'測試說明'});
+test('Cloudflare fails closed until tariff and budget are confirmed',async()=>{
+  for(const env of [{...cf,AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED:'false'},{...cf,AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED:'false'},{...cf,CLOUDFLARE_ACCOUNT_ID:'../invalid'},{...cf,CLOUDFLARE_API_TOKEN:''}]){
+    const f=fixture(env);assert.equal((await (await f.run()).json()).state,'disabled');assert.equal(f.calls.length,0);
+  }
+});
+test('Cloudflare uses fixed Gemma endpoint and minimal moderated input',async()=>{
+  const f=fixture(cf,()=>Response.json({success:true,result:{choices:[{finish_reason:'stop',message:{content:cfText}}]}}));
+  assert.equal((await (await f.run()).json()).translated,1);
+  const c=f.calls.find(x=>x.u.hostname==='api.cloudflare.com');
+  assert.equal(c.u.pathname,'/client/v4/accounts/'+'a'.repeat(32)+'/ai/run/@cf/google/gemma-4-26b-a4b-it');
+  assert.equal(c.headers.get('authorization'),'Bearer fixture-only-token');assert.equal(c.u.search,'');
+  assert.deepEqual(JSON.parse(c.body.messages[1].content),{from:'en',to:'zh-Hant',title:fixtureClaim.title,description:fixtureClaim.description});
+  assert.equal(c.body.store,false);assert.equal(c.body.max_completion_tokens,2048);
+  assert.equal(Object.hasOwn(c.body,'tools'),false);
+});
+test('Cloudflare accepts legacy JSON response but rejects malformed or truncated output',async()=>{
+  const good=fixture(cf,()=>Response.json({success:true,result:{response:cfText}}));
+  assert.equal((await (await good.run()).json()).translated,1);
+  for(const reply of [
+    {success:false,result:{response:cfText}},
+    {success:true,result:{response:'not JSON'}},
+    {success:true,result:{choices:[{finish_reason:'length',message:{content:cfText}}]}},
+    {success:true,result:{response:JSON.stringify({title:'x',description:'y',extra:'z'})}}
+  ]){
+    const f=fixture(cf,()=>Response.json(reply));
+    assert.equal((await (await f.run()).json()).state,'failed');
+    assert.equal(f.calls.filter(c=>c.u.pathname.endsWith('_claim')).length,1);
+  }
+});
+test('Cloudflare rate limit is deferred, not immediately retried',async()=>{
+  const f=fixture(cf,()=>new Response(null,{status:429,headers:{'Retry-After':'120'}}));
+  assert.equal((await (await f.run()).json()).state,'rate_limited');
+  assert.equal(f.calls.find(c=>c.u.pathname.endsWith('_complete')).body.p_retry_seconds,120);
+  assert.equal(f.calls.filter(c=>c.u.hostname==='api.cloudflare.com').length,1);
+});

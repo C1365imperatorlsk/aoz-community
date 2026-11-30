@@ -1,0 +1,22 @@
+name: Board translation targeted checks
+on:
+  push:
+    branches: [board-cloudflare-release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: board-cloudflare-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  translation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test tests/board09-translation.test.mjs
