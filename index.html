@@ -1142,7 +1142,7 @@ try{
  const start=()=>{
   if(ready)return ready;
   const check=access(); // run concurrently with static assets, not after them
-  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=0.9.0.9'),load('data/board09.js?v=0.9.0.12')])]).then(async([grant])=>{
+  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=0.9.0.10'),load('data/board09.js?v=0.9.0.13')])]).then(async([grant])=>{
    if(grant?.ok===true&&grant.api===9&&grant.allowed===false){writeVisibility(false);entry.hidden=true;return false;}
    if(grant?.ok!==true||grant.api!==9||grant.allowed!==true)return false;
    if(!board)board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:file=>bdCompress(file,true),onAvailable(){writeVisibility(true);showEntry();},onBackState:()=>syncHubBack(),onDecline:()=>hubShow('home')});
@@ -1164,7 +1164,8 @@ try{
  const beforeLabels=hubLabels;
  hubLabels=function(){beforeLabels();label();if(verified)board.relabel();else if(hubActive==='board09')paintLoading(!ready);};
  const deep=app.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'';
- if(deep==='board_mine')enter('mine');
+ if(deep==='board_admin')enter('admin');
+ else if(deep==='board_mine')enter('mine');
  else if(/^board_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(deep))enter(deep.slice(6));
  else void start();
 })();
