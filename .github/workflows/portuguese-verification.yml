@@ -1,0 +1,40 @@
+name: Portuguese release verification
+on:
+  push:
+    branches: [localization-pt-br]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit and locale regression
+        run: |
+          node tests/language-picker.test.js
+          node --test tests/portuguese-language-selection.test.mjs tests/board09-locales.test.mjs tests/board09-telegram.test.mjs
+          node tests/message-editor-core.test.js
+          node tests/city-profile.test.js
+          node tests/city-profile-ui.test.js
+          node tests/plane-core.test.js
+          node tests/plane-ui.test.js
+          node tests/plane-final-acceptance.test.js
+          node tests/island-core.test.js
+          node tests/technology-core.test.js
+      - name: Install browser test dependency
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Browser tests with isolated API requests
+        run: |
+          node tests/city-profile-browser.test.js
+          python3 -m http.server 4333 --bind 127.0.0.1 >/tmp/aoz-fixture-http.log 2>&1 &
+          export AOZ_CHROMIUM="$(node -e 'process.stdout.write(require("playwright").chromium.executablePath())')"
+          node tests/board09-browser.cjs
