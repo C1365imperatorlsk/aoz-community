@@ -202,5 +202,5 @@ async function test(name,run){
     }finally{await f.context.close();}
   });
  }finally{await browser.close();}
- if(output)await fs.writeFile(output+'/browser-board09.json',JSON.stringify({checks,scope:'Chromium against actual host and board UI; API fixtures only; 40 locale/width combinations.'},null,2));
+ if(output)await fs.writeFile(output+'/browser-board09.json',JSON.stringify({checks,scope:'Chromium against actual host and board UI; API fixtures only; All supported locale/width combinations.'},null,2));
 })().catch(e=>{console.error(e);process.exit(1)});
