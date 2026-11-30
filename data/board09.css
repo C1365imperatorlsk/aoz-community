@@ -214,3 +214,10 @@
 .b9-submit-count:empty { display:none; }
 @keyframes b9-submit-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce){.b9-submit-spinner{animation:none;}}
+
+.b9-rules-gate { border-color:#836c3f; gap:15px; }
+.b9-rules-gate h3 { color:#ffe7a3; font-size:20px; }
+.b9-rules-gate .b9-description { line-height:1.55; }
+.b9-rules-gate .b9-actions { display:grid; grid-template-columns:1fr; }
+.b9-rules-gate .b9-actions button { min-block-size:48px; }
+.b9-rules:not([open]) { padding-block:8px; }
