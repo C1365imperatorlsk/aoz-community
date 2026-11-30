@@ -238,7 +238,7 @@ window.AOZBoard09 = (() => {
       details.append(node('summary', '', strings('filters')));
       const group = node('div', 'b9-fields');
       const options = [
-        ['game', 'game', { choices: [['', strings('allGames')], ...gameChoices()] }],
+        ['game', 'game', { choices: [['', strings('allGames')], ...gameChoices().filter(([value])=>categoryChoices(value).length>0)] }],
         ['tradeSide', 'trade_side', { choices: [['', strings('tradeAll')], ...sideChoices()] }],
         ['tradeSubject', 'trade_subject', { choices: [['', strings('subjectAll')], ...subjectChoices()] }],
         ['world', 'world', { maxLength: 32 }],
