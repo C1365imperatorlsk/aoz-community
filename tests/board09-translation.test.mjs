@@ -150,3 +150,10 @@ test('Cloudflare rate limit is deferred, not immediately retried',async()=>{
   assert.equal(f.calls.find(c=>c.u.pathname.endsWith('_complete')).body.p_retry_seconds,120);
   assert.equal(f.calls.filter(c=>c.u.hostname==='api.cloudflare.com').length,1);
 });
+
+test('Cloudflare uses budgeted claim before contacting provider',async()=>{
+  const f=fixture(cf,()=>Response.json({success:true,result:{response:cfText}}));
+  assert.equal((await (await f.run()).json()).translated,1);
+  assert.ok(f.calls[0].u.pathname.endsWith('_cloudflare_claim'));
+  assert.equal(f.calls.filter(c=>c.u.pathname.endsWith('translation_claim')).length,0);
+});

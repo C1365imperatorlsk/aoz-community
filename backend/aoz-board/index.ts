@@ -282,7 +282,7 @@ async function signBoardImages(result:BoardObject,connection:BoardConnection,bas
  return reply({ok:true,urls});
 }
 
-async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang:string){
+async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang:string,base:string){
  if(!Array.isArray(result.listings))throw Error("feed_response");
  const listings=result.listings.map(objectValue);
  const revisions=new Map<string,string>();
@@ -303,10 +303,31 @@ async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang
     translations.set(item.id,{state:"ready",title:item.title,description:item.description});
    }
   }
+  // Enqueue only a small first batch of approved, currently visible cache misses.
+  if(boardTranslationConfigured()){
+   const missing=ids.filter(id=>!translations.has(id)).slice(0,3);
+   for(const id of missing){
+    const item=await rpc("aoz_board_v09_translation_get",{p_actor:actor,p_listing:id,p_lang:lang,p_enqueue:true});
+    if(item.ok!==true)continue;
+    if(item.state==="pending")translations.set(id,{state:"pending"});
+    else if(item.state==="ready"&&item.revision_id===revisions.get(id)&&typeof item.title==="string"&&typeof item.description==="string")
+     translations.set(id,{state:"ready",title:item.title,description:item.description});
+   }
+   if([...translations.values()].some(item=>item.state==="pending"))wakeBoardTranslator(base);
+  }
   return {...result,listings:listings.map(listing=>typeof listing?.id==="string"&&translations.has(listing.id)?{...listing,translation:translations.get(listing.id)}:listing)};
  }catch{return result;}
 }
 
+function wakeBoardTranslator(base:string){
+ const secret=Deno.env.get("AOZ_BOARD_TRANSLATION_WORKER_SECRET")??"";
+ if(!/^[a-f0-9]{64}$/.test(secret))return;
+ const runtime=(globalThis as any).EdgeRuntime;
+ if(typeof runtime?.waitUntil!=="function")return;
+ runtime.waitUntil(fetch(base+"/functions/v1/aoz-board-translator",{
+  method:"POST",headers:{"x-aoz-board-worker-secret":secret},redirect:"error",signal:AbortSignal.timeout(55000)
+ }).then(()=>undefined).catch(()=>undefined));
+}
 function boardTranslationConfigured(){
  const env=(name:string)=>Deno.env.get(name)?.trim();
  const provider=env("AOZ_BOARD_TRANSLATION_PROVIDER");
@@ -316,6 +337,11 @@ function boardTranslationConfigured(){
   const region=env("AZURE_TRANSLATOR_REGION");
   return !!env("AZURE_TRANSLATOR_KEY")&&env("AOZ_BOARD_TRANSLATION_F0_CONFIRMED")==="true"
    &&(!region||/^[a-z0-9-]+$/i.test(region));
+ }
+ if(provider==="cloudflare"){
+  return /^[a-f0-9]{32}$/i.test(env("CLOUDFLARE_ACCOUNT_ID")??"")&&!!env("CLOUDFLARE_API_TOKEN")
+   &&env("AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED")==="true"
+   &&env("AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED")==="true";
  }
  if(provider==="gemini"){
   return !!env("GEMINI_API_KEY")&&env("AOZ_BOARD_GEMINI_FREE_CONFIRMED")==="true"
@@ -345,14 +371,17 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  const result=await call(action==="translation"?"detail":action,input);
  if(result.ok!==true)return boardResponse(result);
  if(action==="images")return signBoardImages(result,connection,base);
- if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang));
+ if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang,base));
  if(action==="detail"||action==="translation"){
   let translation:BoardObject={state:"unavailable"};
   const revision=objectValue(result.listing)?.revision_id;
   try{
    const translated=await connection.rpc("aoz_board_v09_translation_get",{p_actor:actor.id,p_listing:input.id,p_lang:lang,p_enqueue:boardTranslationConfigured()});
    if(translated.ok===true){
-    if(translated.state!=="ready")translation={state:translated.state};
+    if(translated.state!=="ready"){
+     translation={state:translated.state};
+     if(translated.state==="pending"&&action==="detail"&&boardTranslationConfigured())wakeBoardTranslator(base);
+    }
     else if(typeof revision==="string"&&translated.revision_id===revision&&typeof translated.title==="string"&&typeof translated.description==="string"){
      translation={state:"ready",title:translated.title,description:translated.description};
     }

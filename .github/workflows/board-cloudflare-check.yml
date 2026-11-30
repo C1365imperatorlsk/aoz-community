@@ -19,4 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --experimental-strip-types --test tests/board09-translation.test.mjs
+      - run: |
+          node --experimental-strip-types --test tests/board09-translation.test.mjs
+          node tests/board09-edge-security.test.js
+          node --test tests/board09-locales.test.mjs

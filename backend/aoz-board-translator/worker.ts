@@ -39,7 +39,7 @@ export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (
     const supabaseUrl = env("SUPABASE_URL")?.replace(/\/$/, "");
     if (!serviceRole || !supabaseUrl) return reply(503, { ok: false, error: "configuration" });
 
-    async function rpc<T>(action: "claim" | "complete", body: object): Promise<T> {
+    async function rpc<T>(action: "claim" | "cloudflare_claim" | "complete", body: object): Promise<T> {
       const result = await fetcher(`${supabaseUrl}/rest/v1/rpc/aoz_board_v09_translation_${action}`, {
         method: "POST",
         headers: { apikey: serviceRole!, Authorization: `Bearer ${serviceRole}`, "Content-Type": "application/json" },
@@ -54,7 +54,7 @@ export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (
     try {
       // Claim immediately before each request so a disabled worker cannot pre-reserve a batch.
       for (; processed < 3; processed++) {
-        const claim = await rpc<Claim>("claim", {});
+        const claim = await rpc<Claim>(env("AOZ_BOARD_TRANSLATION_PROVIDER") === "cloudflare" ? "cloudflare_claim" : "claim", {});
         if (claim.state !== "claimed") return reply(200, { ok: true, state: claim.state, processed, translated });
         if (!claim.id || !uuid.test(claim.id) || !claim.lease || !uuid.test(claim.lease)) throw new Error("invalid lease");
 

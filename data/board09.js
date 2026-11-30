@@ -335,6 +335,7 @@ window.AOZBoard09 = (() => {
 
     function listingCard(listing, admin = false) {
       const article = node('article', 'b9-card');
+      if(!admin&&safeId(listing.id))article.dataset.listingId=listing.id;
       const translation = !admin && tab === 'feed' && listing.translation?.state === 'ready' ? listing.translation : null;
       article.append(listingHeader(listing, translation?.title || listing.title, admin || tab === 'mine'), listingMetadata(listing));
       if (translation?.description || listing.description) {
@@ -343,6 +344,7 @@ window.AOZBoard09 = (() => {
         article.append(summary);
       }
       if (translation) article.append(empty('translatedBy'));
+      else if(!admin&&tab==='feed'&&listing.translation?.state==='pending')article.append(empty('translationPending'));
       const photoCount = Number(listing.image_count) || 0;
       const footer = actions(button('detail', () => {
         if (admin) showModeration(listing);
@@ -383,6 +385,25 @@ window.AOZBoard09 = (() => {
       collection = { loading: false, listings: [...listings, ...first(result.listings)], next: result.next || null };
       if (!result.ok) errorMessage(result.error);
       render();
+      if(tab==='feed'&&collection.listings.some(item=>item.translation?.state==='pending'))
+        pollFeedTranslations(step,language(),20);
+    }
+
+    function pollFeedTranslations(step,requestedLanguage,attempts){
+      clearTimeout(translationTimer);
+      translationTimer=setTimeout(async()=>{
+        if(root.hidden||sequence!==step||tab!=='feed'||view!=='collection'||language()!==requestedLanguage)return;
+        const pending=collection.listings.filter(item=>item.translation?.state==='pending').slice(0,3);
+        for(const item of pending){
+          const result=await api('translation',{id:item.id,lang:requestedLanguage});
+          if(root.hidden||sequence!==step||tab!=='feed'||view!=='collection'||language()!==requestedLanguage)return;
+          if(!result.ok||!result.translation||result.translation.state==='pending')continue;
+          item.translation=result.translation;
+          const card=[...root.querySelectorAll('[data-listing-id]')].find(el=>el.dataset.listingId===item.id);
+          if(card)card.replaceWith(listingCard(item));
+        }
+        if(attempts>1&&collection.listings.some(item=>item.translation?.state==='pending'))pollFeedTranslations(step,requestedLanguage,attempts-1);
+      },3000);
     }
 
     function navigate(nextView) {
@@ -411,7 +432,7 @@ window.AOZBoard09 = (() => {
       } else {
         detail = { id, listing: result.listing, translation: result.translation,
           original: previous?.original, photos: previous?.listing?.revision_id === result.listing?.revision_id ? previous?.photos : null };
-        if (result.translation?.state === 'pending') waitForTranslation(id, requestedLanguage, step, 3);
+        if (result.translation?.state === 'pending') waitForTranslation(id, requestedLanguage, step, 20);
       }
       render();
     }
@@ -427,7 +448,7 @@ window.AOZBoard09 = (() => {
         }
         detail.translation = result.translation?.state === 'pending' ? { state: 'unavailable' } : result.translation;
         render();
-      }, 2500);
+      }, 3000);
     }
 
     async function loadPhotos() {
