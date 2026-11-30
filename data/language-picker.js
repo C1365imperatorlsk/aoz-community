@@ -3,7 +3,7 @@ const HubLanguagePicker = (() => {
   'use strict';
   const languages = [
     ['ru', 'Русский'], ['en', 'English'], ['es', 'Español'], ['vi', 'Tiếng Việt'],
-    ['ar', 'العربية'], ['zh', '繁體中文'], ['hr', 'Hrvatski'], ['it', 'Italiano']
+    ['ar', 'العربية'], ['zh', '繁體中文'], ['hr', 'Hrvatski'], ['it', 'Italiano'], ['pt', 'Português (Brasil)']
   ];
   const words = {
     ru: {title: 'Язык приложения', change: 'Выбрать язык', close: 'Закрыть выбор языка'},
