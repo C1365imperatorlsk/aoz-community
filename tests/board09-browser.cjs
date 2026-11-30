@@ -50,7 +50,7 @@ async function test(name,run){
        else if(p.action==='contact')payload={ok:true,username:'fixture_seller'};
        else if(p.action==='images')payload={ok:true,urls:[...photos,'https://tracking.invalid/storage/v1/object/sign/aoz-board-v09-private/track']};
        else if(p.action==='create'||p.action==='edit'){state.mine={...listed,...p.listing,id:mineId,own:true,
-         status:p.action==='create'?'pending':'published',image_count:p.images.length};}
+         status:p.action==='create'?'pending':'published',image_count:p.keep_images?(state.mine?.image_count||0):p.images.length};}
        else if(p.action==='renew')state.mine={...state.mine,status:'pending'};
        else if(p.action==='delete')state.mine=null;
        else if(p.action==='close')state.mine={...state.mine,status:'closed'};
@@ -138,8 +138,21 @@ async function test(name,run){
       await page.locator('#b9-listing-description').fill('A safe sample for the form.');
       await page.locator('#b9-listing-contact').check();
       const images=Array.from({length:5},(_,i)=>({name:'fixture-'+i+'.png',mimeType:'image/png',buffer:fixturePng}));
-      await page.locator('#b9-photos').setInputFiles(images);
-      await page.locator('.b9-photos figure').nth(4).waitFor();
+      for(const [index,image] of images.entries()){
+        const chooserPromise=page.waitForEvent('filechooser');
+        await click(page,'addPhoto');
+        const chooser=await chooserPromise;
+        await chooser.setFiles(image);
+        await page.locator('.b9-photos figure').nth(index).waitFor();
+        assert.equal(await page.locator('.b9-photos figure').count(),index+1);
+      }
+      assert.equal(await page.locator('#hubBoard09').getByRole('button',{name:t('en','addPhoto'),exact:true}).isDisabled(),true);
+      await page.locator('.b9-photos figure').first().getByRole('button',{name:t('en','cropPhoto'),exact:true}).click();
+      await page.locator('.b9-crop').waitFor();
+      await page.locator('.b9-crop [data-crop-mode="e"]').press('ArrowLeft');
+      await page.locator('.b9-crop').getByRole('button',{name:t('en','cropApply'),exact:true}).click();
+      await page.locator('.b9-crop').waitFor({state:'detached'});
+      assert.equal(await page.locator('.b9-photos figure').count(),5);
       await click(page,'submit');
       await page.locator('.b9-card').first().waitFor();
       const submission=packets.find(p=>p.action==='create');
