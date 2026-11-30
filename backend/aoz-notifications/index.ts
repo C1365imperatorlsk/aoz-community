@@ -18,7 +18,7 @@ async function identity(raw:unknown,token:string){
  try{const u=JSON.parse(q.get("user")||"null");return Number.isSafeInteger(u?.id)&&u.id>0?String(u.id):null}catch{return null}
 }
 
-const langs=["ru","en","es","vi","ar","zh","hr","it"];
+const langs=["ru","en","es","vi","ar","zh","hr","it","pt"];
 const msg:Record<string,string[]>={
 ru:["🎁 Новый подарочный промокод!","Версия игры:","Активируйте код в игре.","Копировать код","Настройки уведомлений"],
 en:["🎁 New gift code!","Game version:","Redeem the code in the game.","Copy code","Notification settings"],
@@ -27,7 +27,8 @@ vi:["🎁 Mã quà tặng mới!","Phiên bản trò chơi:","Đổi mã trong t
 ar:["🎁 رمز هدية جديد!","إصدار اللعبة:","استخدم الرمز داخل اللعبة.","نسخ الرمز","إعدادات الإشعارات"],
 zh:["🎁 新禮包碼！","遊戲版本：","請在遊戲中兌換代碼。","複製代碼","通知設定"],
 hr:["🎁 Novi poklon-kod!","Verzija igre:","Iskoristite kod u igri.","Kopiraj kod","Postavke obavijesti"],
-it:["🎁 Nuovo codice regalo!","Versione del gioco:","Riscatta il codice nel gioco.","Copia codice","Impostazioni notifiche"]};
+it:["🎁 Nuovo codice regalo!","Versione del gioco:","Riscatta il codice nel gioco.","Copia codice","Impostazioni notifiche"],
+pt:["🎁 Novo código de presente!","Versão do jogo:","Resgate o código no jogo.","Copiar código","Configurações de notificações"]};
 const categories:Record<string,string>={v3:"China V3",v1:"China V1",global:"Global"};
 const fields:Record<string,string>={v3:"v3",v1:"v1",global:"global_codes"};
 function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:m[4],url:"https://t.me/AOZV3CommunityBot?startapp=notifications"}]]}}}
@@ -70,7 +71,7 @@ Deno.serve(async(req:Request)=>{
    if(typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>2000)return reply({ok:false,error:"invalid"},400);
    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_start",p_ticket:b.ticket,p_text:b.text});
    if(r.error)return reply({ok:false,error:r.error},409);
-   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione"};
+   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione",pt:"Resposta à sua solicitação"};
    let state="uncertain";
    try{const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:r.target,text:"AOZ Community Hub — "+(titles[r.language]||titles.en)+"\n\n"+r.text}),signal:AbortSignal.timeout(6000)});const j=await response.json();state=response.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain"}catch{}
    await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_finish",p_ticket:b.ticket,p_status:state});
