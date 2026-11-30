@@ -16,7 +16,7 @@ create table board09_translation.jobs (
  cache_key text not null unique,
  actor_id bigint not null,
  listing_id uuid not null,
- target_lang text not null check (target_lang in ('ru','en','es','vi','ar','zh','hr','it')),
+ target_lang text not null check (target_lang in ('ru','en','es','vi','ar','zh','hr','it','pt')),
  state text not null default 'pending' check (state in ('pending','leased','ready','failed','stale')),
  attempts integer not null default 0 check (attempts between 0 and 2),
  not_before timestamptz not null default now(),
@@ -64,6 +64,7 @@ language sql immutable set search_path = '' as $$
   when 'zh' then 'zh' when 'ru' then 'ru' when 'en' then 'en'
   when 'es' then 'es' when 'vi' then 'vi' when 'ar' then 'ar'
   when 'hr' then 'hr' when 'it' then 'it'
+  when 'pt' then 'pt' when 'pt-br' then 'pt' when 'pt-pt' then 'pt'
  end
 $$;
 
