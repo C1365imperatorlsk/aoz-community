@@ -179,3 +179,11 @@
 }
 .b9-checkbox { display: flex; align-items: center; gap: 8px; min-block-size: 44px; }
 .b9-checkbox > input[type="checkbox"] { inline-size: 24px; min-block-size: 24px; flex: none; accent-color: var(--b9-accent); }
+
+.b9-payment,.b9-terms { min-inline-size:0; border:1px solid var(--b9-edge); border-radius:12px; padding:10px; }
+.b9-payment { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:4px 10px; }
+.b9-payment legend { padding-inline:5px; color:var(--b9-accent); font-weight:650; }
+.b9-terms { display:grid; gap:10px; border-color:#836c3f; }
+.b9-terms h3,.b9-rules summary { color:#ffe7a3; font-weight:650; }
+.b9-rules summary { cursor:pointer; padding-block:5px; }
+.b9-rules[open] > p { margin-block-start:8px; }
