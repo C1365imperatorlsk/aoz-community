@@ -6,7 +6,9 @@ window.AOZBoard09 = (() => {
   const tradeCategories = ['account_buy','account_sale','rss_buy','rss_sale'];
   const resourceKinds = ['food','oil','steel','minerals','mixed'];
   const categoryFor = (subject,side) => subject && side ? subject + '_' + (side === 'sell' ? 'sale' : 'buy') : '';
-  const currencies = ['USD', 'EUR', 'RUB', 'CNY', 'VND'];
+  const currencies = ['USD', 'EUR', 'RUB', 'CNY', 'VND', 'USDT', 'USDC'];
+  const paymentNames = {usdt_trc20:'USDT — TRC20',usdt_ton:'USDT — TON',usdt_bep20:'USDT — BEP20',usdc:'USDC',paypal:'PayPal',wise:'Wise',revolut:'Revolut',alipay:'Alipay',wechat:'WeChat Pay',sbp:'',bank:'',agreement:''};
+  const paymentCodes = Object.keys(paymentNames);
   const reasons = ['spam', 'scam', 'prohibited', 'abuse', 'other'];
   const roles = ['member', 'tester', 'moderator', 'blocked'];
   const notices = {
@@ -107,7 +109,7 @@ window.AOZBoard09 = (() => {
 
     function errorMessage(code) {
       const aliases = { telegram_auth: 'telegram_auth', unavailable: 'disabled', forbidden: 'forbidden',
-        reason_required: 'reason_required', invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
+        terms_required: 'terms_required', reason_required: 'reason_required', invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
         limit: 'limit', quota: 'limit', rate: 'rate', expired: 'stale', not_found: 'not_found', conflict: 'conflict',
         state: 'state', pending_upload: 'pending_upload', already_reported: 'already_reported',
         self_action: 'self_action', contact_unavailable: 'contact_unavailable', restricted_category: 'restricted_category',
@@ -174,6 +176,12 @@ window.AOZBoard09 = (() => {
     const subjectChoices = () => [['account',strings('subjectAccount')],['rss',strings('subjectRss')]];
     const resourceChoices = () => resourceKinds.map(code => [code,strings('resource_'+code)]);
     const currencyChoices = () => currencies.map(code => [code, code]);
+    const paymentLabel = code => paymentNames[code] || strings('pay_' + code);
+    function marketRules() {
+      const rules = node('details', 'b9-panel');
+      rules.append(node('summary', '', strings('marketRules')), node('p', 'b9-description', strings('marketDisclaimer')));
+      return rules;
+    }
     const dateEntry = (key, value) => (value && formatDate(value) ? [key, formatDate(value)] : null);
     const stat = (key, value) => {
       const pair = node('div');
@@ -289,6 +297,7 @@ window.AOZBoard09 = (() => {
         listing.power != null && ['power', formatNumber(listing.power)],
         resourceKinds.includes(listing.resource_type) && ['resourceType',strings('resource_'+listing.resource_type)],
         listing.resource_amount != null && ['resourceAmount',formatNumber(listing.resource_amount)],
+        first(listing.payment_methods).some(code=>paymentCodes.includes(code)) && ['paymentMethods', first(listing.payment_methods).filter(code=>paymentCodes.includes(code)).map(paymentLabel).join(' · ')],
         dateEntry('expires', listing.expires_at),
       ];
       for (const entry of rows.filter(Boolean)) meta.append(stat(...entry));
@@ -310,9 +319,10 @@ window.AOZBoard09 = (() => {
       title.dir = 'auto';
       header.append(badges, title);
       if (listing.price != null && currencies.includes(listing.currency)) {
-        header.append(node('p', 'b9-price', new Intl.NumberFormat(displayLanguage(), {
-          style: 'currency', currency: listing.currency,
-        }).format(listing.price)));
+        const price = ['USDT','USDC'].includes(listing.currency)
+          ? new Intl.NumberFormat(displayLanguage(), {maximumFractionDigits:2}).format(listing.price) + ' ' + listing.currency
+          : new Intl.NumberFormat(displayLanguage(), {style:'currency',currency:listing.currency}).format(listing.price);
+        header.append(node('p','b9-price',price));
       }
       return header;
     }
@@ -542,12 +552,12 @@ window.AOZBoard09 = (() => {
       const footer = actions(
         item.own && ['published', 'pending', 'rejected'].includes(item.status) && button('edit', () => startForm(item), { disabled: busy }),
         item.own && ['published', 'closed', 'expired', 'hidden'].includes(item.status) &&
-          button('renew', () => confirmAction('confirmRenew', () => renewListing(item)), { disabled: busy }),
+          button('renew', () => confirmAction('marketRenewWarning', () => renewListing(item)), { disabled: busy }),
         item.own && item.status === 'published' && button('hideListing',
           () => confirmAction('confirmHide', () => changeListing('close', item.id, 'closed')), { disabled: busy }),
         item.own && item.status !== 'deleted' && button('delete',
           () => confirmAction('confirmDelete', () => changeListing('delete', item.id, 'deleted')), { className: 'b9-danger', disabled: busy }),
-        !item.own && item.status === 'published' && item.contact === true && button('contact', contactSeller, { primary: true }),
+        !item.own && item.status === 'published' && item.contact === true && button('contact', () => confirmAction('marketContactWarning', contactSeller), { primary: true }),
         !item.own && item.status === 'published' && button('report', () => {
           reportDraft = { id: item.id, reason: '', note: '' };
           navigate('report');
@@ -592,6 +602,7 @@ window.AOZBoard09 = (() => {
           source_lang: source.source_lang || language(),
         },
         keepImages: Boolean(source.image_count), existing: Number(source.image_count) || 0,
+        paymentMethods: first(source.payment_methods).filter(code=>paymentCodes.includes(code)), termsAccepted:false,
         files: [], images: null, request: null,
       };
       navigate('form');
@@ -710,13 +721,27 @@ window.AOZBoard09 = (() => {
       contact.control.addEventListener('change', () => { draft.values.contact = contact.control.checked; draft.request = null; });
       grid.append(contact.label);
       if (validUsername(verifiedUsername)) grid.append(empty('contactPublicName', { username: '@' + verifiedUsername }));
+      const payment = node('fieldset','b9-payment');
+      payment.append(node('legend','',strings('paymentMethods')));
+      for(const code of paymentCodes) {
+        const label = node('label','b9-checkbox');
+        const input = node('input'); input.type='checkbox'; input.checked=draft.paymentMethods.includes(code); input.disabled=busy;
+        input.addEventListener('change',()=>{draft.paymentMethods=input.checked?[...draft.paymentMethods,code]:draft.paymentMethods.filter(x=>x!==code);draft.request=null;});
+        label.append(input,node('span','',paymentLabel(code))); payment.append(label);
+      }
+      const terms = node('div','b9-terms');
+      terms.append(node('h3','',strings('marketRules')),node('p','b9-description',strings('marketDisclaimer')));
+      const consent = field('marketConsent','b9-market-consent',{type:'checkbox',wide:true,required:true});
+      consent.label.classList.add('b9-checkbox'); consent.control.checked=draft.termsAccepted; consent.control.disabled=busy;
+      consent.control.addEventListener('change',()=>{draft.termsAccepted=consent.control.checked;draft.request=null;});
+      terms.append(consent.label);
       const submit = button(draft.id ? 'save' : 'submit', () => {}, { primary: true, disabled: busy });
       submit.type = 'submit';
       form.addEventListener('submit', event => {
         event.preventDefault();
         submitListing();
       });
-      form.append(grid, ...editPhotos(), actions(submit, button('cancel', back, { disabled: busy })));
+      form.append(grid, payment, ...editPhotos(), terms, actions(submit, button('cancel', back, { disabled: busy })));
       return form;
     }
 
@@ -742,6 +767,7 @@ window.AOZBoard09 = (() => {
     async function submitListing() {
       if (busy || !draft) return;
       const current = draft;
+      if(!current.termsAccepted){setMessage('error_terms_required',true);return;}
       const values = Object.fromEntries(Object.entries(current.values).map(([key, value]) => [key, String(value).trim()]));
       values.category=categoryFor(values.trade_subject,values.trade_side);
       if(values.trade_subject==='rss'&&(!resourceKinds.includes(values.resource_type)||!Number.isSafeInteger(Number(values.resource_amount))||Number(values.resource_amount)<1||Number(values.resource_amount)>999999999999)){setMessage('error_invalid',true);return;}
@@ -756,7 +782,7 @@ window.AOZBoard09 = (() => {
       }
       const action = current.id ? 'edit' : 'create';
       const payload = {
-        ...values, price: values.price === '' ? null : Number(values.price), currency: values.price && values.currency || null,
+        ...values, payment_methods:current.paymentMethods, price: values.price === '' ? null : Number(values.price), currency: values.price && values.currency || null,
         city_level: values.trade_subject==='account'&&values.city_level!==''?Number(values.city_level):null,
         power: values.trade_subject==='account'&&values.power!==''?Number(values.power):null, contact: current.values.contact,
         resource_type: values.trade_subject==='rss'?values.resource_type:null,
@@ -776,7 +802,7 @@ window.AOZBoard09 = (() => {
         }
       }
       current.request ||= requests();
-      await mutation(action, { id: current.id || undefined, listing: payload, request_id: current.request,
+      await mutation(action, { id: current.id || undefined, listing: payload, terms_accepted:true, request_id: current.request,
         keep_images: current.keepImages, images: current.images || [] }, action === 'create' ? 'submitted' : 'saved', async () => {
         discardDraft();
         await switchTab('mine');
@@ -786,7 +812,7 @@ window.AOZBoard09 = (() => {
     function renewListing(item) {
       const id = item.id;
       if (!item.renewRequest) item.renewRequest = requests();
-      mutation('renew', { id, request_id: item.renewRequest, keep_images: true, images: [] }, 'renewed',
+      mutation('renew', { id, request_id: item.renewRequest, terms_accepted:true, keep_images: true, images: [] }, 'renewed',
         () => switchTab('mine'));
     }
 
@@ -1140,6 +1166,7 @@ window.AOZBoard09 = (() => {
         { pressed: tab === key && view === 'collection', disabled: busy }))));
       if (view !== 'collection') shell.append(actions(button('back', back, { disabled: busy })));
       shell.append(status);
+      if(view==='collection' && tab==='feed') shell.append(marketRules());
       switch (view) {
         case 'detail': shell.append(detailView()); break;
         case 'form': shell.append(listingsForm()); break;
