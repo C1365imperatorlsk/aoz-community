@@ -46,12 +46,17 @@ Deno.serve(async(req:Request)=>{
  const owners=await rest("aoz_notification_owner?singleton=eq.true&admin_enabled=eq.true&select=telegram_id");const owner=owners[0]?.telegram_id;if(!owner)return reply({ok:false,error:"configuration"},503);
  if(await rest("rpc/aoz_feedback_claim",{p_id:id})!==true)return reply({ok:false,error:"rate"},429);
  const u=JSON.parse(new URLSearchParams(String(raw)).get("user")||"{}");const username=typeof u.username==="string"&&/^[A-Za-z0-9_]{1,32}$/.test(u.username)?"@"+u.username:"—";
- const message=["📩 AOZ Community Hub — обратная связь","Тип: "+types[type],"Раздел: "+sections[section],"Версия: "+displayVersion+" | Язык: "+language,"От: "+username+" (ID "+id+")","","Описание:",description].join("\n");
+ const write=async(path:string,method:string,body:object,prefer:string)=>{const r=await fetch(base+"/rest/v1/"+path,{method,headers:{apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json",Prefer:prefer},body:JSON.stringify(body),signal:AbortSignal.timeout(7000)});if(!r.ok)throw Error("db");const v=await r.text();return v?JSON.parse(v):null};
+ const rows=await write("aoz_feedback_tickets","POST",{telegram_id:id,username:username==="—"?null:username,category:type,section,description,language,version:displayVersion,has_photo:file instanceof File},"return=representation");
+ const ticket=rows[0].id;
+ const message=["📩 AOZ Community Hub — обратная связь","Обращение: "+ticket,"Тип: "+types[type],"Раздел: "+sections[section],"Версия: "+displayVersion+" | Язык: "+language,"От: "+username+" (ID "+id+")","","Описание:",description].join("\n");
  const payload=new FormData();payload.set("chat_id",String(owner));
  if(file instanceof File){payload.set("document",file,"screenshot."+({"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type]||"png"));payload.set("caption",message)}
  else payload.set("text",message);
- const r=await fetch("https://api.telegram.org/bot"+token+"/"+(file instanceof File?"sendDocument":"sendMessage"),{method:"POST",body:payload,signal:AbortSignal.timeout(20000)});
- const j=await r.json();if(!r.ok||j.ok!==true)return reply({ok:false,error:"delivery"},502);
- return reply({ok:true});
+ let state="uncertain",messageId=null;
+ try{const r=await fetch("https://api.telegram.org/bot"+token+"/"+(file instanceof File?"sendDocument":"sendMessage"),{method:"POST",body:payload,signal:AbortSignal.timeout(20000)});
+ const j=await r.json();state=r.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain";if(state==="sent")messageId=j.result?.message_id??null;}catch{console.warn("aoz_feedback_notification_uncertain")}
+ try{await write("aoz_feedback_tickets?id=eq."+ticket,"PATCH",{owner_delivery:state,owner_message_id:messageId},"return=minimal")}catch{console.warn("aoz_feedback_status_uncertain")}
+ return reply({ok:true,ticket,owner_delivery:state});
  }catch{return reply({ok:false,error:"server_error"},500)}
 });

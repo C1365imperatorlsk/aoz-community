@@ -53,6 +53,29 @@ Deno.serve(async(req:Request)=>{
   const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
   const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
   if(b.action==="admin_access")return reply({ok:true,owner,promo});
+  if(["feedback_list","feedback_status","feedback_reply"].includes(b.action)){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+   if(b.action==="feedback_list"){
+    if(b.status!=null&&!["new","working","closed"].includes(b.status))return reply({ok:false,error:"invalid"},400);
+    if(b.cursor!=null&&(!uuid(b.cursor.id)||typeof b.cursor.at!=="string"||!Number.isFinite(Date.parse(b.cursor.at))))return reply({ok:false,error:"invalid"},400);
+    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"list",p_status:b.status??null,p_before:b.cursor?.at??null,p_cursor:b.cursor?.id??null});
+    return r.error?reply({ok:false,error:r.error},403):reply({ok:true,...r});
+   }
+   if(!uuid(b.ticket)||b.confirm!==true)return reply({ok:false,error:"invalid"},400);
+   if(b.action==="feedback_status"){
+    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"status",p_ticket:b.ticket,p_status:b.status});
+    return r.error?reply({ok:false,error:r.error},409):reply({ok:true});
+   }
+   if(typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>2000)return reply({ok:false,error:"invalid"},400);
+   const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_start",p_ticket:b.ticket,p_text:b.text});
+   if(r.error)return reply({ok:false,error:r.error},409);
+   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione"};
+   let state="uncertain";
+   try{const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:r.target,text:"AOZ Community Hub — "+(titles[r.language]||titles.en)+"\n\n"+r.text}),signal:AbortSignal.timeout(6000)});const j=await response.json();state=response.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain"}catch{}
+   await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_finish",p_ticket:b.ticket,p_status:state});
+   return reply({ok:true,state});
+  }
   if(b.action==="admin_audit"){
    if(!owner)return reply({ok:false,error:"owner_only"},403);
    if(b.before!=null&&(typeof b.before!=="string"||! /^[1-9][0-9]{0,17}$/.test(b.before)))return reply({ok:false,error:"invalid"},400);
