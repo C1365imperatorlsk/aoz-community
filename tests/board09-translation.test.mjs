@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import {createTranslationWorker} from '../backend/aoz-board-translator/worker.ts';
 
 const workerSecret='f'.repeat(64);
@@ -27,8 +28,8 @@ function fixture(options={},providerReply=()=>Response.json({})){
     return providerReply();
   };
   const handler=createTranslationWorker(name=>env[name],fetcher);
-  const run=(secret=workerSecret)=>handler(new Request('https://worker.test.invalid', {
-    method:'POST', headers:{'x-aoz-board-worker-secret':secret},
+  const run=(secret=workerSecret,proof)=>handler(new Request('https://worker.test.invalid', {
+    method:'POST', headers:proof===undefined?{'x-aoz-board-worker-secret':secret}:{'x-aoz-board-internal-proof':proof},
   }));
   return {calls,run};
 }
@@ -156,4 +157,14 @@ test('Cloudflare uses budgeted claim before contacting provider',async()=>{
   assert.equal((await (await f.run()).json()).translated,1);
   assert.ok(f.calls[0].u.pathname.endsWith('_cloudflare_claim'));
   assert.equal(f.calls.filter(c=>c.u.pathname.endsWith('translation_claim')).length,0);
+});
+
+test('internal server proof works without a manually configured worker secret',async()=>{
+ const proof=createHmac('sha256',baseEnv.SUPABASE_SERVICE_ROLE_KEY).update('aoz-board-translator/internal/v1').digest('hex');
+ const f=fixture({...cf,AOZ_BOARD_TRANSLATION_WORKER_SECRET:'invalid'},()=>Response.json({success:true,result:{response:cfText}}));
+ assert.equal((await f.run('', 'a'.repeat(64))).status,403);
+ assert.equal((await f.run('',baseEnv.SUPABASE_SERVICE_ROLE_KEY)).status,403);
+ assert.equal(f.calls.length,0);
+ assert.equal((await (await f.run('',proof)).json()).translated,1);
+ assert.ok(f.calls[0].u.pathname.endsWith('_cloudflare_claim'));
 });

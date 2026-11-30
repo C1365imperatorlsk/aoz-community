@@ -28,14 +28,22 @@ export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (
   return async (request) => {
     if (request.method !== "POST") return reply(405, { ok: false, error: "method" });
     const workerSecret = env("AOZ_BOARD_TRANSLATION_WORKER_SECRET")?.trim() ?? "";
-    if (!secretFormat.test(workerSecret) || !authorized(workerSecret, request.headers.get("x-aoz-board-worker-secret") ?? "")) {
-      return reply(403, { ok: false, error: "forbidden" });
+    const serviceRole = env("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+    const manualAuthorized = secretFormat.test(workerSecret) && authorized(workerSecret, request.headers.get("x-aoz-board-worker-secret") ?? "");
+    let internalAuthorized = false;
+    const suppliedProof = request.headers.get("x-aoz-board-internal-proof") ?? "";
+    if (serviceRole && secretFormat.test(suppliedProof)) {
+      const encoder = new TextEncoder();
+      const key = await crypto.subtle.importKey("raw", encoder.encode(serviceRole), {name:"HMAC",hash:"SHA-256"}, false, ["sign"]);
+      const digest = await crypto.subtle.sign("HMAC", key, encoder.encode("aoz-board-translator/internal/v1"));
+      const expected = Array.from(new Uint8Array(digest), b=>b.toString(16).padStart(2,"0")).join("");
+      internalAuthorized = authorized(expected, suppliedProof);
     }
+    if (!manualAuthorized && !internalAuthorized) return reply(403, { ok: false, error: "forbidden" });
 
     const provider = createTranslationProvider(env, fetcher);
     if (!provider) return reply(200, { ok: true, state: "disabled", processed: 0, translated: 0 });
 
-    const serviceRole = env("SUPABASE_SERVICE_ROLE_KEY")?.trim();
     const supabaseUrl = env("SUPABASE_URL")?.replace(/\/$/, "");
     if (!serviceRole || !supabaseUrl) return reply(503, { ok: false, error: "configuration" });
 

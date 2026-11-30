@@ -320,20 +320,28 @@ async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang
 }
 
 function wakeBoardTranslator(base:string){
- const secret=Deno.env.get("AOZ_BOARD_TRANSLATION_WORKER_SECRET")?.trim()??"";
- if(!/^[a-f0-9]{64}$/i.test(secret))return;
+ const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
+ if(!service)return;
  const runtime=(globalThis as any).EdgeRuntime;
- if(typeof runtime?.waitUntil!=="function")return;
- runtime.waitUntil(fetch(base+"/functions/v1/aoz-board-translator",{
-  method:"POST",headers:{"x-aoz-board-worker-secret":secret},redirect:"error",signal:AbortSignal.timeout(55000)
- }).then(()=>undefined).catch(()=>undefined));
+ if(typeof runtime?.waitUntil!=="function"){console.warn("board_translation_runtime_unavailable");return;}
+ runtime.waitUntil((async()=>{
+  // Domain-separated server-only HMAC; never send the underlying service key.
+  const proof=hex(await hmac(enc.encode(service),"aoz-board-translator/internal/v1"));
+  const response=await fetch(base+"/functions/v1/aoz-board-translator",{
+   method:"POST",headers:{"x-aoz-board-internal-proof":proof},redirect:"error",signal:AbortSignal.timeout(55000)
+  });
+  if(!response.ok)console.warn("board_translation_worker_http:"+response.status);
+  else {
+   const result=await response.json();
+   if(["disabled","failed","rate_limited","quota","empty","batch_complete"].includes(result?.state))console.info("board_translation_worker_state:"+result.state);
+  }
+ })().catch(()=>{console.warn("board_translation_worker_unreachable");}));
 }
 function boardTranslationConfigured(){
  const env=(name:string)=>Deno.env.get(name)?.trim();
  const provider=env("AOZ_BOARD_TRANSLATION_PROVIDER");
- const worker=env("AOZ_BOARD_TRANSLATION_WORKER_SECRET")??"";
  const issues:string[]=[];
- if(!/^[a-f0-9]{64}$/i.test(worker))issues.push("worker_secret_format");
+ if(!env("SUPABASE_SERVICE_ROLE_KEY"))issues.push("server_auth_missing");
  if(provider==="cloudflare"){
   if(!/^[a-f0-9]{32}$/i.test(env("CLOUDFLARE_ACCOUNT_ID")??""))issues.push("account_id_format");
   if(!env("CLOUDFLARE_API_TOKEN"))issues.push("api_token_missing");

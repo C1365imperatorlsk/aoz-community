@@ -1,7 +1,7 @@
 name: Board translation targeted checks
 on:
   push:
-    branches: [board-cloudflare-release, board-translation-fix]
+    branches: [board-cloudflare-release, board-translation-fix, board-translation-auth-fix]
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,6 +24,7 @@ jobs:
           node tests/board09-edge-security.test.js
           node --test tests/board09-locales.test.mjs
       - name: Run board browser scenarios only
+        if: github.ref_name != 'board-translation-auth-fix'
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium

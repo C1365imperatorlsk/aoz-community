@@ -35,7 +35,7 @@ function json(value, status = 200) {
 }
 
 function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexpected Storage call'), env = {}) {
-  const calls = [];
+  const calls = [], tasks = [], proofs = [];
   let handler;
   vm.runInNewContext(source, {
     Deno: {
@@ -53,6 +53,12 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
       const payload = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
       calls.push({path: url.pathname, origin: url.origin, payload});
       assert.equal(url.origin, BASE);
+      if(url.pathname==='/functions/v1/aoz-board-translator'){
+        proofs.push(headers.get('x-aoz-board-internal-proof'));
+        assert.equal(headers.get('authorization'),null);
+        assert.equal(headers.get('apikey'),null);
+        return json({ok:true,state:'empty'});
+      }
       assert.equal(headers.get('apikey'), SERVICE);
       if (url.pathname === '/rest/v1/aoz_notification_owner') {
         return json([{telegram_id: OWNER, admin_enabled: true}]);
@@ -61,12 +67,13 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
       if (url.pathname.startsWith('/storage/v1/')) return storage(url, payload, headers);
       assert.fail(`Unexpected external call ${url.pathname}`);
     },
+    EdgeRuntime:{waitUntil:p=>tasks.push(p)},
     crypto: webcrypto, Response, Request, Headers, URL, URLSearchParams, TextEncoder, TextDecoder,
     AbortSignal, Uint8Array, ArrayBuffer, atob, btoa, console: {log() {}, warn() {}, error() {}}
   }, {filename: 'aoz-board/index.ts'});
   assert.equal(typeof handler, 'function');
   return {
-    calls,
+    calls, tasks, proofs,
     async request(body, {origin = ORIGIN, method = 'POST', raw = false, route = '', authorization} = {}) {
       const headers = {'content-type': 'application/json'};
       if (origin !== null) headers.origin = origin;
@@ -355,4 +362,29 @@ test('five Chrome canvas photos reach Storage with their color profile metadata 
   const response = await f.request({api: 9, action: 'create', initData: initData(SELLER), images: Array(5).fill(chromeJpeg)});
   assert.equal(response.status, 200);
   assert.deepEqual(response.body, {ok: true, id, revision_id, status: 'pending'});
+});
+
+test('authorized detail queues translation without custom worker secret and signs internal wake',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const f=fixture((payload,rpc)=>{
+   if(rpc==='aoz_board_v09')return json({ok:true,listing:{id}});
+   if(rpc==='aoz_board_v09_translation_get'){
+     assert.equal(payload.p_enqueue,true);
+     return json({ok:true,state:'pending'});
+   }
+   return assert.fail(rpc);
+ },undefined,{
+  AOZ_BOARD_TRANSLATION_PROVIDER:'cloudflare',
+  AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED:'true',
+  AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED:'true',
+  CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'fixture-token',
+  AOZ_BOARD_TRANSLATION_WORKER_SECRET:'invalid'
+ });
+ const req={api:9,action:'detail',id,lang:'ru',initData:initData(SELLER)};
+ assert.equal((await f.request({...req,initData:''})).status,401);
+ assert.equal(f.tasks.length,0);
+ const res=await f.request(req);
+ assert.equal(res.body.translation.state,'pending');
+ await Promise.all(f.tasks);
+ assert.deepEqual(f.proofs,[createHmac('sha256',SERVICE).update('aoz-board-translator/internal/v1').digest('hex')]);
 });
