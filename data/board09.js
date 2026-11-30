@@ -763,9 +763,10 @@ window.AOZBoard09 = (() => {
       details.open=!busy&&current.paymentOpen===true;
       const summary=node('summary','b9-payment-summary');
       const caption=node('span','b9-payment-caption');
-      const chips=node('div','b9-payment-chips');
+      const chips=node('span','b9-payment-chips');
       const arrow=node('span','b9-payment-chevron');arrow.setAttribute('aria-hidden','true');
-      summary.append(caption,arrow);details.append(summary,chips);
+      const line=node('span','b9-payment-line');line.append(caption,arrow);
+      summary.append(line,chips);details.append(summary);
       const list=node('fieldset','b9-payment b9-payment-options');
       list.setAttribute('aria-label',strings('paymentMethods'));
       const repaint=()=>{
