@@ -93,7 +93,7 @@ equal(ready.plan.total, db.global.main[31].cost);
 const missing = plain(db.global); delete missing.main[31];
 ok(core.estimate(sample, db.names, missing, engines).plan.missing.includes('main:31'));
 const keys = Object.keys(words.ru).sort();
-equal(Object.keys(words).sort(), ['ru','en','es','vi','ar','zh','hr','it'].sort());
+equal(Object.keys(words).sort(), ['ru','en','es','vi','ar','zh','hr','it','pt'].sort());
 for (const [lang, copy] of Object.entries(words)) {
   equal(Object.keys(copy).sort(), keys);
   for (const key of keys) ok(typeof copy[key] === 'string' && copy[key].trim().length > 0);
