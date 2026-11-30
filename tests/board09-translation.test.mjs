@@ -129,6 +129,9 @@ test('Cloudflare uses fixed Gemma endpoint and minimal moderated input',async()=
   assert.equal(c.headers.get('authorization'),'Bearer fixture-only-token');assert.equal(c.u.search,'');
   assert.deepEqual(JSON.parse(c.body.messages[1].content),{from:'en',to:'zh-Hant',title:fixtureClaim.title,description:fixtureClaim.description});
   assert.equal(c.body.store,false);assert.equal(c.body.max_completion_tokens,2048);
+  assert.equal(Object.hasOwn(c.body,'response_format'),false);
+  assert.equal(c.body.chat_template_kwargs.enable_thinking,false);
+  assert.match(c.body.messages[0].content,/single-word ordinary titles/);
   assert.equal(Object.hasOwn(c.body,'tools'),false);
 });
 test('Cloudflare accepts legacy JSON response but rejects malformed or truncated output',async()=>{
@@ -168,3 +171,10 @@ test('internal server proof works without a manually configured worker secret',a
  assert.equal((await (await f.run('',proof)).json()).translated,1);
  assert.ok(f.calls[0].u.pathname.endsWith('_cloudflare_claim'));
 });
+
+ test('Cloudflare accepts fenced JSON and structured legacy response',async()=>{
+  for(const response of ['```json\n'+cfText+'\n```',JSON.parse(cfText)]){
+   const f=fixture(cf,()=>Response.json({success:true,result:{response,usage:{prompt_tokens:100,completion_tokens:30,total_tokens:130,neurons:2}}}));
+   assert.equal((await (await f.run()).json()).translated,1);
+  }
+ });
