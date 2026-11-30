@@ -651,7 +651,9 @@ window.AOZBoard09 = (() => {
       const current=draft, dialog=node('dialog','b9-dialog b9-crop');
       const workspace=node('div','b9-crop-workspace');
       const stage=node('div','b9-crop-stage'), image=node('img'), rect=node('div','b9-crop-rect');
-      image.alt='';image.draggable=false;stage.append(image,rect);stage.dir='ltr';workspace.append(stage);
+      image.alt='';image.draggable=false;
+      const shades=Array.from({length:4},()=>node('div','b9-crop-shade'));
+      stage.append(image,...shades,rect);stage.dir='ltr';workspace.append(stage);
       const error=node('p','b9-status');error.setAttribute('role','status');
       let bounds=[0,0,100,100],origin=null,saving=false;
       const apply=button('cropApply',save,{primary:true,disabled:true});
@@ -676,6 +678,9 @@ window.AOZBoard09 = (() => {
       function paint(){
         rect.style.left=bounds[0]+'%';rect.style.top=bounds[1]+'%';
         rect.style.width=(bounds[2]-bounds[0])+'%';rect.style.height=(bounds[3]-bounds[1])+'%';
+        const [l,t,r,b]=bounds;
+        const areas=[[0,0,100,t],[0,b,100,100-b],[0,t,l,b-t],[r,t,100-r,b-t]];
+        shades.forEach((el,i)=>{const [x,y,w,h]=areas[i];Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});});
         apply.disabled=saving||!image.naturalWidth||!image.naturalHeight;
         handles.forEach(h=>{h.disabled=apply.disabled;});
       }
@@ -695,6 +700,7 @@ window.AOZBoard09 = (() => {
       stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);stage.addEventListener('lostpointercapture',stop);
       function save(){
         if(saving||!image.naturalWidth||!image.naturalHeight)return;
+        if(bounds.every((v,i)=>v===[0,0,100,100][i])){dialog.close();return;}
         saving=true;paint();
         const x=Math.min(image.naturalWidth-1,Math.floor(image.naturalWidth*bounds[0]/100));
         const y=Math.min(image.naturalHeight-1,Math.floor(image.naturalHeight*bounds[1]/100));
