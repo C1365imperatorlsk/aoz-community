@@ -22,13 +22,15 @@ const equal = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
   try {
     const valid = await (async () => {
       const page = await browser.newPage();
+      await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       await page.goto(`http://127.0.0.1:${port}/index.html`);
       const v = await page.evaluate(() => { const d = CityProfile.empty(db.names); d.profiles.global.levels.main = 30; d.profiles.global.target = 31; d.profiles.global.stock[0] = '1000'; return JSON.stringify(d); });
       await page.close(); return v;
     })();
-    const languages = ['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it'];
+    const languages = ['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it', 'pt'];
     async function open(lang, storage, {denyStorage = false, width = 390} = {}) {
       const context = await browser.newContext({viewport: {width, height: 860}, deviceScaleFactor: 1});
+      await context.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
       await context.addInitScript(([lang, storage, deny]) => {
         try { if (sessionStorage.getItem('seeded')) throw 0; sessionStorage.setItem('seeded', '1'); localStorage.clear(); localStorage.setItem('aozHubManualLang', lang); localStorage.setItem('aozHubLang', lang); for (const [k, v] of Object.entries(storage)) localStorage.setItem(k, v); } catch {}
         if (deny) {
