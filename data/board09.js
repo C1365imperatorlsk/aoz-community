@@ -178,7 +178,8 @@ window.AOZBoard09 = (() => {
     const currencyChoices = () => currencies.map(code => [code, code]);
     const paymentLabel = code => paymentNames[code] || strings('pay_' + code);
     function marketRules() {
-      const rules = node('details', 'b9-panel');
+      const rules = node('details', 'b9-panel b9-rules');
+      rules.open = true;
       rules.append(node('summary', '', strings('marketRules')), node('p', 'b9-description', strings('marketDisclaimer')));
       return rules;
     }
