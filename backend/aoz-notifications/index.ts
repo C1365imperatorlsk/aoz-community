@@ -53,6 +53,12 @@ Deno.serve(async(req:Request)=>{
   const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
   const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
   if(b.action==="admin_access")return reply({ok:true,owner,promo});
+  if(b.action==="admin_audit"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(b.before!=null&&(typeof b.before!=="string"||! /^[1-9][0-9]{0,17}$/.test(b.before)))return reply({ok:false,error:"invalid"},400);
+   const result=await rpc("aoz_admin_audit_list",{p_actor:id,p_before:b.before??null});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true,...result});
+  }
   if(b.action==="admin_stats"){
    if(!owner)return reply({ok:false,error:"owner_only"},403);
    if(!["today","yesterday","7d","30d","all"].includes(b.period))return reply({ok:false,error:"invalid"},400);
@@ -61,7 +67,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(b.action==="team_claim"){
    if(typeof b.invite!=="string"||! /^[0-9a-f]{48}$/.test(b.invite))return reply({ok:false,error:"invite_invalid"},400);
-   const result=await rpc("aoz_admin_team",{p_actor:id,p_action:"claim",p_hash:await digest(b.invite)});
+   const result=await rpc("aoz_admin_team_audited",{p_actor:id,p_action:"claim",p_hash:await digest(b.invite)});
    return result.error?reply({ok:false,error:result.error},403):reply({ok:true});
   }
   if(["team_list","team_invite","team_revoke","team_cancel"].includes(b.action)){
@@ -72,7 +78,7 @@ Deno.serve(async(req:Request)=>{
    if(action==="invite"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400);invite=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");args.p_hash=await digest(invite)}
    if(action==="revoke"||action==="cancel"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400)}
    if(action==="cancel"){if(typeof b.id!=="string"||! /^[0-9a-f-]{36}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);args.p_invite=b.id}
-   const result=await rpc("aoz_admin_team",args);
+   const result=await rpc("aoz_admin_team_audited",args);
    return result.error?reply({ok:false,error:result.error},409):reply({ok:true,...result,...(invite?{invite}: {})});
   }
   const prefs=async()=>{const x=await read();return x?{language:x.language,v3:x.v3,v1:x.v1,global_codes:x.global_codes,news:x.news,blocked:!!x.blocked_at}:null};
@@ -120,11 +126,11 @@ Deno.serve(async(req:Request)=>{
    if(!Object.hasOwn(categories,category)||typeof code!=="string"||! /^[A-Za-z0-9_-]{1,64}$/.test(code))return reply({ok:false,error:"invalid_code"},400);
    if(b.action==="preview"){const c=await counts();return reply({ok:true,total:c[category],previews:Object.fromEntries(langs.map(l=>[l,template(l,category,code).text]))})}
    if(b.confirm!==true||!Number.isSafeInteger(b.expected)||b.expected<1)return reply({ok:false,error:"invalid"},400);
-   const q=await rpc("aoz_notify_queue",{p_category:category,p_code:code,p_expected:b.expected});return q.error?reply({ok:false,error:q.error},409):reply({ok:true,...q});
+   const q=await rpc("aoz_admin_queue_audited",{p_actor:id,p_category:category,p_code:code,p_expected:b.expected});return q.error?reply({ok:false,error:q.error},409):reply({ok:true,...q});
   }
   if(b.action==="batch"){
    if(b.confirm!==true||typeof b.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);
-   const job=await rpc("aoz_notify_batch",{p_id:b.id});if(job.error)return reply({ok:false,error:job.error},409);
+   const job=await rpc("aoz_admin_batch_audited",{p_actor:id,p_id:b.id});if(job.error)return reply({ok:false,error:job.error},409);
    try{
     for(const target of job.recipients){
      let state="uncertain";
@@ -140,7 +146,7 @@ Deno.serve(async(req:Request)=>{
      await rest("aoz_deliveries?campaign_id=eq."+b.id+"&telegram_id=eq."+target+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString()},"return=minimal");
      await new Promise(r=>setTimeout(r,250));
     }
-   }finally{await rpc("aoz_notify_finish",{p_id:b.id,p_lease:job.lease})}
+   }finally{await rpc("aoz_admin_finish_audited",{p_actor:id,p_id:b.id,p_lease:job.lease})}
    return reply({ok:true,history:await history()})
   }
   return reply({ok:false,error:"invalid"},400)
