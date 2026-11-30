@@ -76,6 +76,31 @@ window.AOZBoard09 = (() => {
     let unconfirmed = null;
     let reportDraft = null;
     let translationTimer = null;
+    let checkingAccess = false;
+    let cacheSession = null, cacheEpoch = 0;
+    const collectionCache = new Map(), collectionRequests = new Map();
+    function clearCollections() {
+      cacheEpoch++; collectionCache.clear(); collectionRequests.clear();
+    }
+    function collectionKey(kind, params) {
+      const session = telegram()?.initData || null;
+      if (session !== cacheSession) { clearCollections(); cacheSession = session; }
+      return JSON.stringify([kind, language(), Object.entries(params).sort(([a],[b]) => a.localeCompare(b))]);
+    }
+    function requestCollection(kind, params) {
+      const key = collectionKey(kind, params), epoch = cacheEpoch;
+      if (collectionRequests.has(key)) return collectionRequests.get(key);
+      const request = api(kind === 'mine' ? 'mine' : 'list', { ...params, limit: 20 }).then(result => {
+        if (epoch === cacheEpoch && cacheSession === telegram()?.initData && result.ok === true) {
+          collectionCache.delete(key);
+          collectionCache.set(key, { at: Date.now(), result });
+          while (collectionCache.size > 8) collectionCache.delete(collectionCache.keys().next().value);
+        }
+        return result;
+      }).finally(() => { if (collectionRequests.get(key) === request) collectionRequests.delete(key); });
+      collectionRequests.set(key, request);
+      return request;
+    }
 
     const node = (tag, cls, text) => {
       const element = document.createElement(tag);
@@ -366,7 +391,7 @@ window.AOZBoard09 = (() => {
         if (!canPost) container.append(empty('categoryUnavailable'));
       }
       const rows = collection?.listings || [];
-      if (collection?.loading && !rows.length) container.append(empty('loading'));
+      if (collection?.loading && !collection.cached && !rows.length) container.append(empty('loading'));
       else if (!rows.length) container.append(panel('', empty(tab === 'mine' ? 'emptyMine' : 'empty')));
       else for (const listing of rows) container.append(listingCard(listing));
       if (collection?.next) container.append(button('more', () => loadCollection(collection.next), { disabled: collection.loading }));
@@ -375,15 +400,24 @@ window.AOZBoard09 = (() => {
 
     async function loadCollection(cursor) {
       const step = ++sequence;
+      const kind = tab, params = kind === 'feed' ? {...filters} : {};
+      const key = collectionKey(kind, params), cached = !cursor && collectionCache.get(key);
+      const age = cached ? Date.now() - cached.at : Infinity;
+      const snapshot = age >= 0 && age < 20000 ? cached.result : null;
       const listings = cursor ? collection.listings : [];
-      collection = { loading: true, listings, next: cursor || null };
+      collection = { loading: true, cached: !!snapshot, listings: cursor ? listings : first(snapshot?.listings), next: cursor || snapshot?.next || null };
       setMessage(null);
       render();
-      const params = tab === 'feed' ? filters : {};
-      const result = await api(tab === 'mine' ? 'mine' : 'list', { ...params, cursor, limit: 20, lang: language() });
+      const request = cursor ? api(kind === 'mine' ? 'mine' : 'list', { ...params, cursor, limit: 20 }) : requestCollection(kind, params);
+      // Warm the owner's list only after the market is actually opened, never at app startup.
+      if (!cursor && kind === 'feed' && !root.hidden) {
+        const mine = collectionCache.get(collectionKey('mine', {}));
+        if (!mine || Date.now() - mine.at >= 20000) void requestCollection('mine', {});
+      }
+      const result = await request;
       if (sequence !== step) return;
       collection = { loading: false, listings: [...listings, ...first(result.listings)], next: result.next || null };
-      if (!result.ok) errorMessage(result.error);
+      if (!result.ok) { clearCollections(); errorMessage(result.error); }
       render();
       if(tab==='feed'&&collection.listings.some(item=>item.translation?.state==='pending'))
         pollFeedTranslations(step,language(),20);
@@ -432,7 +466,7 @@ window.AOZBoard09 = (() => {
       } else {
         detail = { id, listing: result.listing, translation: result.translation,
           original: previous?.original, photos: previous?.listing?.revision_id === result.listing?.revision_id ? previous?.photos : null };
-        if (result.translation?.state === 'pending') waitForTranslation(id, requestedLanguage, step, 20);
+        if (result.listing?.status === 'published' && result.translation?.state === 'pending') waitForTranslation(id, requestedLanguage, step, 20);
       }
       render();
     }
@@ -528,25 +562,46 @@ window.AOZBoard09 = (() => {
       }
     }
 
-    function confirmAction(key, callback) {
-      unconfirmed = { key, callback };
-      render();
+    function dismissConfirmation() {
+      const previous = unconfirmed;
+      unconfirmed = null;
+      const dialog = root.querySelector('.b9-confirm');
+      if (dialog?.open && typeof dialog.close === 'function') dialog.close();
+      dialog?.remove();
+      const shell = root.querySelector('.b9-shell');
+      if (shell) shell.inert = false;
+      if (previous?.trigger?.isConnected) previous.trigger.focus({preventScroll:true});
       onBackState();
-      root.querySelector('.b9-confirm')?.scrollIntoView({ block: 'nearest' });
     }
 
-    function confirmationView() {
-      if (!unconfirmed) return null;
-      const box = panel('', node('p', '', strings(unconfirmed.key)), actions(
-        button('cancel', () => { unconfirmed = null; render(); }),
-        button('confirm', () => {
-          const callback = unconfirmed.callback;
-          unconfirmed = null;
-          callback();
-        }, { className: 'b9-danger', disabled: busy }),
-      ));
-      box.classList.add('b9-confirm');
-      return box;
+    function confirmAction(key, callback) {
+      if (busy || unconfirmed) return;
+      unconfirmed = { key, callback, trigger: document.activeElement };
+      showConfirmation();
+      onBackState();
+    }
+
+    function showConfirmation() {
+      if (!unconfirmed || root.querySelector('.b9-confirm')) return;
+      const pending = unconfirmed;
+      const dialog = node('dialog', 'b9-dialog b9-confirm');
+      const prompt = node('p', 'b9-confirm-question', strings(pending.key));
+      prompt.id = 'b9-confirm-question';
+      dialog.setAttribute('aria-labelledby', prompt.id);
+      dialog.setAttribute('aria-modal', 'true');
+      const cancel = button('cancel', dismissConfirmation);
+      cancel.autofocus = true;
+      const confirm = button('confirm', () => {
+        if (unconfirmed !== pending || busy) return;
+        dismissConfirmation();
+        pending.callback();
+      }, { className: pending.key === 'confirmRenew' || pending.key === 'marketContactWarning' ? 'b9-primary' : 'b9-danger', disabled: busy });
+      dialog.append(prompt, actions(cancel, confirm));
+      dialog.addEventListener('cancel', event => { event.preventDefault(); dismissConfirmation(); });
+      dialog.addEventListener('click', event => { if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dismissConfirmation();} });
+      root.append(dialog);
+      try { dialog.showModal(); } catch { dialog.setAttribute('open','');dialog.classList.add('b9-confirm-fallback');const shell=root.querySelector('.b9-shell');if(shell)shell.inert=true; }
+      cancel.focus({preventScroll:true});
     }
 
     function detailView() {
@@ -556,7 +611,7 @@ window.AOZBoard09 = (() => {
         return column;
       }
       const item = detail.listing;
-      const translation = detail.translation;
+      const translation = item.status === 'published' ? detail.translation : null;
       const translated = !detail.original && typeof translation?.title === 'string' &&
         typeof translation?.description === 'string';
       const card = panel('', listingHeader(item, translated ? translation.title : item.title, item.own),
@@ -608,8 +663,6 @@ window.AOZBoard09 = (() => {
       column.append(card);
       const pictures = photosView();
       if (pictures) column.append(pictures);
-      const confirmation = confirmationView();
-      if (confirmation) column.append(confirmation);
       return column;
     }
 
@@ -903,7 +956,9 @@ window.AOZBoard09 = (() => {
       busy = true;
       setMessage(null);
       render();
+      clearCollections();
       const result = await api(action, parameters);
+      clearCollections();
       busy = false;
       if (step !== sequence) { render(); return; }
       if (!result.ok) {
@@ -981,6 +1036,7 @@ window.AOZBoard09 = (() => {
         submissionProgress.phase='send';
         render();
         current.request ||= requests();
+        clearCollections();
         result=await api(action,{id:current.id||undefined,listing:payload,terms_accepted:true,request_id:current.request,
           keep_images:current.keepImages,images:current.images||[]});
         if(draft!==current||step!==sequence)return;
@@ -999,6 +1055,7 @@ window.AOZBoard09 = (() => {
         render();
       }
       if(draft!==current||step!==sequence)return;
+      clearCollections();
       if(result?.ok){
         discardDraft();
         await switchTab('mine');
@@ -1154,7 +1211,7 @@ window.AOZBoard09 = (() => {
           listing.status === 'published' && button('hideListing',
             () => confirmAction('confirmHide', () => decide('hide')), { className: 'b9-danger', disabled: busy }),
         ));
-      return nodeWithChildren('div', 'b9-list', card, confirmationView());
+      return nodeWithChildren('div', 'b9-list', card);
     }
 
     function nodeWithChildren(tag, className, ...children) {
@@ -1236,7 +1293,7 @@ window.AOZBoard09 = (() => {
         else update();
       });
       form.append(node('h3', '', strings('manageUser')), nodeWithChildren('div', 'b9-fields', input.label, selected.label), actions(submit));
-      const list = nodeWithChildren('div', 'b9-list', form, confirmationView());
+      const list = nodeWithChildren('div', 'b9-list', form);
       for (const entry of first(collection?.members)) {
         const text = strings('role_' + entry.role);
         const current = panel('', node('strong', '', String(entry.telegram_id)),
@@ -1341,7 +1398,7 @@ window.AOZBoard09 = (() => {
       if(!rulesAccepted){if(!rulesSaving)declineRules();return true;}
       if (gallery?.open) { gallery.close(); return true; }
       if (busy) return true;
-      if (unconfirmed) { unconfirmed = null; render(); return true; }
+      if (unconfirmed) { dismissConfirmation(); return true; }
       if (view === 'form') {
         discardDraft();
         navigate(detail?.listing ? 'detail' : 'collection');
@@ -1369,6 +1426,7 @@ window.AOZBoard09 = (() => {
       shell.append(nodeWithChildren('div', 'b9-hero', node('h2', '', strings('title')),
         node('p', 'b9-muted', strings('intro'))));
       if (!role) return;
+      if(checkingAccess){shell.append(status,empty('loading'));root.replaceChildren(shell);onBackState();return;}
       if(!rulesAccepted){
         shell.append(status,rulesGate());renderStatus();root.replaceChildren(shell);onBackState();return;
       }
@@ -1398,7 +1456,7 @@ window.AOZBoard09 = (() => {
         const progress=submissionScreen();
         root.replaceChildren(shell,progress);
         try{progress.showModal();}catch{progress.setAttribute('open','');progress.classList.add('b9-submit-fallback');}
-      }else root.replaceChildren(shell);
+      }else {root.replaceChildren(shell);showConfirmation();}
       onBackState();
     }
 
@@ -1447,7 +1505,7 @@ window.AOZBoard09 = (() => {
       if(id==='admin'&&canModerate(role)){adminTab='moderation';switchTab('admin');}
       else if(id==='mine')switchTab('mine');
       else if(safeId(id))openDetail(id);
-      else if(!collection&&view==='collection')switchTab(tab);
+      else if(view==='collection')switchTab(tab);
       else render();
     }
     function open(id, justVerified=false){
@@ -1456,13 +1514,20 @@ window.AOZBoard09 = (() => {
       if(submissionProgress||rulesSaving)return true;
       pendingEntry=id;
       const step=++entrySequence;
+      checkingAccess=true;
+      if(rulesAccepted && view==='collection' && !safeId(id) && id!=='admin' && (id==='mine'||['feed','mine'].includes(tab))) {
+        const kind=id==='mine'?'mine':tab;
+        void requestCollection(kind,kind==='feed'?{...filters}:{});
+      }
       // Recheck server-side version on each entry, including deep links.
       void (async()=>{
         const access=await api('access');
         if(step!==entrySequence)return;
+        checkingAccess=false;
         if(access.ok!==true||access.allowed!==true){
-          rulesAccepted=false;errorMessage(access.error);render();return;
+          clearCollections(); collection=null; detail=null; unconfirmed=null; rulesAccepted=false;errorMessage(access.error);render();return;
         }
+        if(role!==access.role){clearCollections(); collection=null; detail=null; unconfirmed=null; view='collection'; tab='feed';}
         role=access.role;rulesVersion=access.rules_version;
         rulesAccepted=access.rules_accepted===true&&rulesVersion===displayedRulesVersion;
         categories=first(access.categories);
@@ -1476,10 +1541,11 @@ window.AOZBoard09 = (() => {
     function relabel() {
       if (!role) return;
       if(submissionProgress||!rulesAccepted){render();return;}
+      clearCollections();
       void api('access');
       render();
       if (detail?.id && view === 'detail') openDetail(detail.id, true);
-      else if (tab === 'feed' && collection && view === 'collection') loadCollection();
+      else if (['feed','mine'].includes(tab) && collection && view === 'collection') loadCollection();
     }
 
     return { init, open, back, relabel, canBack: () => Boolean(!rulesAccepted || gallery?.open || unconfirmed || view !== 'collection') };

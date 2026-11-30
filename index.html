@@ -1141,12 +1141,12 @@ try{
  let board=null,ready=null,verified=false,requested=null,attempt=0;
  const paintLoading=(failed=false)=>{const t=loadingCopy[lang()]||loadingCopy.en;const card=document.createElement('div');card.className='b9-panel';card.style.cssText='padding:18px;text-align:center;display:grid;gap:12px';const title=document.createElement('strong');title.textContent=t[failed?1:0];title.setAttribute('role','status');card.append(title);if(failed){for(const [caption,fn] of [[t[2],()=>enter(requested)],[t[3],()=>hubShow('home')]]){const button=document.createElement('button');button.type='button';button.textContent=caption;button.onclick=fn;card.append(button);}}root.replaceChildren(card);};
  const load=src=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('asset'));};document.head.append(script);});
- const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0.7';document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0.8';document.head.append(css);
  const access=()=>fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api:9,action:'access',lang:lang(),initData:ntTg()?.initData}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)}).then(r=>r.json()).catch(()=>null);
  const start=()=>{
   if(ready)return ready;
   const check=access(); // run concurrently with static assets, not after them
-  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=0.8.2-pt1'),load('data/board09.js?v=0.9.0.15')])]).then(async([grant])=>{
+  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=0.8.2-pt1'),load('data/board09.js?v=0.9.0.16')])]).then(async([grant])=>{
    if(grant?.ok===true&&grant.api===9&&grant.allowed===false){writeVisibility(false);entry.hidden=true;return false;}
    if(grant?.ok!==true||grant.api!==9||grant.allowed!==true)return false;
    if(!board)board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:file=>bdCompress(file,true),onAvailable(){writeVisibility(true);showEntry();},onBackState:()=>syncHubBack(),onDecline:()=>hubShow('home')});
