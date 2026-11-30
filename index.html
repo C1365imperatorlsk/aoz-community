@@ -1119,7 +1119,7 @@ try{
   script.onload=resolve;script.onerror=reject;document.head.append(script);
  });
  const css=document.createElement('link');css.rel='stylesheet';css.href='data/board09.css?v=0.9.0';document.head.append(css);
- Promise.all([load('data/board09-locales.js?v=0.9.0.2'),load('data/board09.js?v=0.9.0.4')]).then(()=>{
+ Promise.all([load('data/board09-locales.js?v=0.9.0.3'),load('data/board09.js?v=0.9.0.5')]).then(()=>{
   let board;
   const label=()=>{
    const [short,title,sub]=marketText();
