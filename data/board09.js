@@ -40,6 +40,8 @@ window.AOZBoard09 = (() => {
     const imageOrigin = targetUrl(config.imageOrigin, endpoint.origin)?.origin;
     const strings = (key, vars) => locales.t(language(), key, vars);
     const displayLanguage = () => locales.bcp47(language());
+    const rejectionReasons = ["mod_photos_unreadable","mod_photos_inappropriate","mod_wrong_category","mod_missing_details","mod_misleading","mod_prohibited","mod_duplicate"];
+    const localizedReason = reason => rejectionReasons.includes(reason) ? strings(reason) : reason;
     const formatNumber = value => new Intl.NumberFormat(displayLanguage()).format(value);
     const formatDate = value => {
       const date = new Date(value);
@@ -105,7 +107,7 @@ window.AOZBoard09 = (() => {
 
     function errorMessage(code) {
       const aliases = { telegram_auth: 'telegram_auth', unavailable: 'disabled', forbidden: 'forbidden',
-        invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
+        reason_required: 'reason_required', invalid: 'invalid', bad_action: 'invalid', image: 'image', category_disabled: 'disabled',
         limit: 'limit', quota: 'limit', rate: 'rate', expired: 'stale', not_found: 'not_found', conflict: 'conflict',
         state: 'state', pending_upload: 'pending_upload', already_reported: 'already_reported',
         self_action: 'self_action', contact_unavailable: 'contact_unavailable', restricted_category: 'restricted_category',
@@ -119,7 +121,7 @@ window.AOZBoard09 = (() => {
       try {
         const response = await fetch(endpoint.href, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...parameters, api: 9, action, initData }),
+          body: JSON.stringify({ lang: language(), ...parameters, api: 9, action, initData }),
           credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
           signal: AbortSignal.timeout(40_000),
         });
@@ -535,7 +537,7 @@ window.AOZBoard09 = (() => {
       if (item.draft || ['pending', 'rejected', 'uploading'].includes(item.status)) {
         card.append(empty('pendingModeration'));
         const reason = item.draft?.reason || item.reason;
-        if (reason) card.append(node('p', 'b9-muted', reason));
+        if (reason) card.append(node('strong', 'b9-description', strings('reason') + ': ' + localizedReason(reason)));
       }
       const footer = actions(
         item.own && ['published', 'pending', 'rejected'].includes(item.status) && button('edit', () => startForm(item), { disabled: busy }),
@@ -831,7 +833,7 @@ window.AOZBoard09 = (() => {
         card.classList.add('b9-notice');
         card.dataset.unread = String(!notice.read_at);
         if (typeof notice.data?.reason === 'string' && notice.data.reason) {
-          const reason = node('p', 'b9-muted', notice.data.reason);
+          const reason = node('strong', 'b9-description', strings('reason') + ': ' + localizedReason(notice.data.reason));
           reason.dir = 'auto';
           card.append(reason);
         }
@@ -887,6 +889,7 @@ window.AOZBoard09 = (() => {
 
     let moderation = null;
     let moderationReason = '';
+    let rejectionCode = '';
     let userId = '';
     let userRole = 'blocked';
 
@@ -894,6 +897,7 @@ window.AOZBoard09 = (() => {
       if (!safeId(listing?.id)) return;
       moderation = listing;
       moderationReason = '';
+      rejectionCode = '';
       detail = { id: listing.id, listing };
       navigate('moderation');
     }
@@ -908,11 +912,16 @@ window.AOZBoard09 = (() => {
       });
       explanation.control.dir = 'auto';
       explanation.control.addEventListener('input', () => { moderationReason = explanation.control.value; });
-      const decide = decision => mutation('moderate', {
-        id: listing.id, revision_id: listing.revision_id, decision, reason: moderationReason.trim(),
-      }, 'saved', () => switchTab('admin'));
+      const rejectReason = field('chooseRejectReason', 'b9-reject-reason', { type: 'select', choices: [['', strings('selectOption')], ...rejectionReasons.map(key => [key, strings(key)])], value: rejectionCode });
+      rejectReason.control.addEventListener('change', () => { rejectionCode = rejectReason.control.value; });
+      const decide = decision => {
+        if (decision === 'reject' && !rejectionReasons.includes(rejectionCode)) { errorMessage('reason_required'); return; }
+        return mutation('moderate', {
+          id: listing.id, revision_id: listing.revision_id, decision, reason: decision === 'reject' ? rejectionCode : moderationReason.trim(),
+        }, 'saved', () => switchTab('admin'));
+      };
       const card = panel('', listingHeader(listing, listing.title, true), listingMetadata(listing), description,
-        photosView(), explanation.label, actions(
+        photosView(), listing.status === 'pending' ? rejectReason.label : explanation.label, actions(
           listing.status === 'pending' && button('approve', () => decide('approve'), { primary: true, disabled: busy }),
           listing.status === 'pending' && button('reject', () => decide('reject'), { className: 'b9-danger', disabled: busy }),
           listing.status === 'published' && button('hideListing',
@@ -1169,6 +1178,7 @@ window.AOZBoard09 = (() => {
 
     function relabel() {
       if (!role) return;
+      void api('access');
       render();
       if (detail?.id && view === 'detail') openDetail(detail.id, true);
       else if (tab === 'feed' && collection && view === 'collection') loadCollection();
