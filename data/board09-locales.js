@@ -5,6 +5,9 @@
   const languages = Object.freeze(['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it']);
   const messages = Object.freeze({
     en: Object.freeze({
+      paymentChoose: "Choose payment methods",
+      paymentSelected: "Selected: {count}",
+      paymentDone: "Done",
       rulesAgree: "I have read and agree",
       rulesDecline: "I disagree",
       rulesVersion: "Rules version: {version}",
@@ -287,6 +290,9 @@
       role_member: "Member",
     }),
     ru: Object.freeze({
+      paymentChoose: "Выбрать способы оплаты",
+      paymentSelected: "Выбрано: {count}",
+      paymentDone: "Готово",
       rulesAgree: "Ознакомлен и согласен",
       rulesDecline: "Не согласен",
       rulesVersion: "Версия правил: {version}",
@@ -569,6 +575,9 @@
       role_member: "Участник",
     }),
     es: Object.freeze({
+      paymentChoose: "Elegir métodos de pago",
+      paymentSelected: "Seleccionados: {count}",
+      paymentDone: "Listo",
       rulesAgree: "He leído y acepto",
       rulesDecline: "No acepto",
       rulesVersion: "Versión de las reglas: {version}",
@@ -851,6 +860,9 @@
       role_member: "Miembro",
     }),
     vi: Object.freeze({
+      paymentChoose: "Chọn phương thức thanh toán",
+      paymentSelected: "Đã chọn: {count}",
+      paymentDone: "Xong",
       rulesAgree: "Tôi đã đọc và đồng ý",
       rulesDecline: "Tôi không đồng ý",
       rulesVersion: "Phiên bản quy định: {version}",
@@ -1133,6 +1145,9 @@
       role_member: "Thành viên",
     }),
     ar: Object.freeze({
+      paymentChoose: "اختر طرق الدفع",
+      paymentSelected: "المحدد: {count}",
+      paymentDone: "تم",
       rulesAgree: "قرأت القواعد وأوافق",
       rulesDecline: "لا أوافق",
       rulesVersion: "إصدار القواعد: {version}",
@@ -1415,6 +1430,9 @@
       role_member: "عضو",
     }),
     zh: Object.freeze({
+      paymentChoose: "選擇付款方式",
+      paymentSelected: "已選：{count}",
+      paymentDone: "完成",
       rulesAgree: "我已閱讀並同意",
       rulesDecline: "不同意",
       rulesVersion: "規則版本：{version}",
@@ -1697,6 +1715,9 @@
       role_member: "成員",
     }),
     hr: Object.freeze({
+      paymentChoose: "Odaberite načine plaćanja",
+      paymentSelected: "Odabrano: {count}",
+      paymentDone: "Gotovo",
       rulesAgree: "Pročitao/la sam i prihvaćam",
       rulesDecline: "Ne prihvaćam",
       rulesVersion: "Verzija pravila: {version}",
@@ -1979,6 +2000,9 @@
       role_member: "Član",
     }),
     it: Object.freeze({
+      paymentChoose: "Scegli i metodi di pagamento",
+      paymentSelected: "Selezionati: {count}",
+      paymentDone: "Fatto",
       rulesAgree: "Ho letto e accetto",
       rulesDecline: "Non accetto",
       rulesVersion: "Versione delle regole: {version}",
