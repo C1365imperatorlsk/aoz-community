@@ -629,50 +629,70 @@ window.AOZBoard09 = (() => {
       setMessage(null); render();
     }
 
+    // Crop geometry uses percentages of the displayed image, not screen coordinates.
+    function cropDrag(bounds, mode, dx, dy, minX, minY){
+      const [l,t,r,b]=bounds;
+      const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+      if(mode==='move'){
+        const x=clamp(dx,-l,100-r),y=clamp(dy,-t,100-b);
+        return [l+x,t+y,r+x,b+y];
+      }
+      return [
+        mode.includes('w')?clamp(l+dx,0,r-minX):l,
+        mode.includes('n')?clamp(t+dy,0,b-minY):t,
+        mode.includes('e')?clamp(r+dx,l+minX,100):r,
+        mode.includes('s')?clamp(b+dy,t+minY,100):b
+      ];
+    }
+
     function cropPhoto(entry) {
       if (!draft || busy || !draft.files.includes(entry)) return;
       if (gallery?.open) gallery.close();
       const current=draft, dialog=node('dialog','b9-dialog b9-crop');
+      const workspace=node('div','b9-crop-workspace');
       const stage=node('div','b9-crop-stage'), image=node('img'), rect=node('div','b9-crop-rect');
-      image.alt=''; image.src=entry.url; image.draggable=false; stage.append(image,rect); stage.dir='ltr';
-      const error=node('p','b9-status'); error.setAttribute('role','status');
-      let bounds=[0,0,100,100], origin=null, saving=false;
-      const sliders=[];
+      image.alt='';image.draggable=false;stage.append(image,rect);stage.dir='ltr';workspace.append(stage);
+      const error=node('p','b9-status');error.setAttribute('role','status');
+      let bounds=[0,0,100,100],origin=null,saving=false;
       const apply=button('cropApply',save,{primary:true,disabled:true});
-      const controls=node('div','b9-crop-controls');
-      const sides=['cropLeft','cropTop','cropRight','cropBottom'];
-      for(let i=0;i<4;i++){
-        const label=node('label','b9-field'), range=node('input');
-        range.type='range';range.min='0';range.max='100';range.step='1';
-        label.append(node('span','',strings(sides[i])),range);
-        range.addEventListener('input',()=>{
-          const v=Number(range.value);
-          bounds[i]=i<2?Math.min(v,bounds[i+2]-1):Math.max(v,bounds[i-2]+1); paint();
+      const handles=[];
+      const limits=()=>{const box=stage.getBoundingClientRect();return [Math.min(25,Math.max(2,24/Math.max(1,box.width)*100)),Math.min(25,Math.max(2,24/Math.max(1,box.height)*100))];};
+      for(const [mode,label] of [['nw','cropTopLeft'],['n','cropTop'],['ne','cropTopRight'],['e','cropRight'],['se','cropBottomRight'],['s','cropBottom'],['sw','cropBottomLeft'],['w','cropLeft']]){
+        const handle=node('button','b9-crop-handle b9-crop-'+mode);
+        handle.type='button';handle.dataset.cropMode=mode;handle.setAttribute('aria-label',strings(label));
+        handle.addEventListener('keydown',e=>{
+          const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+          if(!delta||saving)return;e.preventDefault();const step=e.shiftKey?5:1;
+          bounds=cropDrag(bounds,mode,delta[0]*step,delta[1]*step,...limits());paint();
         });
-        sliders.push(range);controls.append(label);
+        handles.push(handle);rect.append(handle);
       }
+      rect.tabIndex=0;rect.setAttribute('aria-label',strings('cropMove'));
+      rect.addEventListener('keydown',e=>{
+        if(e.target!==rect||saving)return;
+        const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+        if(!delta)return;e.preventDefault();const step=e.shiftKey?5:1;bounds=cropDrag(bounds,'move',delta[0]*step,delta[1]*step,...limits());paint();
+      });
       function paint(){
         rect.style.left=bounds[0]+'%';rect.style.top=bounds[1]+'%';
         rect.style.width=(bounds[2]-bounds[0])+'%';rect.style.height=(bounds[3]-bounds[1])+'%';
-        sliders.forEach((v,i)=>{v.value=String(bounds[i]);});
         apply.disabled=saving||!image.naturalWidth||!image.naturalHeight;
+        handles.forEach(h=>{h.disabled=apply.disabled;});
       }
-      const point=e=>{
-        const box=stage.getBoundingClientRect();
-        return [Math.max(0,Math.min(100,(e.clientX-box.left)/box.width*100)),Math.max(0,Math.min(100,(e.clientY-box.top)/box.height*100))];
-      };
       stage.addEventListener('pointerdown',e=>{
         if(saving||!image.naturalWidth||!e.isPrimary||e.button!==0)return;
-        origin={id:e.pointerId,point:point(e)}; stage.setPointerCapture(e.pointerId);
+        const box=stage.getBoundingClientRect();if(!box.width||!box.height)return;
+        const mode=e.target.closest('[data-crop-mode]')?.dataset.cropMode||(rect.contains(e.target)?'move':null);
+        if(!mode)return;
+        e.preventDefault();origin={id:e.pointerId,x:e.clientX,y:e.clientY,bounds:bounds.slice(),mode,width:box.width,height:box.height};
+        stage.setPointerCapture(e.pointerId);
       });
       stage.addEventListener('pointermove',e=>{
-        if(!origin||origin.id!==e.pointerId)return;
-        const [x,y]=point(e),[ox,oy]=origin.point;
-        if(Math.abs(x-ox)<1||Math.abs(y-oy)<1)return;
-        bounds=[Math.min(x,ox),Math.min(y,oy),Math.max(x,ox),Math.max(y,oy)];paint();
+        if(!origin||origin.id!==e.pointerId||saving)return;
+        bounds=cropDrag(origin.bounds,origin.mode,(e.clientX-origin.x)/origin.width*100,(e.clientY-origin.y)/origin.height*100,...limits());paint();
       });
       const stop=e=>{if(origin?.id===e.pointerId)origin=null;};
-      stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);
+      stage.addEventListener('pointerup',stop);stage.addEventListener('pointercancel',stop);stage.addEventListener('lostpointercapture',stop);
       function save(){
         if(saving||!image.naturalWidth||!image.naturalHeight)return;
         saving=true;paint();
@@ -697,11 +717,14 @@ window.AOZBoard09 = (() => {
         }catch{fail();}
       }
       dialog.setAttribute('aria-label',strings('cropTitle'));
-      dialog.append(node('h3','',strings('cropTitle')),empty('cropHelp'),stage,controls,error,actions(button('cropReset',()=>{if(!saving){bounds=[0,0,100,100];paint();}}),button('cancel',()=>dialog.close()),apply));
+      const header=node('div','b9-crop-header');header.append(node('h3','',strings('cropTitle')),button('cancel',()=>dialog.close()));
+      const toolbar=actions(button('cropReset',()=>{if(!saving){bounds=[0,0,100,100];paint();}}),apply);
+      toolbar.classList.add('b9-crop-toolbar');
+      dialog.append(header,workspace,empty('cropHelp'),error,toolbar);
       image.addEventListener('load',paint);image.addEventListener('error',()=>{error.textContent=strings('cropError');});
       root.append(dialog);gallery=dialog;
       dialog.addEventListener('close',()=>{dialog.remove();if(gallery===dialog)gallery=null;onBackState();},{once:true});
-      dialog.showModal();paint();onBackState();
+      dialog.showModal();image.src=entry.url;paint();onBackState();
     }
 
     function discardDraft() {
