@@ -41,7 +41,7 @@ const maxImageBytes=500_000;
 const maxImageSide=1920;
 const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt"]);
 const boardActions=new Set([
- "access","list","mine","detail","translation","contact","images","create","edit","renew","delete","close", "report","block",
+ "access","list","mine","detail","translation","moderation_translation","contact","images","create","edit","renew","delete","close", "report","block",
  "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
  "read_notifications","blocks"
 ]);
@@ -383,6 +383,18 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
   return boardResponse(await connection.rpc("aoz_board_v09_translation_admin",{p_actor:actor.id,p_enabled:input.enabled??null}));
  }
 
+ if(action==="moderation_translation"){
+  if(typeof input.id!=="string"||!uuid.test(input.id)||typeof input.revision_id!=="string"||!uuid.test(input.revision_id))return reply({ok:false,error:"invalid"},400);
+  const access=await call("access",{lang});
+  if(access.allowed!==true||access.rules_accepted!==true||!["owner","moderator"].includes(String(access.role)))return reply({ok:false,error:"forbidden"},403);
+  const configured=boardTranslationConfigured();
+  const translated=await connection.rpc("aoz_board_v09_moderation_translation",{p_actor:actor.id,p_listing:input.id,p_revision:input.revision_id,p_lang:lang,p_enqueue:configured});
+  if(translated.ok!==true)return boardResponse(translated);
+  if(translated.state==="ready"&&translated.revision_id===input.revision_id&&typeof translated.title==="string"&&typeof translated.description==="string")return reply({ok:true,translation:{state:"ready",title:translated.title,description:translated.description}});
+  if(translated.state==="pending"&&configured)wakeBoardTranslator(base);
+  const state=["pending","original","disabled","unavailable"].includes(String(translated.state))?translated.state:"unavailable";
+  return reply({ok:true,translation:{state}});
+ }
  if((action==="detail"||action==="translation")&&(typeof input.id!=="string"||!uuid.test(input.id)))return reply({ok:false,error:"invalid"},400);
  const result=await call(action==="translation"?"detail":action,input);
  if(result.ok!==true)return boardResponse(result);

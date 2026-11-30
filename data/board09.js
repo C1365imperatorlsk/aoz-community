@@ -1172,6 +1172,7 @@ window.AOZBoard09 = (() => {
     }
 
     let moderation = null;
+    let moderationTranslation = null, moderationOriginal = false;
     let moderationReason = '';
     let rejectionCode = '';
     let userId = '';
@@ -1180,17 +1181,52 @@ window.AOZBoard09 = (() => {
     function showModeration(listing) {
       if (!safeId(listing?.id)) return;
       moderation = listing;
+      moderationTranslation = null;
+      moderationOriginal = false;
       moderationReason = '';
       rejectionCode = '';
       detail = { id: listing.id, listing };
       navigate('moderation');
+      if (safeId(listing.revision_id)) void loadModerationTranslation(listing, language(), sequence, 20);
+    }
+
+    async function loadModerationTranslation(listing, requestedLanguage, step, attempts) {
+      const current = () => !root.hidden && sequence === step && view === 'moderation' && moderation === listing && language() === requestedLanguage && canModerate(role);
+      if (!current()) return;
+      if (gallery?.open || unconfirmed || busy) {
+        if (attempts > 0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+        return;
+      }
+      if (!moderationTranslation) {
+        moderationTranslation={state:'pending'};
+        render();
+      }
+      const result=await api('moderation_translation',{id:listing.id,revision_id:listing.revision_id,lang:requestedLanguage});
+      if (!current()) return;
+      if (gallery?.open || unconfirmed || busy) {
+        if(attempts>0) translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+        return;
+      }
+      const translation=result.ok===true ? result.translation : null;
+      if (translation?.state==='pending' && attempts>1) {
+        translationTimer=setTimeout(()=>loadModerationTranslation(listing,requestedLanguage,step,attempts-1),3000);
+        return;
+      }
+      moderationTranslation=translation?.state==='pending' ? {state:'unavailable'} : translation || {state:'unavailable'};
+      render();
     }
 
     function moderationView() {
       if (!moderation) return panel('', empty('adminEmpty'));
       const listing = moderation;
-      const description = node('p', 'b9-description', listing.description);
+      const translation=moderationTranslation;
+      const ready=translation?.state==='ready'&&typeof translation.title==='string'&&typeof translation.description==='string';
+      const translated=ready&&!moderationOriginal;
+      const description = node('p', 'b9-description', translated?translation.description:listing.description);
       description.dir = 'auto';
+      const translationControls=ready?actions(node('span','b9-muted',strings(translated?'translated':'original')),
+        button(translated?'viewOriginal':'viewTranslated',()=>{moderationOriginal=translated;render();})):
+        translation?.state&&!['original','same_language'].includes(translation.state)?empty(translation.state==='pending'?'translationPending':'translationUnavailable'):null;
       const explanation = field('moderationNotes', 'b9-moderation-notes', {
         type: 'textarea', value: moderationReason, maxLength: 500,
       });
@@ -1204,8 +1240,8 @@ window.AOZBoard09 = (() => {
           id: listing.id, revision_id: listing.revision_id, decision, reason: decision === 'reject' ? rejectionCode : moderationReason.trim(),
         }, 'saved', () => switchTab('admin'));
       };
-      const card = panel('', listingHeader(listing, listing.title, true), listingMetadata(listing), description,
-        photosView(), listing.status === 'pending' ? rejectReason.label : explanation.label, actions(
+      const card = panel('', listingHeader(listing, translated?translation.title:listing.title, true), listingMetadata(listing), description,
+        translationControls, photosView(), listing.status === 'pending' ? rejectReason.label : explanation.label, actions(
           listing.status === 'pending' && button('approve', () => decide('approve'), { primary: true, disabled: busy }),
           listing.status === 'pending' && button('reject', () => decide('reject'), { className: 'b9-danger', disabled: busy }),
           listing.status === 'published' && button('hideListing',
@@ -1545,6 +1581,10 @@ window.AOZBoard09 = (() => {
       void api('access');
       render();
       if (detail?.id && view === 'detail') openDetail(detail.id, true);
+      else if(view==='moderation'&&moderation&&safeId(moderation.revision_id)){
+        clearTimeout(translationTimer);sequence++;moderationTranslation=null;moderationOriginal=false;
+        void loadModerationTranslation(moderation,language(),sequence,20);
+      }
       else if (['feed','mine'].includes(tab) && collection && view === 'collection') loadCollection();
     }
 
