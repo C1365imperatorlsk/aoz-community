@@ -608,7 +608,7 @@ window.AOZBoard09 = (() => {
           source_lang: source.source_lang || language(),
         },
         keepImages: Boolean(source.image_count), existing: Number(source.image_count) || 0,
-        paymentMethods: first(source.payment_methods).filter(code=>paymentCodes.includes(code)), termsAccepted:rulesAccepted,
+        paymentMethods: first(source.payment_methods).filter(code=>paymentCodes.includes(code)), paymentOpen:false, termsAccepted:rulesAccepted,
         files: [], images: null, request: null,
       };
       navigate('form');
@@ -755,6 +755,43 @@ window.AOZBoard09 = (() => {
       return entries;
     }
 
+    function paymentPicker(){
+      const current=draft;
+      const wrapper=node('div','b9-payment-picker b9-wide');
+      wrapper.append(node('span','b9-payment-label',strings('paymentMethods')));
+      const details=node('details','b9-payment-dropdown');
+      details.open=!busy&&current.paymentOpen===true;
+      const summary=node('summary','b9-payment-summary');
+      const caption=node('span','b9-payment-caption');
+      const chips=node('div','b9-payment-chips');
+      const arrow=node('span','b9-payment-chevron');arrow.setAttribute('aria-hidden','true');
+      summary.append(caption,arrow);details.append(summary,chips);
+      const list=node('fieldset','b9-payment b9-payment-options');
+      list.setAttribute('aria-label',strings('paymentMethods'));
+      const repaint=()=>{
+        const selected=paymentCodes.filter(code=>current.paymentMethods.includes(code));
+        caption.textContent=selected.length?strings('paymentSelected',{count:formatNumber(selected.length)}):strings('paymentChoose');
+        chips.replaceChildren(...selected.map(code=>node('span','b9-payment-chip',paymentLabel(code))));
+        chips.hidden=!selected.length;
+      };
+      for(const code of paymentCodes){
+        const label=node('label','b9-checkbox');
+        const input=node('input');input.type='checkbox';input.checked=current.paymentMethods.includes(code);input.disabled=busy;
+        input.addEventListener('change',()=>{
+          if(draft!==current||busy)return;
+          current.paymentMethods=input.checked?[...new Set([...current.paymentMethods,code])]:current.paymentMethods.filter(x=>x!==code);
+          current.request=null;repaint();
+        });
+        label.append(input,node('span','',paymentLabel(code)));list.append(label);
+      }
+      const done=button('paymentDone',()=>{details.open=false;current.paymentOpen=false;summary.focus();},{primary:true,disabled:busy});
+      const options=node('div','b9-payment-content');options.append(list,done);details.append(options);
+      details.addEventListener('toggle',()=>{if(draft===current&&!busy)current.paymentOpen=details.open;});
+      summary.addEventListener('click',e=>{if(busy)e.preventDefault();});
+      if(busy){summary.setAttribute('aria-disabled','true');summary.tabIndex=-1;}
+      repaint();wrapper.append(details);return wrapper;
+    }
+
     function listingsForm() {
       const form = node('form', 'b9-panel');
       form.append(node('h3', '', strings(draft.id ? 'edit' : 'newListing')), empty('formHelp'));
@@ -789,6 +826,7 @@ window.AOZBoard09 = (() => {
           }
         });
         grid.append(label);
+        if(name==='currency')grid.append(paymentPicker());
       }
       const verifiedUsername = telegram()?.initDataUnsafe?.user?.username;
       const contact = field('contactConsent', 'b9-listing-contact', { type: 'checkbox', wide: true });
@@ -798,21 +836,13 @@ window.AOZBoard09 = (() => {
       contact.control.addEventListener('change', () => { draft.values.contact = contact.control.checked; draft.request = null; });
       grid.append(contact.label);
       if (validUsername(verifiedUsername)) grid.append(empty('contactPublicName', { username: '@' + verifiedUsername }));
-      const payment = node('fieldset','b9-payment');
-      payment.append(node('legend','',strings('paymentMethods')));
-      for(const code of paymentCodes) {
-        const label = node('label','b9-checkbox');
-        const input = node('input'); input.type='checkbox'; input.checked=draft.paymentMethods.includes(code); input.disabled=busy;
-        input.addEventListener('change',()=>{draft.paymentMethods=input.checked?[...draft.paymentMethods,code]:draft.paymentMethods.filter(x=>x!==code);draft.request=null;});
-        label.append(input,node('span','',paymentLabel(code))); payment.append(label);
-      }
       const submit = button(draft.id ? 'save' : 'submit', () => {}, { primary: true, disabled: busy });
       submit.type = 'submit';
       form.addEventListener('submit', event => {
         event.preventDefault();
         submitListing();
       });
-      form.append(grid, payment, ...editPhotos(), actions(submit, button('cancel', back, { disabled: busy })));
+      form.append(grid, ...editPhotos(), actions(submit, button('cancel', back, { disabled: busy })));
       return form;
     }
 
