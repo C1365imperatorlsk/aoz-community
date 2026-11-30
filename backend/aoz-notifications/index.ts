@@ -52,7 +52,13 @@ Deno.serve(async(req:Request)=>{
   const owner=access.owner===true, promo=access.promo===true;
   const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
   const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
-  if(b.action==="admin_access")return reply({ok:true,owner,promo,id});
+  if(b.action==="admin_access")return reply({ok:true,owner,promo});
+  if(b.action==="admin_stats"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(!["today","yesterday","7d","30d","all"].includes(b.period))return reply({ok:false,error:"invalid"},400);
+   const result=await rpc("aoz_admin_stats",{p_actor:id,p_period:b.period});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true,stats:result});
+  }
   if(b.action==="team_claim"){
    if(typeof b.invite!=="string"||! /^[0-9a-f]{48}$/.test(b.invite))return reply({ok:false,error:"invite_invalid"},400);
    const result=await rpc("aoz_admin_team",{p_actor:id,p_action:"claim",p_hash:await digest(b.invite)});
