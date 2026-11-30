@@ -48,8 +48,27 @@ Deno.serve(async(req:Request)=>{
   const rpc=(name:string,args={})=>rest("rpc/"+name,"POST",args);
   const read=async(target=id)=>(await rest("aoz_subscribers?telegram_id=eq."+target+"&select=language,v3,v1,global_codes,news,blocked_at,consent_at"))[0]||null;
   // Administrative access is a separate flag; delivery test results never grant or revoke it.
-  const o=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled"))[0];
-  const owner=!!o&&String(o.telegram_id)===id&&o.admin_enabled===true;
+  const access=await rpc("aoz_admin_access",{p_actor:id});
+  const owner=access.owner===true, promo=access.promo===true;
+  const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
+  const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
+  if(b.action==="admin_access")return reply({ok:true,owner,promo,id});
+  if(b.action==="team_claim"){
+   if(typeof b.invite!=="string"||! /^[0-9a-f]{48}$/.test(b.invite))return reply({ok:false,error:"invite_invalid"},400);
+   const result=await rpc("aoz_admin_team",{p_actor:id,p_action:"claim",p_hash:await digest(b.invite)});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true});
+  }
+  if(["team_list","team_invite","team_revoke","team_cancel"].includes(b.action)){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   const action=b.action.slice(5),args:Record<string,unknown>={p_actor:id,p_action:action};
+   let invite="";
+   if(action==="invite"||action==="revoke"){if(!validId(b.target))return reply({ok:false,error:"invalid"},400);args.p_target=b.target}
+   if(action==="invite"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400);invite=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");args.p_hash=await digest(invite)}
+   if(action==="revoke"||action==="cancel"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400)}
+   if(action==="cancel"){if(typeof b.id!=="string"||! /^[0-9a-f-]{36}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);args.p_invite=b.id}
+   const result=await rpc("aoz_admin_team",args);
+   return result.error?reply({ok:false,error:result.error},409):reply({ok:true,...result,...(invite?{invite}: {})});
+  }
   const prefs=async()=>{const x=await read();return x?{language:x.language,v3:x.v3,v1:x.v1,global_codes:x.global_codes,news:x.news,blocked:!!x.blocked_at}:null};
   // Recover only unclaimed personal jobs. A claimed send is never retried:
   // a transport timeout may mean Telegram has already accepted the message.
@@ -78,16 +97,16 @@ Deno.serve(async(req:Request)=>{
    const runtime=(globalThis as typeof globalThis & {EdgeRuntime?:{waitUntil:(p:Promise<void>)=>void}}).EdgeRuntime;
    if(runtime?.waitUntil)runtime.waitUntil(task);else await task;
   };
-  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,preferences})}
+  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,promo,preferences})}
   if(b.action==="save"){
    const p=b.preferences;if(!p||!langs.includes(p.language)||!["v3","v1","global_codes","news"].every(k=>typeof p[k]==="boolean"))return reply({ok:false,error:"invalid"},400);
    const enabled=p.v3||p.v1||p.global_codes||p.news;
    if(enabled&&b.consent!==true)return reply({ok:false,error:"consent"},400);
    await rpc("aoz_notify_save_first",{p_id:id,p_language:p.language,p_v3:p.v3,p_v1:p.v1,p_global:p.global_codes,p_news:p.news,p_consent:b.consent===true});
    if(enabled)await scheduleWelcome();
-   return reply({ok:true,owner,preferences:await prefs()})
+   return reply({ok:true,owner,promo,preferences:await prefs()})
   }
-  if(!owner)return reply({ok:false,error:"owner_only"},403);
+  if(!promo)return reply({ok:false,error:"owner_only"},403);
   const counts=()=>rpc("aoz_notify_counts"),history=()=>rpc("aoz_notify_history");
   if(b.action==="admin")return reply({ok:true,counts:await counts(),history:await history()});
   if(b.action==="preview"||b.action==="queue"){
