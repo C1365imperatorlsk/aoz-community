@@ -15,7 +15,7 @@ const noticeId='20ae15f9-9df8-4c12-bebd-cf809adefcc0';
 const reportId='30ae15f9-9df8-4c12-bebd-cf809adefcc0';
 const fixturePng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAA20lEQVR42mOUMA9gGEyAiWGQgVEHDTkHsdDagosNanC2fsOtAQ4hZNdgcuntIKzWE3TTaKIedRAD/jxFMKOR6SB1Jwcy3ERMtmcko3KFu+bmvgMDH2XIYUNkONHQQZguoLqbmKiebgY+l1HXoUxUsZUkN+FXzEStMCDSTRBleBQzUTFGCKokxigm6qYPPOrRpHCpZKJ6asWqi3hBJjrkHeKDDaeDKHQNJaU5E43ChmBuwmUdeuVKn+IYE8Dr6cHdQBuo4EG2mmkwuAbZAdA0NOCuQYmyweMaBgYGAPInMswT6K1bAAAAAElFTkSuQmCC','base64');
 const photos=Array.from({length:5},(_,i)=>base+'/storage/v1/object/sign/aoz-board-v09-private/'+fixtureId+'/'+revision+'/'+i+'.jpg?token=fixture');
-const listed={id:fixtureId,revision_id:revision,game:'v1',category:'other',world:'12',title:'Synthetic blue city',description:'An independent fixture listing with a very long paragraph for responsive layout checks.',contact:true,source_lang:'en',city_level:31,power:12345,price:37.25,currency:'VND',image_count:5,status:'published',expires_at:'2026-12-30T00:00:00Z'};
+const listed={id:fixtureId,revision_id:revision,game:'v1',category:'account_sale',world:'12',title:'Synthetic blue city',description:'An independent fixture listing with a very long paragraph for responsive layout checks.',contact:true,source_lang:'en',city_level:31,power:12345,price:37.25,currency:'VND',image_count:5,status:'published',expires_at:'2026-12-30T00:00:00Z'};
 const pending={...listed,id:mineId,game:'v3',title:'Review fixture',own:true,status:'pending',image_count:0};
 const checks=[];
 async function test(name,run){
@@ -28,16 +28,18 @@ async function test(name,run){
  try {
   async function pageFor(lang='en',options={}){
    const context=await browser.newContext({viewport:{width:390,height:844},locale:'en-US',reducedMotion:'reduce'});
-   const packets=[],errors=[],localFailures=[],state={mine:null,read:false,translation:false};
-   const categories=['global','v1','v3'].flatMap(game=>['other','alliance_recruitment','account_sale'].map(category=>({
-      game,category,enabled:category!=='account_sale',restricted:game==='global'&&category==='account_sale'
+   const packets=[],errors=[],localFailures=[],state={mine:null,read:false,translation:false,rulesAccepted:!options.requireRules};
+   const categories=['global','v1','v3'].flatMap(game=>['account_buy','account_sale','rss_buy','rss_sale'].map(category=>({
+      game,category,enabled:game!=='global',restricted:game==='global'
    })));
    await context.route('**/*',async route=>{
      const url=new URL(route.request().url());
      if(url.href===endpoint){
        const p=route.request().postDataJSON();packets.push(p);
        let payload={ok:true};
-       if(p.action==='access')payload={ok:true,allowed:options.denied!==true,role:options.role||'tester',categories,...(options.stale?{}:{api:9})};
+       if(p.action==='access')payload={ok:true,allowed:options.denied!==true,role:options.role||'tester',categories,rules_version:1,rules_accepted:state.rulesAccepted,...(options.stale?{}:{api:9})};
+       else if(p.action==='accept_rules'){assert.equal(p.rules_version,1);state.rulesAccepted=true;payload={ok:true,rules_version:1,rules_accepted:true,categories};}
+       else if(!state.rulesAccepted)payload={ok:false,error:'rules_required'};
        else if(p.action==='list')payload={ok:true,listings:p.cursor?[]:[listed],next:p.cursor?null:'cursor-fixture'};
        else if(p.action==='mine')payload={ok:true,listings:state.mine?[state.mine]:[]};
        else if(p.action==='detail'){
@@ -93,7 +95,7 @@ async function test(name,run){
       await board.locator('.b9-card').first().waitFor();
       assert.equal(await board.locator('h2').textContent(),t(lang,'title'));
       assert.equal(await board.getAttribute('dir'),lang==='ar'?'rtl':'ltr');
-      assert.equal(await board.getAttribute('lang'),lang==='zh'?'zh-Hant':lang);
+      assert.equal(await board.getAttribute('lang'),lang==='zh'?'zh-Hant':lang==='pt'?'pt-BR':lang);
       for(const width of [320,360,375,390,412,430,480,600]){
         await page.setViewportSize({width,height:844});
         const layout=await board.evaluate(root=>({viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth,board:root.scrollWidth,visible:root.clientWidth}));
@@ -114,12 +116,24 @@ async function test(name,run){
       assert.equal(f.packets.find(p=>p.action==='detail').lang,lang);
     }finally{await f.context.close();}
   });
+  await test('Portuguese rules gate requires acceptance before opening feed',async()=>{
+    const f=await pageFor('pt',{requireRules:true});
+    try{
+      await open(f.page);
+      await f.page.locator('.b9-rules-gate').waitFor();
+      assert.ok(!f.packets.some(p=>p.action==='list'));
+      await click(f.page,'rulesAgree','pt');
+      await f.page.locator('#hubBoard09 .b9-card').first().waitFor();
+      assert.ok(f.packets.some(p=>p.action==='accept_rules'&&p.rules_version===1&&p.lang==='pt'));
+      assert.deepEqual(f.errors,[]);
+    }finally{await f.context.close();}
+  });
   await test('seller creates five photos, edits and deletes',async()=>{
     const f=await pageFor();
     try{
       const {page,packets}=f;
       await open(page);await click(page,'mine');await click(page,'newListing');
-      await page.locator('#b9-listing-game').selectOption('v3');await page.locator('#b9-listing-category').selectOption('other');
+      await page.locator('#b9-listing-game').selectOption('v3');await page.locator('#b9-listing-trade_side').selectOption('sell');await page.locator('#b9-listing-trade_subject').selectOption('account');
       await page.locator('#b9-listing-world').fill('21');await page.locator('#b9-listing-title').fill('Synthetic sale');
       await page.locator('#b9-listing-description').fill('A safe sample for the form.');
       await page.locator('#b9-listing-contact').check();
@@ -150,7 +164,7 @@ async function test(name,run){
       const {page,packets}=f;
       await page.getByText('Translated blue city fixture',{exact:true}).waitFor();
       await click(page,'viewOriginal');await page.getByText(listed.title,{exact:true}).waitFor();
-      await click(page,'contact');await page.waitForFunction(()=>window.fixtureLinks.length>0);assert.deepEqual(await page.evaluate(()=>window.fixtureLinks),['https://t.me/fixture_seller']);
+      await click(page,'contact');await click(page,'confirm');await page.waitForFunction(()=>window.fixtureLinks.length>0);assert.deepEqual(await page.evaluate(()=>window.fixtureLinks),['https://t.me/fixture_seller']);
       await click(page,'share');await page.waitForFunction(()=>window.fixtureCopied.length>0);assert.deepEqual(await page.evaluate(()=>window.fixtureCopied),['https://t.me/example_qa_bot?startapp=board_'+fixtureId]);
       await click(page,'report');await page.locator('#b9-report-reason').selectOption('scam');await page.locator('#b9-report-note').fill('A test report.');
       await click(page,'report');await page.getByText(t('en','reportSent'),{exact:true}).waitFor();
@@ -168,7 +182,7 @@ async function test(name,run){
     const f=await pageFor('en',{role:'owner'});
     try{
       const {page,packets}=f;await open(page);
-      await click(page,'admin');await click(page,'detail');await page.locator('#b9-moderation-notes').fill('Review fixture corrected.');
+      await click(page,'admin');await click(page,'detail');await page.locator('#b9-reject-reason').waitFor();
       await click(page,'approve');await page.getByText(t('en','saved'),{exact:true}).waitFor();
       assert.ok(packets.some(p=>p.action==='moderate'&&p.decision==='approve'&&p.revision_id===revision));
       await click(page,'adminReports');await click(page,'resolve');await page.getByText(t('en','saved'),{exact:true}).waitFor();
@@ -176,7 +190,7 @@ async function test(name,run){
       await click(page,'adminUsers');await page.locator('#b9-user-id').fill('987654321');await click(page,'save');await click(page,'confirm');
       await page.getByText(t('en','saved'),{exact:true}).waitFor();
       assert.ok(packets.some(p=>p.action==='set_user'&&p.role==='blocked'));
-      await click(page,'adminCategories');await click(page,'disableCategory');await page.getByText(t('en','saved'),{exact:true}).waitFor();
+      await click(page,'adminCategories');await page.locator('#hubBoard09').getByRole('button',{name:t('en','disableCategory'),exact:true}).first().click();await page.getByText(t('en','saved'),{exact:true}).waitFor();
       assert.ok(packets.some(p=>p.action==='set_category'&&p.enabled===false));
       await click(page,'adminTranslation');await click(page,'translationOn');
       await page.getByText(t('en','translationSaved'),{exact:true}).waitFor();
