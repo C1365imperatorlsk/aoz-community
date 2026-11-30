@@ -13,7 +13,8 @@ const HubLanguagePicker = (() => {
     ar: {title: 'لغة التطبيق', change: 'اختيار اللغة', close: 'إغلاق اختيار اللغة'},
     zh: {title: '應用程式語言', change: '選擇語言', close: '關閉語言選單'},
     hr: {title: 'Jezik aplikacije', change: 'Odaberi jezik', close: 'Zatvori odabir jezika'},
-    it: {title: 'Lingua dell’app', change: 'Scegli lingua', close: 'Chiudi selezione lingua'}
+    it: {title: 'Lingua dell’app', change: 'Scegli lingua', close: 'Chiudi selezione lingua'},
+    pt: {title: 'Idioma do aplicativo', change: 'Escolher idioma', close: 'Fechar seleção de idioma'}
   };
   function install({host, state, document: doc = document, window: win = window}) {
     const make = (tag, cls, text) => {
