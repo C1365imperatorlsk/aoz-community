@@ -261,3 +261,8 @@
 .b9-payment-options .b9-checkbox > span { min-inline-size:0; }
 .b9-payment-content > button { min-block-size:42px; }
 @media(max-width:350px){.b9-payment-options{grid-template-columns:1fr;}}
+
+/* Board-specific header avoids the application-wide horizontal header layout. */
+.b9 .b9-listing-header { display:grid; grid-template-columns:minmax(0,1fr); align-items:start; justify-items:start; gap:8px; width:100%; min-width:0; padding:0; position:static; background:none; border:0; }
+.b9 .b9-listing-header > * { min-width:0; max-width:100%; }
+.b9 .b9-listing-header .b9-price { white-space:nowrap; overflow-wrap:normal; word-break:normal; }

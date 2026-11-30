@@ -320,8 +320,8 @@ async function cachedBoardFeed(result:BoardObject,rpc:BoardRpc,actor:string,lang
 }
 
 function wakeBoardTranslator(base:string){
- const secret=Deno.env.get("AOZ_BOARD_TRANSLATION_WORKER_SECRET")??"";
- if(!/^[a-f0-9]{64}$/.test(secret))return;
+ const secret=Deno.env.get("AOZ_BOARD_TRANSLATION_WORKER_SECRET")?.trim()??"";
+ if(!/^[a-f0-9]{64}$/i.test(secret))return;
  const runtime=(globalThis as any).EdgeRuntime;
  if(typeof runtime?.waitUntil!=="function")return;
  runtime.waitUntil(fetch(base+"/functions/v1/aoz-board-translator",{
@@ -332,7 +332,15 @@ function boardTranslationConfigured(){
  const env=(name:string)=>Deno.env.get(name)?.trim();
  const provider=env("AOZ_BOARD_TRANSLATION_PROVIDER");
  const worker=env("AOZ_BOARD_TRANSLATION_WORKER_SECRET")??"";
- if(!/^[a-f0-9]{64}$/.test(worker))return false;
+ const issues:string[]=[];
+ if(!/^[a-f0-9]{64}$/i.test(worker))issues.push("worker_secret_format");
+ if(provider==="cloudflare"){
+  if(!/^[a-f0-9]{32}$/i.test(env("CLOUDFLARE_ACCOUNT_ID")??""))issues.push("account_id_format");
+  if(!env("CLOUDFLARE_API_TOKEN"))issues.push("api_token_missing");
+  if(env("AOZ_BOARD_CLOUDFLARE_FREE_CONFIRMED")!=="true")issues.push("free_flag");
+  if(env("AOZ_BOARD_CLOUDFLARE_BUDGET_CONFIRMED")!=="true")issues.push("budget_flag");
+ }else if(provider!=="azure"&&provider!=="gemini")issues.push("provider_not_selected");
+ if(issues.length){console.warn("board_translation_config:"+issues.join(","));return false;}
  if(provider==="azure"){
   const region=env("AZURE_TRANSLATOR_REGION");
   return !!env("AZURE_TRANSLATOR_KEY")&&env("AOZ_BOARD_TRANSLATION_F0_CONFIRMED")==="true"
@@ -386,7 +394,7 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
      translation={state:"ready",title:translated.title,description:translated.description};
     }
    }
-  }catch{/* The approved original is still available when translation is down. */}
+  }catch{console.warn("board_translation_rpc_failed");/* The approved original is still available when translation is down. */}
   return reply(action==="detail"?{...result,translation}:{ok:true,translation});
  }
  return boardResponse(result);

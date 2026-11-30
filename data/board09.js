@@ -320,7 +320,7 @@ window.AOZBoard09 = (() => {
         badge.dataset.tone = listing.status;
         badges.append(badge);
       }
-      const header = node('header');
+      const header = node('header','b9-listing-header');
       const title = node('h3', '', label);
       title.dir = 'auto';
       header.append(badges, title);

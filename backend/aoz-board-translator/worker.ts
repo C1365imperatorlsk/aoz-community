@@ -10,7 +10,7 @@ type Claim = {
   description?: string;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const secretFormat = /^[0-9a-f]{64}$/;
+const secretFormat = /^[0-9a-f]{64}$/i;
 const responseHeaders = { "content-type": "application/json", "cache-control": "no-store" };
 
 function reply(status: number, value: object): Response {
@@ -27,7 +27,7 @@ function authorized(expected: string, supplied: string): boolean {
 export function createTranslationWorker(env: ReadEnv, fetcher: Fetch = fetch): (request: Request) => Promise<Response> {
   return async (request) => {
     if (request.method !== "POST") return reply(405, { ok: false, error: "method" });
-    const workerSecret = env("AOZ_BOARD_TRANSLATION_WORKER_SECRET") ?? "";
+    const workerSecret = env("AOZ_BOARD_TRANSLATION_WORKER_SECRET")?.trim() ?? "";
     if (!secretFormat.test(workerSecret) || !authorized(workerSecret, request.headers.get("x-aoz-board-worker-secret") ?? "")) {
       return reply(403, { ok: false, error: "forbidden" });
     }

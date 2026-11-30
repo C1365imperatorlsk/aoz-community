@@ -1,7 +1,7 @@
 name: Board translation targeted checks
 on:
   push:
-    branches: [board-cloudflare-release]
+    branches: [board-cloudflare-release, board-translation-fix]
   workflow_dispatch:
 permissions:
   contents: read
