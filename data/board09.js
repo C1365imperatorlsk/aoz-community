@@ -62,6 +62,7 @@ window.AOZBoard09 = (() => {
     let adminTab = 'moderation';
     let sequence = 0;
     let busy = false;
+    let submissionProgress = null;
     let message = null;
     let filters = {};
     let filterDraft = {};
@@ -836,6 +837,23 @@ window.AOZBoard09 = (() => {
       }
     }
 
+    function submissionScreen() {
+      const dialog = node('dialog', 'b9-submit-progress');
+      dialog.setAttribute('aria-label', strings('submitProgressTitle'));
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.addEventListener('cancel', event => event.preventDefault());
+      const body = node('div', 'b9-submit-body');
+      const spinner = node('div', 'b9-submit-spinner'); spinner.setAttribute('aria-hidden','true');
+      const state = node('p','b9-submit-state',strings(submissionProgress.phase==='prepare'?'submitPreparing':'submitSending'));
+      state.setAttribute('role','status');
+      const count = node('p','b9-submit-count');
+      count.setAttribute('aria-live','polite');
+      if(submissionProgress.phase==='prepare') count.textContent=strings('submitPhotoProgress',{done:formatNumber(submissionProgress.done),total:formatNumber(submissionProgress.total)});
+      body.append(spinner,node('h3','',strings('submitProgressTitle')),state,count,empty('submitKeepOpen'));
+      dialog.append(body);
+      return dialog;
+    }
+
     async function submitListing() {
       if (busy || !draft) return;
       const current = draft;
@@ -861,25 +879,56 @@ window.AOZBoard09 = (() => {
         resource_type: values.trade_subject==='rss'?values.resource_type:null,
         resource_amount: values.trade_subject==='rss'?Number(values.resource_amount):null,
       };
-      if (current.files.length && !current.images) {
-        busy = true;
-        render();
-        try {
-          current.images = await Promise.all(current.files.map(entry => prepareImage(entry.file)));
-        } catch {
-          errorMessage('image');
-          return;
-        } finally {
-          busy = false;
-          render();
+      const step=sequence;
+      const needsImages=current.files.length>0&&!current.images;
+      busy=true;
+      submissionProgress={phase:needsImages?'prepare':'send',done:0,total:current.files.length};
+      setMessage(null);
+      render();
+      let result;
+      try {
+        if(needsImages){
+          const prepared=[];
+          for(const entry of current.files){
+            prepared.push(await prepareImage(entry.file));
+            if(draft!==current||step!==sequence)return;
+            submissionProgress.done=prepared.length;
+            const count=root.querySelector('.b9-submit-count');
+            if(count)count.textContent=strings('submitPhotoProgress',{done:formatNumber(prepared.length),total:formatNumber(current.files.length)});
+          }
+          current.images=prepared;
         }
+        if(draft!==current||step!==sequence)return;
+        submissionProgress.phase='send';
+        render();
+        current.request ||= requests();
+        result=await api(action,{id:current.id||undefined,listing:payload,terms_accepted:true,request_id:current.request,
+          keep_images:current.keepImages,images:current.images||[]});
+        if(draft!==current||step!==sequence)return;
+        if(!result.ok){
+          if(result.error)errorMessage(result.error);
+          else setMessage('submitUnconfirmed',true);
+        }
+      }catch{
+        if(draft===current&&step===sequence){
+          if(submissionProgress.phase==='prepare')errorMessage('image');
+          else setMessage('submitUnconfirmed',true);
+        }
+      }finally{
+        busy=false;
+        submissionProgress=null;
+        render();
       }
-      current.request ||= requests();
-      await mutation(action, { id: current.id || undefined, listing: payload, terms_accepted:true, request_id: current.request,
-        keep_images: current.keepImages, images: current.images || [] }, action === 'create' ? 'submitted' : 'saved', async () => {
+      if(draft!==current||step!==sequence)return;
+      if(result?.ok){
         discardDraft();
         await switchTab('mine');
-      });
+        setMessage('submitted');
+        render();
+        status.scrollIntoView({block:'nearest'});
+      }else{
+        status.scrollIntoView({block:'center'});
+      }
     }
 
     function renewListing(item) {
@@ -1182,6 +1231,7 @@ window.AOZBoard09 = (() => {
     }
 
     function switchTab(next) {
+      if(submissionProgress)return;
       clearTimeout(translationTimer);
       if (!['feed', 'mine', 'notices', 'admin'].includes(next) || next === 'admin' && !canModerate(role)) return;
       sequence++;
@@ -1251,7 +1301,13 @@ window.AOZBoard09 = (() => {
           else shell.append(collectionView());
       }
       renderStatus();
-      root.replaceChildren(shell);
+      if(submissionProgress){
+        shell.setAttribute('aria-busy','true');
+        shell.inert=true;
+        const progress=submissionScreen();
+        root.replaceChildren(shell,progress);
+        try{progress.showModal();}catch{progress.setAttribute('open','');progress.classList.add('b9-submit-fallback');}
+      }else root.replaceChildren(shell);
       onBackState();
     }
 
@@ -1269,6 +1325,7 @@ window.AOZBoard09 = (() => {
 
     function open(id) {
       if (!role) return false;
+      if(submissionProgress)return true;
       if (id === 'mine') switchTab('mine');
       else if (safeId(id)) openDetail(id);
       else if (!collection && view === 'collection') switchTab(tab);
@@ -1278,6 +1335,7 @@ window.AOZBoard09 = (() => {
 
     function relabel() {
       if (!role) return;
+      if(submissionProgress){render();return;}
       void api('access');
       render();
       if (detail?.id && view === 'detail') openDetail(detail.id, true);
