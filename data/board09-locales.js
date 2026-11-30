@@ -5,6 +5,10 @@
   const languages = Object.freeze(['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it']);
   const messages = Object.freeze({
     en: Object.freeze({
+      levelMin: "Minimum city level",
+      levelMax: "Maximum city level",
+      powerMin: "Minimum combat power",
+      powerMax: "Maximum combat power",
       confirm: "Confirm",
       keepPhotos: "Keep existing photos",
       markAllRead: "Mark all as read",
@@ -218,6 +222,10 @@
       role_member: "Member",
     }),
     ru: Object.freeze({
+      levelMin: "Уровень города от",
+      levelMax: "Уровень города до",
+      powerMin: "Боевая мощь от",
+      powerMax: "Боевая мощь до",
       confirm: "Подтвердить",
       keepPhotos: "Оставить прежние фото",
       markAllRead: "Отметить все прочитанными",
@@ -431,6 +439,10 @@
       role_member: "Участник",
     }),
     es: Object.freeze({
+      levelMin: "Nivel mínimo de ciudad",
+      levelMax: "Nivel máximo de ciudad",
+      powerMin: "Poder de combate mínimo",
+      powerMax: "Poder de combate máximo",
       confirm: "Confirmar",
       keepPhotos: "Conservar las fotos existentes",
       markAllRead: "Marcar todo como leído",
@@ -644,6 +656,10 @@
       role_member: "Miembro",
     }),
     vi: Object.freeze({
+      levelMin: "Cấp thành phố tối thiểu",
+      levelMax: "Cấp thành phố tối đa",
+      powerMin: "Lực chiến tối thiểu",
+      powerMax: "Lực chiến tối đa",
       confirm: "Xác nhận",
       keepPhotos: "Giữ ảnh hiện có",
       markAllRead: "Đánh dấu tất cả đã đọc",
@@ -857,6 +873,10 @@
       role_member: "Thành viên",
     }),
     ar: Object.freeze({
+      levelMin: "الحد الأدنى لمستوى المدينة",
+      levelMax: "الحد الأقصى لمستوى المدينة",
+      powerMin: "الحد الأدنى للقوة القتالية",
+      powerMax: "الحد الأقصى للقوة القتالية",
       confirm: "تأكيد",
       keepPhotos: "الاحتفاظ بالصور الحالية",
       markAllRead: "وضع علامة مقروء على الكل",
@@ -1070,6 +1090,10 @@
       role_member: "عضو",
     }),
     zh: Object.freeze({
+      levelMin: "城市等級下限",
+      levelMax: "城市等級上限",
+      powerMin: "戰力下限",
+      powerMax: "戰力上限",
       confirm: "確認",
       keepPhotos: "保留現有照片",
       markAllRead: "全部標示為已讀",
@@ -1283,6 +1307,10 @@
       role_member: "成員",
     }),
     hr: Object.freeze({
+      levelMin: "Minimalna razina grada",
+      levelMax: "Maksimalna razina grada",
+      powerMin: "Minimalna borbena snaga",
+      powerMax: "Maksimalna borbena snaga",
       confirm: "Potvrdi",
       keepPhotos: "Zadrži postojeće fotografije",
       markAllRead: "Označi sve kao pročitano",
@@ -1496,6 +1524,10 @@
       role_member: "Član",
     }),
     it: Object.freeze({
+      levelMin: "Livello minimo della città",
+      levelMax: "Livello massimo della città",
+      powerMin: "Potenza minima",
+      powerMax: "Potenza massima",
       confirm: "Conferma",
       keepPhotos: "Mantieni le foto esistenti",
       markAllRead: "Segna tutto come letto",
