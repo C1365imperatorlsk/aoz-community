@@ -48,19 +48,100 @@ Deno.serve(async(req:Request)=>{
   const rpc=(name:string,args={})=>rest("rpc/"+name,"POST",args);
   const read=async(target=id)=>(await rest("aoz_subscribers?telegram_id=eq."+target+"&select=language,v3,v1,global_codes,news,blocked_at,consent_at"))[0]||null;
   // Administrative access is a separate flag; delivery test results never grant or revoke it.
-  const o=(await rest("aoz_notification_owner?singleton=eq.true&select=telegram_id,admin_enabled"))[0];
-  const owner=!!o&&String(o.telegram_id)===id&&o.admin_enabled===true;
+  const access=await rpc("aoz_admin_access",{p_actor:id});
+  const owner=access.owner===true, promo=access.promo===true;
+  const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
+  const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
+  if(b.action==="admin_access")return reply({ok:true,owner,promo});
+  if(["feedback_list","feedback_status","feedback_reply"].includes(b.action)){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+   if(b.action==="feedback_list"){
+    if(b.status!=null&&!["new","working","closed"].includes(b.status))return reply({ok:false,error:"invalid"},400);
+    if(b.cursor!=null&&(!uuid(b.cursor.id)||typeof b.cursor.at!=="string"||!Number.isFinite(Date.parse(b.cursor.at))))return reply({ok:false,error:"invalid"},400);
+    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"list",p_status:b.status??null,p_before:b.cursor?.at??null,p_cursor:b.cursor?.id??null});
+    return r.error?reply({ok:false,error:r.error},403):reply({ok:true,...r});
+   }
+   if(!uuid(b.ticket)||b.confirm!==true)return reply({ok:false,error:"invalid"},400);
+   if(b.action==="feedback_status"){
+    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"status",p_ticket:b.ticket,p_status:b.status});
+    return r.error?reply({ok:false,error:r.error},409):reply({ok:true});
+   }
+   if(typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>2000)return reply({ok:false,error:"invalid"},400);
+   const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_start",p_ticket:b.ticket,p_text:b.text});
+   if(r.error)return reply({ok:false,error:r.error},409);
+   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione"};
+   let state="uncertain";
+   try{const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:r.target,text:"AOZ Community Hub — "+(titles[r.language]||titles.en)+"\n\n"+r.text}),signal:AbortSignal.timeout(6000)});const j=await response.json();state=response.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain"}catch{}
+   await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_finish",p_ticket:b.ticket,p_status:state});
+   return reply({ok:true,state});
+  }
+  if(b.action==="admin_audit"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(b.before!=null&&(typeof b.before!=="string"||! /^[1-9][0-9]{0,17}$/.test(b.before)))return reply({ok:false,error:"invalid"},400);
+   const result=await rpc("aoz_admin_audit_list",{p_actor:id,p_before:b.before??null});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true,...result});
+  }
+  if(b.action==="admin_stats"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(!["today","yesterday","7d","30d","all"].includes(b.period))return reply({ok:false,error:"invalid"},400);
+   const result=await rpc("aoz_admin_stats",{p_actor:id,p_period:b.period});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true,stats:result});
+  }
+  if(b.action==="team_claim"){
+   if(typeof b.invite!=="string"||! /^[0-9a-f]{48}$/.test(b.invite))return reply({ok:false,error:"invite_invalid"},400);
+   const result=await rpc("aoz_admin_team_audited",{p_actor:id,p_action:"claim",p_hash:await digest(b.invite)});
+   return result.error?reply({ok:false,error:result.error},403):reply({ok:true});
+  }
+  if(["team_list","team_invite","team_revoke","team_cancel"].includes(b.action)){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   const action=b.action.slice(5),args:Record<string,unknown>={p_actor:id,p_action:action};
+   let invite="";
+   if(action==="invite"||action==="revoke"){if(!validId(b.target))return reply({ok:false,error:"invalid"},400);args.p_target=b.target}
+   if(action==="invite"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400);invite=Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,"0")).join("");args.p_hash=await digest(invite)}
+   if(action==="revoke"||action==="cancel"){if(b.confirm!==true)return reply({ok:false,error:"invalid"},400)}
+   if(action==="cancel"){if(typeof b.id!=="string"||! /^[0-9a-f-]{36}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);args.p_invite=b.id}
+   const result=await rpc("aoz_admin_team_audited",args);
+   return result.error?reply({ok:false,error:result.error},409):reply({ok:true,...result,...(invite?{invite}: {})});
+  }
   const prefs=async()=>{const x=await read();return x?{language:x.language,v3:x.v3,v1:x.v1,global_codes:x.global_codes,news:x.news,blocked:!!x.blocked_at}:null};
-  if(b.action==="status")return reply({ok:true,owner,preferences:await prefs()});
+  // Recover only unclaimed personal jobs. A claimed send is never retried:
+  // a transport timeout may mean Telegram has already accepted the message.
+  const deliverWelcome=async()=>{
+   const jobs=await rest("aoz_welcome_first?telegram_id=eq."+id+"&status=eq.pending&select=category,campaign_id");
+   for(const job of jobs){
+    const path="aoz_welcome_first?telegram_id=eq."+id+"&category=eq."+job.category;
+    const claimed=await rest(path+"&status=eq.pending","PATCH",{status:"sending",updated_at:new Date().toISOString()},"return=representation");
+    if(!claimed.length)continue;
+    let state="uncertain";
+    try{
+     const u=await read();
+     const c=job.campaign_id?(await rest("aoz_campaigns?id=eq."+job.campaign_id+"&select=category,promo_code,status"))[0]:null;
+     if(!u||!u.consent_at||u.blocked_at||!u[fields[job.category]]||!c||c.status==="cancelled"||!c.promo_code||c.category!==job.category)state="skipped";
+     else{
+      const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:id,...template(u.language,c.category,c.promo_code)}),signal:AbortSignal.timeout(6000)});
+      const j=await r.json();state=r.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain";
+      if(j.error_code===403)await rest("aoz_subscribers?telegram_id=eq."+id,"PATCH",{blocked_at:new Date().toISOString()},"return=minimal");
+     }
+    }catch{console.warn("aoz_welcome_delivery_uncertain")}
+    await rest(path+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString()},"return=minimal");
+   }
+  };
+  const scheduleWelcome=async()=>{
+   const task=deliverWelcome().catch(()=>console.warn("aoz_welcome_worker_failed"));
+   const runtime=(globalThis as typeof globalThis & {EdgeRuntime?:{waitUntil:(p:Promise<void>)=>void}}).EdgeRuntime;
+   if(runtime?.waitUntil)runtime.waitUntil(task);else await task;
+  };
+  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,promo,preferences})}
   if(b.action==="save"){
    const p=b.preferences;if(!p||!langs.includes(p.language)||!["v3","v1","global_codes","news"].every(k=>typeof p[k]==="boolean"))return reply({ok:false,error:"invalid"},400);
    const enabled=p.v3||p.v1||p.global_codes||p.news;
    if(enabled&&b.consent!==true)return reply({ok:false,error:"consent"},400);
-   const now=new Date().toISOString();
-   await rest("aoz_subscribers?on_conflict=telegram_id","POST",{telegram_id:id,language:p.language,v3:p.v3,v1:p.v1,global_codes:p.global_codes,news:p.news,consent_at:enabled?now:null,updated_at:now,blocked_at:null},"resolution=merge-duplicates,return=minimal");
-   return reply({ok:true,owner,preferences:await prefs()})
+   await rpc("aoz_notify_save_first",{p_id:id,p_language:p.language,p_v3:p.v3,p_v1:p.v1,p_global:p.global_codes,p_news:p.news,p_consent:b.consent===true});
+   if(enabled)await scheduleWelcome();
+   return reply({ok:true,owner,promo,preferences:await prefs()})
   }
-  if(!owner)return reply({ok:false,error:"owner_only"},403);
+  if(!promo)return reply({ok:false,error:"owner_only"},403);
   const counts=()=>rpc("aoz_notify_counts"),history=()=>rpc("aoz_notify_history");
   if(b.action==="admin")return reply({ok:true,counts:await counts(),history:await history()});
   if(b.action==="preview"||b.action==="queue"){
@@ -68,11 +149,11 @@ Deno.serve(async(req:Request)=>{
    if(!Object.hasOwn(categories,category)||typeof code!=="string"||! /^[A-Za-z0-9_-]{1,64}$/.test(code))return reply({ok:false,error:"invalid_code"},400);
    if(b.action==="preview"){const c=await counts();return reply({ok:true,total:c[category],previews:Object.fromEntries(langs.map(l=>[l,template(l,category,code).text]))})}
    if(b.confirm!==true||!Number.isSafeInteger(b.expected)||b.expected<1)return reply({ok:false,error:"invalid"},400);
-   const q=await rpc("aoz_notify_queue",{p_category:category,p_code:code,p_expected:b.expected});return q.error?reply({ok:false,error:q.error},409):reply({ok:true,...q});
+   const q=await rpc("aoz_admin_queue_audited",{p_actor:id,p_category:category,p_code:code,p_expected:b.expected});return q.error?reply({ok:false,error:q.error},409):reply({ok:true,...q});
   }
   if(b.action==="batch"){
    if(b.confirm!==true||typeof b.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);
-   const job=await rpc("aoz_notify_batch",{p_id:b.id});if(job.error)return reply({ok:false,error:job.error},409);
+   const job=await rpc("aoz_admin_batch_audited",{p_actor:id,p_id:b.id});if(job.error)return reply({ok:false,error:job.error},409);
    try{
     for(const target of job.recipients){
      let state="uncertain";
@@ -88,7 +169,7 @@ Deno.serve(async(req:Request)=>{
      await rest("aoz_deliveries?campaign_id=eq."+b.id+"&telegram_id=eq."+target+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString()},"return=minimal");
      await new Promise(r=>setTimeout(r,250));
     }
-   }finally{await rpc("aoz_notify_finish",{p_id:b.id,p_lease:job.lease})}
+   }finally{await rpc("aoz_admin_finish_audited",{p_actor:id,p_id:b.id,p_lease:job.lease})}
    return reply({ok:true,history:await history()})
   }
   return reply({ok:false,error:"invalid"},400)

@@ -1,0 +1,30 @@
+begin;
+set local role service_role;
+do $$
+declare o bigint; a bigint:=9223372036854700150; r jsonb; q jsonb; j jsonb; h text:=repeat('e',64); n integer; code text:='AUDIT_TEST_'||replace(gen_random_uuid()::text,'-',''); 
+begin
+ select telegram_id into o from aoz_notification_owner where singleton and admin_enabled;
+ if o is null then raise exception 'owner missing'; end if;
+ if exists(select 1 from aoz_admin_members where telegram_id=a) then raise exception 'test ID occupied'; end if;
+ if aoz_admin_audit_list(a)->>'error'<>'owner_only' then raise exception 'ordinary audit access'; end if;
+ if aoz_admin_team_audited(a,'invite',a,h)->>'error'<>'owner_only' then raise exception 'ordinary invite'; end if;
+ r:=aoz_admin_team_audited(o,'invite',a,h);
+ if r ? 'error' then raise exception 'invite failed'; end if;
+ r:=aoz_admin_team_audited(a,'claim',null,h);
+ if r ? 'error' then raise exception 'claim failed'; end if;
+ if aoz_admin_audit_list(a)->>'error'<>'owner_only' then raise exception 'staff audit access'; end if;
+ select count(*) into n from aoz_subscribers where consent_at is not null and blocked_at is null and v3;
+ if n<1 then raise exception 'no existing v3 recipients for rollback test'; end if;
+ q:=aoz_admin_queue_audited(a,'v3',code,n);
+ if q ? 'error' then raise exception 'queue failed %',q; end if;
+ j:=aoz_admin_batch_audited(a,(q->>'id')::uuid);
+ if j ? 'error' then raise exception 'batch failed %',j; end if;
+ perform aoz_admin_team_audited(o,'revoke',a);
+ if aoz_admin_batch_audited(a,(q->>'id')::uuid)->>'error'<>'owner_only' then raise exception 'revoked batch'; end if;
+ perform aoz_admin_finish_audited(a,(q->>'id')::uuid,(j->>'lease')::uuid);
+ if (select count(*) from aoz_admin_audit where details->>'campaign'=q->>'id')<>3 then raise exception 'campaign journal missing'; end if;
+ if exists(select 1 from aoz_admin_audit where details::text like '%'||h||'%') then raise exception 'secret logged'; end if;
+ if not exists(select 1 from jsonb_array_elements(aoz_admin_audit_list(o)->'items') x where x->>'actor'=a::text and x->>'action'='batch_finish') then raise exception 'owner list failed'; end if;
+end $$;
+select 'PASS journal, owner gate, staff gate, revoke, batch finalization and secret exclusion' as result;
+rollback;
