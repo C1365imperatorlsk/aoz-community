@@ -855,7 +855,7 @@ $('bdBack').onclick=()=>hubShow('home');$('boardOpen').onclick=()=>{if(bdAllowed
 hubScreens.board='hubBoard';
 const bdOldLabels=hubLabels;hubLabels=()=>{bdOldLabels();bdLabels()};
 async function aozCommandMenu(){if(!await ntConfirm("Оставить только /start в личных чатах? Команды групп и Group Help не изменяются."))return;const show=(message)=>{try{if(ntTg()?.showAlert){ntTg().showAlert(message);return}}catch{}window.alert(message)};try{const res=await fetch('https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-command-menu',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'apply',confirm:true,initData:ntTg()?.initData||''}),signal:AbortSignal.timeout(35000)});const data=await res.json();if(data.ok){show("Готово! Telegram подтвердил меню /start для личных чатов. Проверь с другого аккаунта.")}else{show("Не все настройки применены. "+(Array.isArray(data.results)?data.results.filter(x=>!x.ok).map(x=>x.language).join(', '):String(data.error||res.status)))}}catch{show("Не удалось проверить результат. Открой ссылку заново и повтори попытку.")}}
-async function bdInit(){if(!ntTg()?.initData)return;try{const r=await bdCall('access');bdAllowed=r.ok&&r.allowed===true;if(!bdAllowed)return;$('boardOpen').hidden=false;$('bdContent').hidden=false;const start=ntTg()?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam');if(start==='boardpilot'){$('boardOpen').click()}else if(start==='commandmenu'){await aozCommandMenu()}}catch{/* private pilot remains hidden */}}
+async function bdInit(){if(!ntTg()?.initData)return;try{const r=await bdCall('access');bdAllowed=r.ok&&r.allowed===true;if(!bdAllowed)return;$('boardOpen').hidden=!!($('board09Open')&&!$('board09Open').hidden);$('bdContent').hidden=false;const start=ntTg()?.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam');if(start==='boardpilot'){$('boardOpen').click()}else if(start==='commandmenu'){await aozCommandMenu()}}catch{/* private pilot remains hidden */}}
 
 for(const [k,v] of Object.entries({"ru":"Редактор","en":"Editor","es":"Editor","vi":"Soạn tin","ar":"المحرر","zh":"編輯器","hr":"Uređivač","it":"Editor"}))hubCopy[k].editorNav=v;
 labels();refreshPlanner();hubLabels();hubShow('home',false);ntInit();bdInit();
@@ -1106,7 +1106,8 @@ try{
 // Localize installed modules together after they finish registering their screens.
 /* Board 0.9 is activated only by a configured endpoint and a v9 access grant. */
 (function(){
- const config=window.AOZ_BOARD09_CONFIG, app=ntTg();
+ const production=location.origin==='https://c1365imperatorlsk.github.io'&&location.pathname.startsWith('/aoz-community/');
+ const config=window.AOZ_BOARD09_CONFIG||(production?{endpoint:'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-board',launchUrl:'https://t.me/AOZV3CommunityBot?startapp'}:null), app=ntTg();
  if(!config||typeof config.endpoint!=='string'||!app?.initData)return;
  const root=document.createElement('div');root.id='hubBoard09';root.className='hubscreen';root.hidden=true;
  const entry=document.createElement('button');entry.id='board09Open';entry.type='button';entry.className='installButton';entry.hidden=true;
@@ -1122,7 +1123,7 @@ try{
   const enter=listing=>{hubShow('board09');board.open(listing);};
   board=window.AOZBoard09.install({root,config,language:lang,telegram:ntTg,prepareImage:bdCompress,
    onAvailable(){
-    label();entry.hidden=false;
+    label();entry.hidden=false;$('boardOpen').hidden=true;
     const start=app.initDataUnsafe?.start_param||new URLSearchParams(location.search).get('tgWebAppStartParam')||'';
     if(/^board_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(start))enter(start.slice(6));
    },
