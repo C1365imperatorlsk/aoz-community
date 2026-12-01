@@ -21,7 +21,7 @@ async function main() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'aoz-numbers-'));
   let browser;
   try {
-    for (const code of ['ara', 'eng']) {
+    for (const code of ['ara', 'eng', 'fas']) {
       const file = path.join(root, 'node_modules', '@tesseract.js-data', code, '4.0.0_best_int', code + '.traineddata.gz');
       fs.copyFileSync(file, path.join(temp, code + '.traineddata.gz'));
     }
@@ -43,7 +43,7 @@ async function main() {
     }), cases);
     await browser.close(); browser = null;
     const scores = [];
-    for (const models of [['eng'], ['ara'], ['ara', 'eng']]) {
+    for (const models of [['eng'], ['ara'], ['ara', 'eng'], ['fas'], ['fas', 'eng']]) {
       const worker = await createWorker(models, 1, {langPath: temp, cacheMethod: 'none'});
       try {
         for (const psm of ['7', '8']) {
@@ -67,7 +67,7 @@ async function main() {
         }
       } finally { await worker.terminate(); }
     }
-    assert.equal(scores.length, 12);
+    assert.equal(scores.length, 20);
     console.log('OCR_BENCHMARK_COMPLETE');
     // Diagnostic only: a completed experiment is not an accuracy acceptance test.
   } finally {
