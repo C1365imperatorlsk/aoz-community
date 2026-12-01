@@ -153,10 +153,15 @@ const CityImportOCR = (() => {
       return {canvas, pad, width, height, yOffset: 0, bands: atlas.bands};
     }
     ctx.drawImage(image, pad, pad, width, height);
-    if (contrast) enhanceRows(ctx, width, pad, height, pad, height, portrait);
     if (focus?.length && Math.max(...focus) - Math.min(...focus) < .15) {
       const top = Math.max(0, Math.floor((Math.min(...focus) - .045) * height));
       const bottom = Math.min(height, Math.ceil((Math.max(...focus) + .065) * height));
+      // Contrast is row-local. Only process the visible crop plus a small guard
+      // for canvas interpolation; retain the exact original scaling and offsets.
+      if (contrast) {
+        const from = Math.max(0, top - 2), to = Math.min(height, bottom + 2);
+        if (to > from) enhanceRows(ctx, width, pad + from, to - from, pad, height, portrait, from);
+      }
       const cropped = document.createElement('canvas');
       const zoom = bottomRetry ? 1.7 : 1;
       cropped.width = Math.round(canvas.width * zoom);
@@ -169,6 +174,7 @@ const CityImportOCR = (() => {
       return {canvas: cropped, pad: pad * zoom, width: width * zoom,
         height: height * zoom, yOffset: top * zoom};
     }
+    if (contrast) enhanceRows(ctx, width, pad, height, pad, height, portrait);
     return {canvas, pad, width, height, yOffset: 0};
   }
   const linesIn = data => (data.blocks || []).flatMap(block => block.paragraphs.flatMap(paragraph => paragraph.lines));
