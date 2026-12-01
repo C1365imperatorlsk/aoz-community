@@ -13,7 +13,13 @@ const CityProfileUI = (() => {
       return el;
     };
     const w = () => cityProfileWords[lang()] || cityProfileWords.en;
-    const profile = () => data.profiles[data.version];
+    // Keep the legacy storage schema and both original slots for rollback.
+    // The selected slot is fixed on load; changing the informational label never changes city data.
+    let activeSlot = data.version;
+    const profile = () => data.profiles[activeSlot];
+    const labelKey = 'aozMyCity_gameLabel_v1';
+    let gameLabel = data.version;
+    try { const stored = storage.getItem(labelKey); if (['global','v1','v3'].includes(stored)) gameLabel = stored; } catch {}
     let saveLabel, result, transfer, textArea, message, recoverySlot;
     const statusKeys = {saved: 'saved', new: 'fresh', upgraded: 'upgraded', repaired: 'repaired', loadError: 'loadError', newer: 'newer', storageError: 'storageError', backupFailed: 'backupFailed'};
     const warnings = ['repaired', 'loadError', 'newer', 'storageError', 'backupFailed', 'saveError'];
@@ -142,10 +148,10 @@ const CityProfileUI = (() => {
       const actions = node('div', 'cpActions');
       actions.append(button(w().apply, () => {
         if (!pending) return;
-        const previous = {data, writable};
-        data = pending; writable = true;
+        const previous = {data, writable, activeSlot};
+        data = pending; activeSlot = data.version; writable = true;
         // The profile being replaced is kept as a local copy first.
-        if (!save({backup: true, reason: done})) { data = previous.data; writable = previous.writable; }
+        if (!save({backup: true, reason: done})) { data = previous.data; activeSlot = previous.activeSlot; writable = previous.writable; }
         render();
         if (status === 'saved') { message.textContent = w().imported; message.closest('details').open = true; }
       }), button(w().cancel, () => { pending = null; fileRequest++; transfer.replaceChildren(); }));
@@ -178,16 +184,19 @@ const CityProfileUI = (() => {
       const hero = node('div', 'cpHero');
       hero.append(node('div', 'cpBrand', 'AOZ COMMUNITY HUB'), node('h2', '', words.title), node('p', '', words.lead));
       section.append(hero);
-      const games = node('div', 'cpActions');
-      for (const game of CityProfile.games) {
-        const b = button(game === 'global' ? 'Global' : 'China V3', () => { data.version = game; save(); render(); });
-        b.dataset.cityGame = game; b.setAttribute('aria-pressed', String(data.version === game)); games.append(b);
-      }
-      section.append(games);
+      const gameField = node('label', 'cpField', words.gameLabel);
+      const gameSelect = node('select');
+      for (const [value, label] of [['global','Global'],['v1','China V1'],['v3','China V3']]) gameSelect.add(new Option(label, value));
+      gameSelect.value = gameLabel;
+      gameSelect.dataset.cityGame = 'selector';
+      gameSelect.onchange = () => {
+        gameLabel = gameSelect.value;
+        try { storage.setItem(labelKey, gameLabel); } catch {}
+      };
+      gameField.append(gameSelect); section.append(gameField);
       saveLabel = node('p', 'cpStatus'); saveLabel.setAttribute('role', 'status'); section.append(saveLabel); labelStatus();
       recoverySlot = node('div'); section.append(recoverySlot); recovery(recoverySlot);
       section.append(node('p', 'cpHint', words.local));
-      if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
       const hall = node('div', 'cpFields');
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main, v => { CityProfile.setLevel(p, 'main', v, meta); save(); render(); });
       const min = p.levels.main || 1;

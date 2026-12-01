@@ -1,5 +1,6 @@
 const cityProfileWords = {
   ru: {
+    gameLabel: "Версия игры",
     title: 'Мой город', lead: 'Сохраните свои уровни и запасы. Узнайте, сколько нужно для следующей мэрии.',
     local: 'Профили хранятся в этом браузере на этом устройстве. Для переноса сохраните резервную копию.',
     saved: 'Изменения сохранены', fresh: 'Укажите уровень мэрии, чтобы начать', saveError: 'Не удалось сохранить изменения. Сохраните резервную копию перед выходом.', loadError: 'Не удалось прочитать сохранённый профиль. Ранее сохранённые данные пока не перезаписаны.',
@@ -21,9 +22,10 @@ const cityProfileWords = {
     downloadOriginal: "Скачать исходные данные", resume: "Продолжить и сохранять изменения", resumeHint: "Перед первой записью исходные данные будут сохранены в резервной копии на этом устройстве.",
     previous: "Предыдущая копия на этом устройстве:", restorePrevious: "Восстановить предыдущую копию", downloadPrevious: "Скачать предыдущую копию",
     previousInvalid: "Предыдущую копию не удалось проверить. Её можно скачать.",
-    importReady: 'Копия проверена. Применение заменит оба профиля Global и China V3 на этом устройстве.', apply: 'Заменить профили', cancel: 'Отмена', imported: 'Профили восстановлены', backupText: 'Текст резервной копии'
+    importReady: "Копия проверена. Применение заменит сохранённые данные города на этом устройстве.", apply: 'Заменить профили', cancel: 'Отмена', imported: 'Профили восстановлены', backupText: 'Текст резервной копии'
   },
   pt: {
+    gameLabel: "Versão do jogo",
     "title": "Minha cidade",
     "lead": "Salve os níveis dos seus edifícios e seus recursos. Veja o que é necessário para a próxima melhoria da Prefeitura.",
     "local": "Os perfis são armazenados neste navegador, neste dispositivo. Salve uma cópia de segurança para transferi-los.",
@@ -78,13 +80,14 @@ const cityProfileWords = {
     "restorePrevious": "Restaurar cópia anterior",
     "downloadPrevious": "Baixar cópia anterior",
     "previousInvalid": "Não foi possível verificar a cópia anterior. Você pode baixá-la.",
-    "importReady": "Cópia verificada. Ao aplicá-la, os perfis Global e China V3 serão substituídos neste dispositivo.",
+    importReady: "Cópia verificada. Ao aplicá-la, os dados da cidade neste dispositivo serão substituídos.",
     "apply": "Substituir perfis",
     "cancel": "Cancelar",
     "imported": "Perfis restaurados",
     "backupText": "Texto da cópia"
   },
   en: {
+    gameLabel: "Game version",
     title: 'My city', lead: 'Save your building levels and supplies. See what your next City Hall needs.',
     local: 'Profiles are stored in this browser on this device. Save a backup to transfer them.',
     saved: 'Changes saved', fresh: 'Enter your City Hall level to start', saveError: 'Unable to save changes. Save a backup before leaving.', loadError: 'Unable to read the saved profile. Previously saved data has not been overwritten.',
@@ -106,9 +109,10 @@ const cityProfileWords = {
     downloadOriginal: "Download original data", resume: "Continue and save changes", resumeHint: "Before the first write, the original data will be kept as a backup on this device.",
     previous: "Previous copy on this device:", restorePrevious: "Restore previous copy", downloadPrevious: "Download previous copy",
     previousInvalid: "The previous copy could not be verified. You can download it.",
-    importReady: 'Backup checked. Applying it will replace both Global and China V3 profiles on this device.', apply: 'Replace profiles', cancel: 'Cancel', imported: 'Profiles restored', backupText: 'Backup text'
+    importReady: "Backup checked. Applying it replaces saved city data on this device.", apply: 'Replace profiles', cancel: 'Cancel', imported: 'Profiles restored', backupText: 'Backup text'
   },
   es: {
+    gameLabel: "Versión del juego",
     title: 'Mi ciudad', lead: 'Guarda tus niveles y recursos. Consulta lo necesario para la siguiente mejora del ayuntamiento.',
     local: 'Los perfiles se guardan en este navegador y dispositivo. Guarda una copia para trasladarlos.',
     saved: 'Cambios guardados', fresh: 'Indica el nivel del ayuntamiento para empezar', saveError: 'No se han podido guardar los cambios. Guarda una copia antes de salir.', loadError: 'No se pudo leer el perfil guardado. Los datos anteriores aún no se han sobrescrito.',
@@ -130,9 +134,10 @@ const cityProfileWords = {
     downloadOriginal: "Descargar datos originales", resume: "Continuar y guardar cambios", resumeHint: "Antes de la primera escritura, los datos originales se conservarán como copia en este dispositivo.",
     previous: "Copia anterior en este dispositivo:", restorePrevious: "Restaurar copia anterior", downloadPrevious: "Descargar copia anterior",
     previousInvalid: "No se pudo verificar la copia anterior. Puedes descargarla.",
-    importReady: 'Copia verificada. Aplicarla sustituirá ambos perfiles Global y China V3 de este dispositivo.', apply: 'Sustituir perfiles', cancel: 'Cancelar', imported: 'Perfiles restaurados', backupText: 'Texto de la copia'
+    importReady: "Copia verificada. Aplicarla sustituirá los datos de la ciudad en este dispositivo.", apply: 'Sustituir perfiles', cancel: 'Cancelar', imported: 'Perfiles restaurados', backupText: 'Texto de la copia'
   },
   vi: {
+    gameLabel: "Phiên bản trò chơi",
     title: 'Thành phố của tôi', lead: 'Lưu cấp công trình và tài nguyên. Xem cần gì để nâng Tòa thị chính tiếp theo.',
     local: 'Hồ sơ được lưu trong trình duyệt này trên thiết bị này. Hãy lưu bản sao để chuyển thiết bị.',
     saved: 'Đã lưu thay đổi', fresh: 'Nhập cấp Tòa thị chính để bắt đầu', saveError: 'Không thể lưu thay đổi. Hãy lưu bản sao trước khi thoát.', loadError: 'Không thể đọc hồ sơ đã lưu. Dữ liệu cũ chưa bị ghi đè.',
@@ -154,9 +159,10 @@ const cityProfileWords = {
     downloadOriginal: "Tải dữ liệu gốc", resume: "Tiếp tục và lưu thay đổi", resumeHint: "Trước lần ghi đầu tiên, dữ liệu gốc sẽ được giữ làm bản sao trên thiết bị này.",
     previous: "Bản sao trước đó trên thiết bị này:", restorePrevious: "Khôi phục bản sao trước đó", downloadPrevious: "Tải bản sao trước đó",
     previousInvalid: "Không thể kiểm tra bản sao trước đó. Bạn có thể tải nó xuống.",
-    importReady: 'Đã kiểm tra bản sao. Áp dụng sẽ thay cả hai hồ sơ Global và China V3 trên thiết bị này.', apply: 'Thay hồ sơ', cancel: 'Hủy', imported: 'Đã khôi phục hồ sơ', backupText: 'Nội dung bản sao'
+    importReady: "Đã kiểm tra bản sao. Áp dụng sẽ thay thế dữ liệu thành phố trên thiết bị này.", apply: 'Thay hồ sơ', cancel: 'Hủy', imported: 'Đã khôi phục hồ sơ', backupText: 'Nội dung bản sao'
   },
   ar: {
+    gameLabel: "إصدار اللعبة",
     title: 'مدينتي', lead: 'احفظ مستويات المباني ومواردك. اعرف ما تحتاجه لترقية دار البلدية.',
     local: 'تُحفظ الملفات في هذا المتصفح على هذا الجهاز. احفظ نسخة احتياطية لنقلها.',
     saved: 'تم حفظ التغييرات', fresh: 'أدخل مستوى دار البلدية للبدء', saveError: 'تعذر حفظ التغييرات. احفظ نسخة احتياطية قبل المغادرة.', loadError: 'تعذرت قراءة الملف المحفوظ. لم تُستبدل البيانات السابقة بعد.',
@@ -178,9 +184,10 @@ const cityProfileWords = {
     downloadOriginal: "تنزيل البيانات الأصلية", resume: "المتابعة وحفظ التغييرات", resumeHint: "قبل أول كتابة، سيُحتفظ بالبيانات الأصلية كنسخة احتياطية على هذا الجهاز.",
     previous: "النسخة السابقة على هذا الجهاز:", restorePrevious: "استعادة النسخة السابقة", downloadPrevious: "تنزيل النسخة السابقة",
     previousInvalid: "تعذر التحقق من النسخة السابقة. يمكنك تنزيلها.",
-    importReady: 'تم فحص النسخة. سيؤدي تطبيقها إلى استبدال ملفي Global وChina V3 على هذا الجهاز.', apply: 'استبدال الملفات', cancel: 'إلغاء', imported: 'تمت استعادة الملفات', backupText: 'نص النسخة الاحتياطية'
+    importReady: "تم التحقق من النسخة. سيؤدي تطبيقها إلى استبدال بيانات المدينة على هذا الجهاز.", apply: 'استبدال الملفات', cancel: 'إلغاء', imported: 'تمت استعادة الملفات', backupText: 'نص النسخة الاحتياطية'
   },
   zh: {
+    gameLabel: "遊戲版本",
     title: '我的城市', lead: '儲存建築等級與資源，查看下一級主城所需的材料。',
     local: '資料儲存在此裝置的此瀏覽器中。更換裝置前請儲存備份。',
     saved: '變更已儲存', fresh: '請先輸入目前主城等級', saveError: '無法儲存變更，離開前請儲存備份。', loadError: '無法讀取已儲存的資料，原有資料尚未被覆寫。',
@@ -202,9 +209,10 @@ const cityProfileWords = {
     downloadOriginal: "下載原始資料", resume: "繼續並儲存變更", resumeHint: "首次寫入前，原始資料會作為備份保留在此裝置上。",
     previous: "此裝置上的上一份副本：", restorePrevious: "還原上一份副本", downloadPrevious: "下載上一份副本",
     previousInvalid: "無法檢查上一份副本，但可以下載。",
-    importReady: '備份已檢查。套用後將取代此裝置上的Global與China V3兩份資料。', apply: '取代城市資料', cancel: '取消', imported: '城市資料已還原', backupText: '備份文字'
+    importReady: "備份已驗證。套用後將取代此裝置上的城市資料。", apply: '取代城市資料', cancel: '取消', imported: '城市資料已還原', backupText: '備份文字'
   },
   hr: {
+    gameLabel: "Verzija igre",
     title: 'Moj grad', lead: 'Spremi razine zgrada i zalihe. Provjeri što treba za sljedeću razinu gradske vijećnice.',
     local: 'Profili se spremaju u ovom pregledniku na ovom uređaju. Spremi sigurnosnu kopiju za prijenos.',
     saved: 'Promjene spremljene', fresh: 'Za početak upiši razinu gradske vijećnice', saveError: 'Promjene nije moguće spremiti. Spremi sigurnosnu kopiju prije izlaska.', loadError: 'Spremljeni profil nije moguće pročitati. Prethodni podaci još nisu prepisani.',
@@ -226,9 +234,10 @@ const cityProfileWords = {
     downloadOriginal: "Preuzmi izvorne podatke", resume: "Nastavi i spremaj promjene", resumeHint: "Prije prvog upisa izvorni podaci bit će sačuvani kao sigurnosna kopija na ovom uređaju.",
     previous: "Prethodna kopija na ovom uređaju:", restorePrevious: "Vrati prethodnu kopiju", downloadPrevious: "Preuzmi prethodnu kopiju",
     previousInvalid: "Prethodnu kopiju nije moguće provjeriti. Možeš je preuzeti.",
-    importReady: 'Kopija je provjerena. Primjena zamjenjuje oba profila Global i China V3 na ovom uređaju.', apply: 'Zamijeni profile', cancel: 'Odustani', imported: 'Profili vraćeni', backupText: 'Tekst sigurnosne kopije'
+    importReady: "Kopija je provjerena. Primjena će zamijeniti podatke grada na ovom uređaju.", apply: 'Zamijeni profile', cancel: 'Odustani', imported: 'Profili vraćeni', backupText: 'Tekst sigurnosne kopije'
   },
   it: {
+    gameLabel: "Versione del gioco",
     title: 'La mia città', lead: 'Salva livelli e risorse. Scopri cosa serve per il prossimo livello del municipio.',
     local: 'I profili sono salvati in questo browser su questo dispositivo. Salva una copia per trasferirli.',
     saved: 'Modifiche salvate', fresh: 'Inserisci il livello del municipio per iniziare', saveError: 'Impossibile salvare le modifiche. Salva una copia prima di uscire.', loadError: 'Impossibile leggere il profilo salvato. I dati precedenti non sono ancora stati sovrascritti.',
@@ -250,6 +259,6 @@ const cityProfileWords = {
     downloadOriginal: "Scarica dati originali", resume: "Continua e salva le modifiche", resumeHint: "Prima della prima scrittura, i dati originali verranno conservati come copia su questo dispositivo.",
     previous: "Copia precedente su questo dispositivo:", restorePrevious: "Ripristina copia precedente", downloadPrevious: "Scarica copia precedente",
     previousInvalid: "Impossibile verificare la copia precedente. Puoi scaricarla.",
-    importReady: 'Copia verificata. Applicandola sostituirai entrambi i profili Global e China V3 su questo dispositivo.', apply: 'Sostituisci profili', cancel: 'Annulla', imported: 'Profili ripristinati', backupText: 'Testo della copia'
+    importReady: "Copia verificata. Applicandola verranno sostituiti i dati della città su questo dispositivo.", apply: 'Sostituisci profili', cancel: 'Annulla', imported: 'Profili ripristinati', backupText: 'Testo della copia'
   }
 };
