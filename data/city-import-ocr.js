@@ -363,9 +363,19 @@ const CityImportOCR = (() => {
     async function recheckReadings() {
       const reviews = new Map(CitySmartImport.combine(observations)
         .filter(row => row.review).map(row => [row.stat.id, row]));
+      const videoReviews = videoMode ? new Map(CitySmartImport.combineVideo(observations).map(row => [row.stat.id, row])) : null;
       for (const [index, observation] of observations.entries()) {
         if (!observation) continue;
-        const targets = observation.found.filter(row => row.entry && !row.numericRetry && !row.bottomRetry && Number.isFinite(row.y) && reviews.has(row.stat.id));
+        const targets = observation.found.filter(row => {
+          if (!row.entry || row.numericRetry || row.bottomRetry || !Number.isFinite(row.y) || !reviews.has(row.stat.id)) return false;
+          const ranked = videoReviews?.get(row.stat.id);
+          // Do not spend another OCR pass on an already corroborated leading reading.
+          // Conflicting alternatives are retained and the row remains under review.
+          if (ranked?.conflict && ranked.corroboratedFrames >= 2 && row.videoEvidence === true &&
+              row.score === 1 && row.confidence >= 80 && !row.uncertain &&
+              CitySmartImport.sameValue(row.entry, ranked.readings[0].entry)) return false;
+          return true;
+        });
         if (!targets.length) continue;
         let picture;
         try { ({picture} = await limited(() => decode(files[index], signal), signal, 12000)); }

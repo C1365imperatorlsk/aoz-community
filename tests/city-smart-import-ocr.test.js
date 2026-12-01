@@ -334,3 +334,14 @@ test('contrast recovery does not manufacture a second strong video observation',
   assert.equal(r.rows[0].corroboratedFrames,1);
   assert.equal(r.rows[0].review,true);
 });
+
+test('video skips corroborated leading rechecks but retains conflicting alternative',async()=>{
+  const scan=scanner([{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.8%',enhanced:'+24.8%',confidence:30}]);
+  const result=await scan([0,1,2],{nextVideoFrames:()=>[]});
+  const row=result.rows.find(r=>r.stat.id==='march.speed');
+  assert.equal(row.readings[0].entry.value,'24.5');
+  assert(row.readings.some(r=>r.entry?.value==='24.8'));
+  assert.equal(row.conflict,true);assert.equal(row.review,true);
+  assert.equal(row.corroboratedFrames,2);
+  assert.equal(result.metrics.recognitionPasses,4);
+});
