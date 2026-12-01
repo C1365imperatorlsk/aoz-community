@@ -195,26 +195,27 @@ const CityImportOCR = (() => {
   }
   async function workerFor(models, signal) {
     const Tesseract = await limited(loadLibrary, signal);
-    const lang = bundled ? models : await limited(() => Promise.all(models.map(async code => {
-      const url = cdn + '@tesseract.js-data/' + code + '@1.0.0/4.0.0_best_int/' + code + '.traineddata.gz';
-      const response = await fetch(url, {signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
-      if (!response.ok) throw new Error('ocr-model');
-      return {code, data: new Uint8Array(await response.arrayBuffer())};
-    })), signal);
-    let abandoned = false, worker;
+    // Tesseract.js 6.0.1 accepts prefetched {code,data} models when loading,
+    // but initialize incorrectly joins their binary data as language names.
+    // Use the supported string-code path for both bundled and CDN workers.
+    // The CDN worker resolves its standard language-data URLs itself.
+    let abandoned = false, worker, failWorker;
+    const failure = new Promise((_, reject) => { failWorker = reject; });
     try {
-      worker = await limited(() => Tesseract.createWorker(lang, 1, {
+      worker = await limited(() => Promise.race([Tesseract.createWorker(models, 1, {
         workerPath: (bundled ? vendor : tesseract) + 'worker.min.js',
         workerBlobURL: !bundled,
         corePath: bundled ? vendor : cdn + 'tesseract.js-core@6.1.2',
         langPath: bundled ? vendor + 'models' : undefined,
         cacheMethod: 'none',
-        errorHandler: () => {}
+        errorHandler: () => failWorker(new Error('ocr-worker'))
       }).then(async created => {
         if (abandoned) await created.terminate();
         return created;
-      }), signal);
-      await limited(() => worker.setParameters({tessedit_pageseg_mode: '6', user_defined_dpi: '180'}), signal);
+      }), failure]), signal, 120000);
+      await limited(() => Promise.race([
+        worker.setParameters({tessedit_pageseg_mode: '6', user_defined_dpi: '180'}), failure
+      ]), signal);
       return worker;
     } catch (error) {
       abandoned = true;

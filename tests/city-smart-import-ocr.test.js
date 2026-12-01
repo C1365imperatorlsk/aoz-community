@@ -7,9 +7,9 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 // Supply OCR engine output so these cases exercise the browser scan and reconciliation deterministically.
-function scanner(images, preferred = 'en', {failNewWorker = false} = {}) {
+function scanner(images, preferred = 'en', {failNewWorker = false, bundled = true, failInitialization = false} = {}) {
   const document = {
-    currentScript: {src: 'https://example.test/data/city-import-ocr.js', hasAttribute: () => true},
+    currentScript: {src: 'https://example.test/data/city-import-ocr.js', hasAttribute: () => bundled},
     head: {append: tag => tag.onload()},
     createElement(tag) {
       if (tag === 'script') return {};
@@ -30,7 +30,9 @@ function scanner(images, preferred = 'en', {failNewWorker = false} = {}) {
     }
   };
   let workers = 0;
-  const window = {Tesseract: {async createWorker(models) {
+  const window = {Tesseract: {async createWorker(models, _oem, options) {
+    assert(Array.isArray(models) && models.every(code => typeof code === 'string'));
+    if (failInitialization) { options.errorHandler('fixture initialization failed'); return new Promise(() => {}); }
     if (++workers > 1 && failNewWorker) throw new Error('evidence-worker-unavailable');
     return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
       const fixture = images[canvas.image];
@@ -197,4 +199,15 @@ test('recovers a missing bottom row for manual review without replacing already 
   assert.equal(values['training.speed'].conflict, false);
   assert.equal(values['hospital.healingSpeed'].readings[0].entry.value, '382.9');
   assert.equal(values['hospital.healingSpeed'].review, true);
+});
+
+
+test('CDN initialization uses language names instead of binary model objects', async () => {
+  const result = await scanner([{normal: '+24.5%', enhanced: '+24.5%'}], 'en', {bundled: false})([0]);
+  assert.equal(result.rows[0].readings[0].entry.value, '24.5');
+});
+
+test('an OCR initialization error rejects instead of waiting for the timeout', async () => {
+  const scan = scanner([{normal: '+24.5%', enhanced: '+24.5%'}], 'ru', {bundled: false, failInitialization: true});
+  await assert.rejects(scan([0]), /ocr-worker/);
 });
