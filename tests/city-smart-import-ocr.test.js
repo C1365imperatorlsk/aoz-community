@@ -36,6 +36,9 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     if (++workers > 1 && failNewWorker) throw new Error('evidence-worker-unavailable');
     return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
       const fixture = images[canvas.image];
+      if (fixture.invalid || (fixture.requiredModel && models[0] !== fixture.requiredModel)) {
+        return {data: {blocks: []}};
+      }
       if (fixture.mirrored) {
         const word = (text, x0, x1) => ({text, confidence: 95, bbox: {x0, x1}});
         const row = (y0, words) => ({words, confidence: 95, bbox: {y0, y1: y0 + 10}});
@@ -238,4 +241,36 @@ test('failed optional video retry preserves initial rows',async()=>{
     nextVideoFrames:()=>{throw Error('decode failure');}
   });
   assert.equal(r.retryError,true);assert.equal(r.rows[0].readings[0].entry.value,'31.7');
+});
+
+test('video ignores menus around a verified screen without switching models',async()=>{
+  const scan=scanner([{invalid:true},{normal:'+24.5%',enhanced:'+24.5%'},{invalid:true}], 'en', {failNewWorker:true});
+  const result=await scan([0,1,2],{nextVideoFrames:()=>[]});
+  assert.equal(result.rows[0].readings[0].entry.value,'24.5');
+  assert.equal(result.rejected.length,2);
+  assert.equal(result.metrics.workerStarts,1);
+  assert.equal(result.metrics.discoveryPasses,0);
+  assert.equal(result.metrics.fingerprints,0);
+  assert.equal(result.metrics.recognitionPasses,5);
+});
+test('video retries language discovery once when initial model finds no screen',async()=>{
+  const scan=scanner([{normal:'+24.5%',enhanced:'+24.5%',requiredModel:'rus'}]);
+  const result=await scan([0],{nextVideoFrames:()=>[]});
+  assert.equal(result.rows[0].readings[0].entry.value,'24.5');
+  assert.equal(result.observations.length,1);
+  assert.equal(result.rejected.length,0);
+  assert.equal(result.metrics.discoveryPasses,1);
+  assert.equal(result.metrics.workerStarts,2);
+});
+test('video with no valid screen ends after one discovery replay',async()=>{
+  const result=await scanner([{invalid:true}])([0],{nextVideoFrames:()=>[]});
+  assert.equal(result.rows.length,0);
+  assert.equal(result.rejected.length,1);
+  assert.equal(result.metrics.discoveryPasses,1);
+  assert.equal(result.metrics.workerStarts,5);
+});
+test('screenshot mode still performs language discovery on each unrecognized frame',async()=>{
+  const r=await scanner([{normal:'+24.5%',enhanced:'+24.5%',requiredModel:'rus'}])([0]);
+  assert.equal(r.rows[0].readings[0].entry.value,'24.5');
+  assert.equal(r.metrics,undefined);
 });

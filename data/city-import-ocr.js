@@ -232,6 +232,10 @@ const CityImportOCR = (() => {
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
     let worker, activeLanguage;
+    // A screen recording is expected to use one game language. Do not initialize
+    // four unrelated OCR models for every menu, transition or blurred video frame.
+    let videoLanguageDiscovery = false, verifiedVideoScreen = false;
+    const metrics = {recognitionPasses: 0, workerStarts: 0, discoveryPasses: 0, fingerprints: 0};
     async function retryMirrored(frame, rows, result) {
       const anchored = CitySmartImport.observation(rows, 'ar', undefined, {mirrored: true});
       if (!anchored || (result && result.lang !== 'ar')) return result;
@@ -254,7 +258,9 @@ const CityImportOCR = (() => {
       let numberWorker;
       try {
         // Retain the label worker so its usable readings survive a failed optional numeric pass.
+        metrics.workerStarts++;
         numberWorker = await workerFor(modelsFor('en'), signal);
+        metrics.recognitionPasses++;
         const {data} = await limited(() => numberWorker.recognize(crop, {}, {blocks: true, text: false}), signal, 45000);
         const lines = linesIn(data).filter(line => line.confidence >= 65);
         const matches = (line, row) => {
@@ -287,11 +293,13 @@ const CityImportOCR = (() => {
       if (activeLanguage !== language) {
         if (worker) await worker.terminate();
         worker = null; activeLanguage = null;
+        metrics.workerStarts++;
         worker = await workerFor(modelsFor(language), signal);
         activeLanguage = language;
       }
       const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry);
       try {
+        metrics.recognitionPasses++;
         const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
@@ -348,6 +356,15 @@ const CityImportOCR = (() => {
       for (let index = 0; ; index++) {
         checkAbort(signal);
         if (index === files.length) {
+          if (videoMode && !verifiedVideoScreen && !videoLanguageDiscovery &&
+              rejected.some(item => item.reason === 'screen')) {
+            // The chosen language did not identify any screen. Replay once using
+            // the existing language discovery behavior, stopping model switches
+            // as soon as a valid screen has been found.
+            videoLanguageDiscovery = true; metrics.discoveryPasses++;
+            observations.length = rejected.length = recognitionLanguages.length = 0;
+            index = 0;
+          } else {
           if (!videoMode || files.length >= maxFiles) break;
           let extra;
           try {
@@ -362,10 +379,15 @@ const CityImportOCR = (() => {
           if (extra.length > maxFiles - files.length || bytes + additionalBytes > limits.batchBytes ||
               extra.some(f => !f?.size || f.size > limits.fileBytes)) { retryError = true; break; }
           files.push(...extra); bytes += additionalBytes;
+          }
         }
         onProgress(index, files.length);
         let decoded;
-        try { decoded = await limited(() => decode(files[index], signal, files.length > 1), signal, 12000); }
+        try {
+          const identify = !videoMode && files.length > 1;
+          if (identify) metrics.fingerprints++;
+          decoded = await limited(() => decode(files[index], signal, identify), signal, 12000);
+        }
         catch (error) {
           checkAbort(signal);
           rejected.push({index, reason: 'image'}); observations.push(null); continue;
@@ -379,7 +401,7 @@ const CityImportOCR = (() => {
             best = await recognize(picture, initial, true);
             fromContrast = Boolean(best);
           }
-          if (!best) {
+          if (!best && (!videoMode || (videoLanguageDiscovery && !verifiedVideoScreen))) {
             // Latin labels are also compared across languages. Change recognition models for other scripts.
             const fallbacks = game === 'v3' ? ['zh', 'ru', 'ar', 'vi'] : ['ru', 'ar', 'zh', 'vi'];
             for (const language of fallbacks) {
@@ -430,7 +452,7 @@ const CityImportOCR = (() => {
           else {
             recognitionLanguages[index] = activeLanguage;
             // Frames from the same recording are correlated evidence, not independent votes.
-            if (videoMode) best.sourceIndex = 0;
+            if (videoMode) { best.sourceIndex = 0; verifiedVideoScreen = true; }
             else if (fingerprint) {
               if (!originalByFingerprint.has(fingerprint)) originalByFingerprint.set(fingerprint, index);
               best.sourceIndex = originalByFingerprint.get(fingerprint);
@@ -448,7 +470,7 @@ const CityImportOCR = (() => {
         image.unmatched = image.unresolved.filter(y => !recovered.has(y)).length;
       }
       onProgress(files.length, files.length);
-      return {observations, rejected, rows, ...(videoMode ? {retryError} : {})};
+      return {observations, rejected, rows, ...(videoMode ? {retryError, metrics} : {})};
     } finally { if (worker) await worker.terminate(); }
   }
   return Object.freeze({limits, scan});
