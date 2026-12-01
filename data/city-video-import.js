@@ -116,14 +116,40 @@ const CityVideoImport = (function createVideoImport(){
     const pool=[...new Set(reserveTimes)].filter(t=>Number.isFinite(t)&&!usedSet.has(t)).sort((a,b)=>a-b);
     if(!pool.length||count<=0)return [];
     const map=new Map(rows.map(row=>[row.stat.id,row]));
-    const hits=new Map();
+    const hits=new Map(),unreadable=new Map();
     for(let i=0;i<observations.length;i++){
       if(!Number.isFinite(times[i]))continue;
       for(const row of observations[i]?.found||[]){
+        if(row.score===1&&!row.entry){
+          if(!unreadable.has(row.stat.id))unreadable.set(row.stat.id,[]);
+          unreadable.get(row.stat.id).push(times[i]);
+        }
         if(!row.entry||row.score<.9)continue;
         if(!hits.has(row.stat.id))hits.set(row.stat.id,[]);
         hits.get(row.stat.id).push(times[i]);
       }
+    }
+    // Exact labels with unreadable numbers locate an actual missing value.
+    // Probe both sides of that frame before spending the budget on already
+    // complete but uncorroborated values. No numeric guess is made.
+    const missingAnchors=statIds.filter(id=>unreadable.has(id)&&
+      (!map.get(id)?.readings?.[0]?.entry||map.get(id)?.incomplete)).map(id=>unreadable.get(id));
+    if(missingAnchors.length){
+      const chosen=[];
+      for(const anchors of missingAnchors){
+        if(chosen.length>=count)break;
+        const center=anchors[0];
+        const choices=pool.filter(t=>Math.abs(t-center)<=1.5&&!chosen.includes(t))
+          .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center)||b-a);
+        if(choices.length)chosen.push(choices[0]);
+      }
+      if(missingAnchors.length===1&&chosen.length<count&&chosen.length){
+        const center=missingAnchors[0][0],direction=Math.sign(chosen[0]-center);
+        const opposite=pool.filter(t=>!chosen.includes(t)&&Math.sign(t-center)===-direction&&Math.abs(t-center)<=1.5)
+          .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center));
+        if(opposite.length)chosen.push(opposite[0]);
+      }
+      if(chosen.length)return chosen.sort((a,b)=>a-b);
     }
     const seen=statIds.map((id,i)=>hits.has(id)?i:-1).filter(i=>i>=0);
     const targets=[];

@@ -184,3 +184,12 @@ assert.equal(ranked.readings[0].entry.value,'41.7');
 assert.equal(ranked.corroboratedFrames,2);
 assert.equal(ranked.review,true);
 console.log('Video alternatives ranked by distinct quality evidence without suppressing conflicts');
+
+for(const raw of ['+1/170cek.','+1/170сeк.','+1/170ceк']) {
+  const parsed=ocr.readValue(raw,'interval','ru',true);
+  assert.deepEqual(plain(parsed.entry),{unit:'interval',value:'1',seconds:'170'});
+  assert.equal(parsed.correction,true);
+  assert.equal(ocr.readValue(raw,'interval','ru'),null);
+}
+assert.equal(ocr.readValue('+1/170xyz','interval','ru',true),null);
+assert.equal(ocr.readValue('+1/170сек.','interval','ru',true).correction,false);

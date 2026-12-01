@@ -55,3 +55,10 @@ test('fallback explores unused regions instead of repeatedly probing one screen'
   assert.deepEqual(api.fallbackTimes([0,1,2,3,4,5,6],[2,3,4],2),[0,6]);
   assert.deepEqual(api.fallbackTimes([1,2],[1,2],2),[]);
 });
+
+test('exact unreadable label prioritizes adjacent reserve frames over already complete rows',()=>{
+  const mk=(id,entry)=>({stat:{id},entry,score:1});
+  const rows=[{stat:{id:'a'},readings:[{entry:{value:'1'}}],review:true},{stat:{id:'b'},readings:[{entry:null}],review:true,incomplete:true}];
+  const r=api.planRetries({statIds:['a','b'],rows,observations:[{found:[mk('a',{value:'1'})]},{found:[mk('b',null)]}],times:[4,10],reserveTimes:[3,5,9.5,10.5,11],count:2});
+  assert.deepEqual(r,[9.5,10.5]);
+});
