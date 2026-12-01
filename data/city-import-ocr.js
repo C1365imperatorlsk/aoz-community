@@ -223,8 +223,12 @@ const CityImportOCR = (() => {
       throw error;
     }
   }
-  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}}) {
-    if (!files.length || files.length > limits.files || files.reduce((total, f) => total + f.size, 0) > limits.batchBytes) throw new Error('ocr-batch');
+  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}, nextVideoFrames} = {}) {
+    const videoMode = typeof nextVideoFrames === 'function';
+    const maxFiles = videoMode ? 24 : limits.files;
+    files = [...files];
+    let bytes = files.reduce((total, f) => total + f.size, 0), retryError = false;
+    if (!files.length || files.length > maxFiles || bytes > limits.batchBytes) throw new Error('ocr-batch');
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
     let worker, activeLanguage;
@@ -341,7 +345,24 @@ const CityImportOCR = (() => {
       }
     }
     try {
-      for (let index = 0; index < files.length; index++) {
+      for (let index = 0; ; index++) {
+        checkAbort(signal);
+        if (index === files.length) {
+          if (!videoMode || files.length >= maxFiles) break;
+          let extra;
+          try {
+            extra = await nextVideoFrames({
+              observations, rows: CitySmartImport.combine(observations),
+              remaining: maxFiles - files.length
+            });
+          } catch (error) { checkAbort(signal); retryError = true; break; }
+          checkAbort(signal);
+          if (!Array.isArray(extra) || !extra.length) break;
+          const additionalBytes = extra.reduce((total, f) => total + (f?.size || 0), 0);
+          if (extra.length > maxFiles - files.length || bytes + additionalBytes > limits.batchBytes ||
+              extra.some(f => !f?.size || f.size > limits.fileBytes)) { retryError = true; break; }
+          files.push(...extra); bytes += additionalBytes;
+        }
         onProgress(index, files.length);
         let decoded;
         try { decoded = await limited(() => decode(files[index], signal, files.length > 1), signal, 12000); }
@@ -408,7 +429,9 @@ const CityImportOCR = (() => {
           if (!best) rejected.push({index, reason: 'screen'});
           else {
             recognitionLanguages[index] = activeLanguage;
-            if (fingerprint) {
+            // Frames from the same recording are correlated evidence, not independent votes.
+            if (videoMode) best.sourceIndex = 0;
+            else if (fingerprint) {
               if (!originalByFingerprint.has(fingerprint)) originalByFingerprint.set(fingerprint, index);
               best.sourceIndex = originalByFingerprint.get(fingerprint);
             }
@@ -425,7 +448,7 @@ const CityImportOCR = (() => {
         image.unmatched = image.unresolved.filter(y => !recovered.has(y)).length;
       }
       onProgress(files.length, files.length);
-      return {observations, rejected, rows};
+      return {observations, rejected, rows, ...(videoMode ? {retryError} : {})};
     } finally { if (worker) await worker.terminate(); }
   }
   return Object.freeze({limits, scan});

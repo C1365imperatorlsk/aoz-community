@@ -26,3 +26,19 @@ test('retry timestamps are bounded, deduplicated and sorted',()=>{
   assert.deepEqual(api.retrySelection([3,1,3],4),[1,3]);
   for(const a of [[],[4],[-1],[NaN],Array(25).fill(1)])assert.throws(()=>api.retrySelection(a,4),/video-retry-times/);
 });
+
+test('reserve ranking targets a missing row between recognized rows',()=>{
+  const mk=id=>({stat:{id},entry:{value:'1'},score:1});
+  const rows=['a','c'].map(id=>({stat:{id},readings:[{entry:{value:'1'}}],review:false}));
+  const r=api.planRetries({statIds:['a','b','c'],rows,observations:[{found:[mk('a')]},{found:[mk('c')]}],times:[5,9],reserveTimes:[0,5,6.25,7,9,20],count:1});
+  assert.equal(r.length,1);assert(r[0]>=6&&r[0]<=8);
+});
+test('retry stops when all values are reliable',()=>{
+  const row={stat:{id:'a'},entry:{value:'1'},score:1};
+  assert.deepEqual(api.planRetries({statIds:['a'],rows:[{stat:row.stat,readings:[{entry:row.entry}],review:false}],observations:[{found:[row]}],times:[5],reserveTimes:[6,8]}),[]);
+});
+test('reserve ranking does not exhaust partial recordings chasing unrecorded categories',()=>{
+  const row={stat:{id:'c'},entry:{value:'1'},score:1};
+  const r=api.planRetries({statIds:['a','b','c','d','e'],rows:[{stat:row.stat,readings:[{entry:row.entry}],review:false}],observations:[{found:[row]}],times:[5],reserveTimes:[5,6,9,30],count:6});
+  assert.equal(r.length,2);assert(!r.includes(5));assert(!r.includes(30));
+});

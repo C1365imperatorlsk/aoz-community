@@ -81,15 +81,18 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
   for (const file of ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'), context);
   }
-  return indices => {
-    const files = indices.map(index => {
+  return (indices, options = {}) => {
+    const makeFile = index => {
       const header = Buffer.alloc(42);
       Buffer.from('89504e470d0a1a0a0000000d494844520000006400000064', 'hex').copy(header);
       header.write('IDAT', 37);
       header[41] = index;
       return new Blob([header]);
+    };
+    return vm.runInContext('CityImportOCR.scan', context)(indices.map(makeFile), {
+      preferred, signal: new AbortController().signal,
+      ...(options.nextVideoFrames ? {nextVideoFrames: state => options.nextVideoFrames(state, makeFile)} : {})
     });
-    return vm.runInContext('CityImportOCR.scan', context)(files, {preferred, signal: new AbortController().signal});
   };
 }
 
@@ -210,4 +213,29 @@ test('CDN initialization uses language names instead of binary model objects', a
 test('an OCR initialization error rejects instead of waiting for the timeout', async () => {
   const scan = scanner([{normal: '+24.5%', enhanced: '+24.5%'}], 'ru', {bundled: false, failInitialization: true});
   await assert.rejects(scan([0]), /ocr-worker/);
+});
+
+test('adaptive video reads reserve frames without another worker and retains conflicts', async () => {
+  const scan=scanner([{normal:'+31.7%',enhanced:'+31.7%'},{normal:'+37.5%',enhanced:'+37.5%',extra:true}], 'en', {failNewWorker:true});
+  let calls=0;
+  const r=await scan([0],{nextVideoFrames:(state,makeFile)=>++calls===1?[makeFile(1)]:[]});
+  assert.equal(calls,2);
+  assert.equal(r.observations.length,2);
+  const march=r.rows.find(row=>row.stat.id==='march.speed');
+  assert.equal(march.conflict,true);assert.equal(march.review,true);
+  assert.equal(march.readings.length,2);
+  assert(r.rows.some(row=>row.stat.id==='training.speed'));
+  assert.equal(r.observations[0].sourceIndex,r.observations[1].sourceIndex);
+});
+test('video accepts nine primary frames, screenshot mode still rejects nine',async()=>{
+  const scan=scanner([{normal:'+31.7%',enhanced:'+31.7%'}]);
+  await assert.rejects(scan(Array(9).fill(0)),/ocr-batch/);
+  const r=await scan(Array(9).fill(0),{nextVideoFrames:()=>[]});
+  assert.equal(r.observations.length,9);assert.equal(r.rows[0].readings[0].images.size,1);
+});
+test('failed optional video retry preserves initial rows',async()=>{
+  const r=await scanner([{normal:'+31.7%',enhanced:'+31.7%'}])([0],{
+    nextVideoFrames:()=>{throw Error('decode failure');}
+  });
+  assert.equal(r.retryError,true);assert.equal(r.rows[0].readings[0].entry.value,'31.7');
 });

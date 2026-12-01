@@ -79,6 +79,84 @@ const CityVideoImport = (function createVideoImport(){
     return [...new Set(times)].sort((a,b)=>a-b);
   }
 
+
+  // Rank alternate timestamps near uncertain rows or gaps between known dictionary rows.
+  // Time is only a selection heuristic: OCR must verify labels and all values independently.
+  function planRetries({statIds,rows,observations,times,reserveTimes,used=[],count=2}){
+    const usedSet=new Set([...times,...used]);
+    const pool=[...new Set(reserveTimes)].filter(t=>Number.isFinite(t)&&!usedSet.has(t)).sort((a,b)=>a-b);
+    if(!pool.length||count<=0)return [];
+    const map=new Map(rows.map(row=>[row.stat.id,row]));
+    const hits=new Map();
+    for(let i=0;i<observations.length;i++){
+      if(!Number.isFinite(times[i]))continue;
+      for(const row of observations[i]?.found||[]){
+        if(!row.entry||row.score<.9)continue;
+        if(!hits.has(row.stat.id))hits.set(row.stat.id,[]);
+        hits.get(row.stat.id).push(times[i]);
+      }
+    }
+    const seen=statIds.map((id,i)=>hits.has(id)?i:-1).filter(i=>i>=0);
+    const targets=[];
+    for(let i=0;i<statIds.length;i++){
+      const id=statIds[i],row=map.get(id),own=hits.get(id)||[];
+      if(row?.readings?.[0]?.entry&&!row.review)continue;
+      if(own.length){targets.push({anchors:own,weight:row?.conflict?2:1,offset:1});continue;}
+      // For a partial recording do not chase every unrecorded category.
+      // Only gaps bracketed by observed rows, or one immediate edge neighbor.
+      if(!seen.length||i<seen[0]-1||i>seen[seen.length-1]+1)continue;
+      const left=seen.filter(j=>j<i).at(-1),right=seen.find(j=>j>i);
+      const a=left===undefined?[]:hits.get(statIds[left]),b=right===undefined?[]:hits.get(statIds[right]);
+      let anchors=[];
+      if(a.length&&b.length){
+        let best=[a[0],b[0]];
+        for(const x of a)for(const y of b)if(Math.abs(x-y)<Math.abs(best[0]-best[1]))best=[x,y];
+        anchors=[(best[0]+best[1])/2,...best];
+      }else anchors=[...a,...b];
+      if(anchors.length)targets.push({anchors,weight:3,offset:.75});
+    }
+    if(!targets.length&&!seen.length){
+      // Initial frames can show a menu before the actual list.
+      const mid=pool[Math.floor(pool.length/2)];
+      return [mid,...pool.filter(t=>t!==mid).sort((a,b)=>Math.min(...times.map(x=>Math.abs(b-x)))-Math.min(...times.map(x=>Math.abs(a-x))))].slice(0,count);
+    }
+    if(!targets.length)return [];
+    const out=[];
+    const score=(t,target)=>target.weight*Math.max(...target.anchors.map(a=>1/(1+Math.abs(Math.abs(t-a)-target.offset))));
+    const remaining=targets.slice();
+    while(out.length<count&&pool.length&&remaining.length){
+      const ranked=pool.map(t=>({t,score:remaining.reduce((sum,target)=>sum+score(t,target),0)/(out.some(x=>Math.abs(t-x)<.9)?2:1)}))
+        .sort((a,b)=>b.score-a.score||a.t-b.t);
+      const choice=ranked[0].t;out.push(choice);pool.splice(pool.indexOf(choice),1);
+      const strongest=remaining.map((target,i)=>({i,s:score(choice,target)})).sort((a,b)=>b.s-a.s)[0];
+      remaining.splice(strongest.i,1);
+    }
+    return out.sort((a,b)=>a-b);
+  }
+  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4}={}){
+    // Use the same recognition worker across initial and reserve frames.
+    const first=await extract(file,{signal,mode:'scroll',onProgress});
+    const times=first.frames.map(frame=>frame.time),initialCount=times.length;
+    const reserveTimes=first.reserveTimes,statIds=CityImportDetails.stats.map(stat=>stat.id);
+    let remainingBudget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
+    let reserveUsed=0;
+    const result=await CityImportOCR.scan(first.frames.map(frame=>frame.blob),{
+      signal,preferred,game,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
+      async nextVideoFrames({rows,observations,remaining}){
+        if(!remainingBudget)return [];
+        const chosen=planRetries({statIds,rows,observations,times,reserveTimes,count:Math.min(2,remainingBudget,remaining)});
+        if(!chosen.length)return [];
+        const retry=await extract(file,{signal,mode:'scroll',retryTimes:chosen,onProgress});
+        remainingBudget-=retry.frames.length;reserveUsed+=retry.frames.length;
+        times.push(...retry.frames.map(frame=>frame.time));
+        return retry.frames.map(frame=>frame.blob);
+      }
+    });
+    const readIds=new Set(result.rows.filter(row=>row.readings[0]?.entry).map(row=>row.stat.id));
+    return {...result,video:{duration:first.duration,sampled:first.sampled,initialCount,reserveUsed,
+      truncated:first.truncated,missingIds:statIds.filter(id=>!readIds.has(id)),times}};
+  }
+
   function check(signal){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');}
   function event(video,type,signal,action){
     return new Promise((resolve,reject)=>{
@@ -138,6 +216,6 @@ const CityVideoImport = (function createVideoImport(){
       return {duration,width:w,height:h,sampled:times.length,unique:result.unique,truncated:result.truncated,frames,reserveTimes:times.filter(t=>!extracted.has(t))};
     }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);small.width=full.width=0;}
   }
-  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection});
+  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,importDetails});
 })();
 if(typeof module!=='undefined')module.exports=CityVideoImport;
