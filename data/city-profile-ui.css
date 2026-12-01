@@ -48,3 +48,10 @@
 #hubCity .cpSmartList{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:8px 12px;font-size:.86rem;margin:8px 0}
 #hubCity .cpSmartList dt,#hubCity .cpSmartList dd{overflow-wrap:anywhere}
 #hubCity .cpSmartList dd{margin:0;text-align:end;max-width:28ch}
+#hubCity .cpCloud{margin:16px 0;padding:13px;border:1px solid #3d5367;border-radius:11px;background:#142231}
+#hubCity .cpCloud h3{margin:0;font-size:1rem}
+#hubCity .cpCloud .cpActions{margin-block-end:0}
+#hubCity .cpCloudLink{display:inline-flex;min-height:44px;align-items:center;color:#a3dced}
+#hubCity .cpCloudDiff{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.875rem}
+#hubCity .cpCloudDiff th,#hubCity .cpCloudDiff td{padding:.45rem .35rem;border-block-end:1px solid #3d5367;text-align:start;vertical-align:top;overflow-wrap:anywhere}
+#hubCity .cpCloudDiff th:first-child{width:40%}

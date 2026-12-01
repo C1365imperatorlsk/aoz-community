@@ -65,22 +65,28 @@ const CityImportOCR = (() => {
     }
     return null;
   }
-  async function decode(file, signal) {
+  async function decode(file, signal, identify = false) {
     if (!file.size || file.size > limits.fileBytes) throw new Error('ocr-image');
     const bytes = await file.arrayBuffer();
     checkAbort(signal);
     const size = dimensions(bytes);
     if (!size || Math.min(size[0], size[1]) < 80 || Math.max(size[0], size[1]) > 8500 || size[0] * size[1] > limits.pixels) throw new Error('ocr-image');
+    let fingerprint;
+    if (identify && globalThis.crypto?.subtle) {
+      const digest = await crypto.subtle.digest('SHA-256', bytes).catch(() => null);
+      if (digest) fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      checkAbort(signal);
+    }
     const blob = new Blob([bytes], {type: size[2]});
     if (typeof createImageBitmap === 'function') {
-      try { return await createImageBitmap(blob); } catch {}
+      try { return {picture: await createImageBitmap(blob), fingerprint}; } catch {}
     }
     const url = URL.createObjectURL(blob);
     try {
       const image = new Image();
       image.src = url;
       await image.decode();
-      return image;
+      return {picture: image, fingerprint};
     } finally { URL.revokeObjectURL(url); }
   }
   function prepare(image, contrast, focus) {
@@ -201,7 +207,8 @@ const CityImportOCR = (() => {
   }
   async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}}) {
     if (!files.length || files.length > limits.files || files.reduce((total, f) => total + f.size, 0) > limits.batchBytes) throw new Error('ocr-batch');
-    const observations = [], rejected = [];
+    const observations = [], rejected = [], recognitionLanguages = [];
+    const originalByFingerprint = new Map();
     let worker, activeLanguage;
     async function recognize(image, language, contrast, hint) {
       if (activeLanguage !== language) {
@@ -215,22 +222,64 @@ const CityImportOCR = (() => {
         const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         const result = CitySmartImport.observation(rows, language, hint);
-        if (result) result.unresolved = [
-          ...rows.filter(row => row.value && !row.header && !result.found.some(found => found.y === row.y)).map(row => row.y),
-          ...result.found.filter(row => !row.entry).map(row => row.y)
-        ];
+        if (result) {
+          for (const row of result.found) row.contrast = contrast;
+          result.unresolved = [
+            ...rows.filter(row => row.value && !row.header && !result.found.some(found => found.y === row.y)).map(row => row.y),
+            ...result.found.filter(row => !row.entry).map(row => row.y)
+          ];
+        }
         return result;
       } finally { frame.canvas.width = frame.canvas.height = 0; }
+    }
+    async function recheckReadings() {
+      const reviews = new Map(CitySmartImport.combine(observations)
+        .filter(row => row.review).map(row => [row.stat.id, row]));
+      for (const [index, observation] of observations.entries()) {
+        if (!observation) continue;
+        const targets = observation.found.filter(row => row.entry && Number.isFinite(row.y) && reviews.has(row.stat.id));
+        if (!targets.length) continue;
+        let picture;
+        try { ({picture} = await limited(() => decode(files[index], signal), signal, 12000)); }
+        catch { checkAbort(signal); continue; }
+        try {
+          for (const contrast of [false, true]) {
+            const group = targets.filter(row => row.contrast !== contrast);
+            if (!group.length) continue;
+            const retry = await recognize(picture, recognitionLanguages[index], contrast,
+              {...observation, unresolved: group.map(row => row.y)});
+            if (!retry) continue;
+            for (const row of group) {
+              const candidates = retry.found.filter(candidate => candidate.stat.id === row.stat.id &&
+                !candidate.uncertain && candidate.score >= .91 && Math.abs(candidate.y - row.y) < .014);
+              for (const candidate of candidates) {
+                const strong = candidate.score === 1 && candidate.confidence >= 80;
+                if (CitySmartImport.sameValue(candidate.entry, row.entry)) {
+                  if (strong) row.uncertain = false;
+                } else if (strong || reviews.get(row.stat.id).conflict) {
+                  // Keep both readings for explicit review. This image can support a value only once.
+                  observation.found.push({...candidate, uncertain: true});
+                }
+              }
+            }
+          }
+        } catch {
+          checkAbort(signal);
+          // A failed optional retry leaves the original observations available for review.
+          break;
+        } finally { picture.close?.(); }
+      }
     }
     try {
       for (let index = 0; index < files.length; index++) {
         onProgress(index, files.length);
-        let picture;
-        try { picture = await limited(() => decode(files[index], signal), signal, 12000); }
+        let decoded;
+        try { decoded = await limited(() => decode(files[index], signal, files.length > 1), signal, 12000); }
         catch (error) {
           checkAbort(signal);
           rejected.push({index, reason: 'image'}); observations.push(null); continue;
         }
+        const {picture, fingerprint} = decoded;
         try {
           const initial = activeLanguage || preferred;
           let best = await recognize(picture, initial, false);
@@ -265,36 +314,27 @@ const CityImportOCR = (() => {
               }
             }
           }
-          // Re-read overlapping contradictory rows at their original position.
-          // Never discard a valid alternative merely because a second pass agrees.
-          if (best) {
-            const previous = CitySmartImport.combine(observations);
-            const targets = best.found.filter(row => row.entry && Number.isFinite(row.y) &&
-              previous.some(item => item.stat.id === row.stat.id &&
-                item.readings.some(reading => reading.entry && !CitySmartImport.sameValue(reading.entry, row.entry))));
-            if (targets.length) {
-              const retry = await recognize(picture, activeLanguage, true,
-                {...best, unresolved: targets.map(row => row.y)});
-              if (retry && retry.screen === best.screen && retry.lang === best.lang) {
-                for (const row of targets) {
-                  const alternatives = retry.found.filter(candidate => candidate.stat.id === row.stat.id &&
-                    candidate.entry && candidate.score >= .91 && Math.abs(candidate.y - row.y) < .014);
-                  for (const candidate of alternatives) {
-                    if (!CitySmartImport.sameValue(candidate.entry, row.entry)) {
-                      best.found.push({...candidate, uncertain: true});
-                    }
-                  }
-                }
-              }
+          if (!best) rejected.push({index, reason: 'screen'});
+          else {
+            recognitionLanguages[index] = activeLanguage;
+            if (fingerprint) {
+              if (!originalByFingerprint.has(fingerprint)) originalByFingerprint.set(fingerprint, index);
+              best.sourceIndex = originalByFingerprint.get(fingerprint);
             }
           }
-          if (!best) rejected.push({index, reason: 'screen'});
-          else best.unmatched = best.unresolved.length;
           observations.push(best);
         } finally { picture.close?.(); }
       }
+      // Wait for every initial read so the same rows are retried in either upload order.
+      await recheckReadings();
+      const rows = CitySmartImport.combine(observations);
+      const reliable = new Set(rows.filter(row => !row.review).map(row => row.stat.id));
+      for (const image of observations.filter(Boolean)) {
+        const recovered = new Set(image.found.filter(row => row.score === 1 && reliable.has(row.stat.id)).map(row => row.y));
+        image.unmatched = image.unresolved.filter(y => !recovered.has(y)).length;
+      }
       onProgress(files.length, files.length);
-      return {observations, rejected, rows: CitySmartImport.combine(observations)};
+      return {observations, rejected, rows};
     } finally { if (worker) await worker.terminate(); }
   }
   return Object.freeze({limits, scan});

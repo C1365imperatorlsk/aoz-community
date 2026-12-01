@@ -170,7 +170,7 @@ const CitySmartImport = (() => {
           const value = readValue(row.value, stat.unit, lang, true);
           const entry = value?.entry || null;
           if (entry) exact.set(stat.id, Math.max(exact.get(stat.id) || 0, score));
-          found.push({stat, raw: row.value, entry, score, y: row.y,
+          found.push({stat, raw: row.value, entry, score, y: row.y, confidence: row.confidence,
             uncertain: !entry || value.correction || score < .9 || row.confidence < 55});
         }
         if (exact.size < (title || hint ? 1 : 3)) continue;
@@ -187,6 +187,7 @@ const CitySmartImport = (() => {
     const byId = new Map();
     observations.forEach((image, index) => {
       if (!image) return;
+      const sourceIndex = image.sourceIndex ?? index;
       for (const row of image.found) {
         const {stat, entry, raw, score, uncertain} = row;
         if (!byId.has(stat.id)) byId.set(stat.id, {stat, readings: [], images: new Set()});
@@ -196,8 +197,8 @@ const CitySmartImport = (() => {
         if (identical) {
           identical.uncertain &&= uncertain;
           identical.score = Math.max(identical.score, score);
-          identical.images.add(index);
-        } else result.readings.push({entry, raw, score, uncertain, lang: image.lang, images: new Set([index])});
+          identical.images.add(sourceIndex);
+        } else result.readings.push({entry, raw, score, uncertain, lang: image.lang, images: new Set([sourceIndex])});
       }
     });
     return screens.flatMap(screen => screen.stats.filter(stat => byId.has(stat.id)).map(stat => {

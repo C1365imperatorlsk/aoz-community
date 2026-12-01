@@ -1,0 +1,116 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {webcrypto} = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+// Supply OCR engine output so these cases exercise the browser scan and reconciliation deterministically.
+function scanner(images) {
+  const document = {
+    currentScript: {src: 'https://example.test/data/city-import-ocr.js', hasAttribute: () => true},
+    head: {append: tag => tag.onload()},
+    createElement(tag) {
+      if (tag === 'script') return {};
+      const canvas = {};
+      canvas.getContext = () => ({
+        fillRect() {},
+        drawImage(source, ...args) {
+          canvas.image = source.image;
+          canvas.contrast = source.contrast;
+          canvas.yOffset = args.length === 8 ? args[1] - args[5] : 0;
+        },
+        getImageData() { return {data: new Uint8Array(123 * 123 * 4)}; },
+        putImageData() { canvas.contrast = true; }
+      });
+      return canvas;
+    }
+  };
+  const window = {Tesseract: {async createWorker() {
+    return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
+      const {normal, enhanced, confidence = 95} = images[canvas.image];
+      const value = canvas.contrast ? enhanced : normal;
+      const quality = canvas.contrast ? 95 : confidence;
+      const word = (text, x0) => ({text, confidence: quality, bbox: {x0}});
+      const lines = [
+        {words: [word('Details', 23)], bbox: {y0: 22}, confidence: 95},
+        {words: [word('March', 23), word('speed', 43), word(value, 104)],
+          bbox: {y0: 62 - canvas.yOffset}, confidence: quality}
+      ];
+      if (images[canvas.image].extra) lines.push({
+        words: [word('Recruitment', 23), word('speed', 61), word('+17.6%', 104)],
+        bbox: {y0: 92 - canvas.yOffset}, confidence: 95
+      });
+      return {data: {blocks: [{paragraphs: [{lines}]}]}};
+    }};
+  }}};
+  const context = vm.createContext({document, window, URL, Blob, DOMException, setTimeout, clearTimeout, crypto: webcrypto,
+    createImageBitmap: async blob => ({width: 100, height: 100, image: new Uint8Array(await blob.arrayBuffer())[41]})});
+  for (const file of ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'), context);
+  }
+  return indices => {
+    const files = indices.map(index => {
+      const header = Buffer.alloc(42);
+      Buffer.from('89504e470d0a1a0a0000000d494844520000006400000064', 'hex').copy(header);
+      header.write('IDAT', 37);
+      header[41] = index;
+      return new Blob([header]);
+    });
+    return vm.runInContext('CityImportOCR.scan', context)(files, {signal: new AbortController().signal});
+  };
+}
+
+test('re-reads overlapping conflicts in both upload orders and retains the disagreeing reading', async () => {
+  const scan = scanner([{normal: '+31.7%', enhanced: '+37.5%'}, {normal: '+37.5%', enhanced: '+37.5%'}]);
+  for (const order of [[0, 1], [1, 0]]) {
+    const {rows: [row]} = await scan(order);
+    assert.equal(row.conflict, true);
+    assert.equal(row.review, true);
+    assert.deepEqual(Array.from(row.readings, reading => reading.entry.value), ['37.5', '31.7']);
+    assert.equal(row.readings[0].images.size, 2);
+  }
+});
+
+test('corroborates a low-confidence reading while leaving an inferred sign for review', async () => {
+  const scan = scanner([{normal: '+24.5%', enhanced: '+24.5%', confidence: 30}, {normal: '19.25%', enhanced: '19.25%'}]);
+  const {rows: [corroborated]} = await scan([0]);
+  assert.equal(corroborated.review, false);
+  assert.equal(corroborated.readings[0].entry.value, '24.5');
+  const {rows: [inferred]} = await scan([1]);
+  assert.equal(inferred.review, true);
+});
+
+test('reports an unreadable row only while no screenshot has a reliable reading for it', async () => {
+  const scan = scanner([{normal: '+24.?%', enhanced: '+24.?%', extra: true}, {normal: '+24.5%', enhanced: '+24.5%'}]);
+  const unreadable = await scan([0]);
+  assert.equal(unreadable.observations[0].unmatched, 1);
+  const recovered = await scan([0, 1]);
+  assert.equal(recovered.rows.find(row => row.stat.id === 'march.speed').readings[0].entry.value, '24.5');
+  assert.equal(recovered.observations[0].unmatched, 0);
+});
+
+test('keeps recovered contrast-only values marked for review', async () => {
+  const scan = scanner([{normal: '+24.?%', enhanced: '+24.5%', extra: true}]);
+  const result = await scan([0]);
+  const row = result.rows.find(row => row.stat.id === 'march.speed');
+  assert.equal(row.readings[0].entry.value, '24.5');
+  assert.equal(row.review, true);
+});
+
+test('retains a reliable contradictory recheck even for a single screenshot', async () => {
+  const scan = scanner([{normal: '+24.5%', enhanced: '+24.8%', confidence: 30}]);
+  const {rows: [row]} = await scan([0]);
+  assert.equal(row.conflict, true);
+  assert.equal(row.review, true);
+  assert.deepEqual(Array.from(row.readings, reading => reading.entry.value).sort(), ['24.5', '24.8']);
+});
+
+test('byte-identical screenshots do not add independent votes', async () => {
+  const scan = scanner([{normal: '+31.7%', enhanced: '+31.7%'}, {normal: '+37.5%', enhanced: '+37.5%'}]);
+  const {rows: [row]} = await scan([0, 0, 1]);
+  assert.equal(row.conflict, true);
+  assert.equal(row.images.size, 3);
+  assert.equal(row.readings.find(reading => reading.entry.value === '31.7').images.size, 1);
+});

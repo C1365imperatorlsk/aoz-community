@@ -7,7 +7,7 @@ const CityImportUI = (() => {
     const section = node('section', 'cpSmart');
     const actions = node('div', 'cpActions'), file = node('input');
     const status = node('p', 'cpHint cpSmartStatus'), output = node('div', 'cpSmartOutput');
-    let controller;
+    let controller, reviewing = false;
     const text = (key, args = {}) => w[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
     function say(key, args) { status.textContent = key ? text(key, args) : ''; }
     status.setAttribute('role', 'status');
@@ -20,7 +20,7 @@ const CityImportUI = (() => {
     section.append(node('h3', '', w.title), node('p', 'cpHint', w.hint), file, actions, status, output);
     function stop() { controller?.abort(); controller = null; }
     function restore() {
-      stop(); output.replaceChildren();
+      stop(); reviewing = false; output.replaceChildren();
       const p = profile(), details = p.systems?.details, newer = details && details.schema !== 1;
       choose.disabled = !canWrite() || Boolean(newer);
       if (choose.disabled) say(newer ? 'newer' : 'unavailable');
@@ -41,11 +41,13 @@ const CityImportUI = (() => {
       output.append(stampLine, stored);
       if (p.detailsUndo && !choose.disabled) {
         const undo = button(w.undo, () => {
+          reviewing = true;
           const line = node('div', 'cpNotice');
           line.append(node('p', '', w.confirmUndo));
           const confirmation = node('div', 'cpActions');
-          confirmation.append(button(w.undo, () => {
-            const state = commit('undo');
+          confirmation.append(button(w.undo, async () => {
+            for (const control of confirmation.children) control.disabled = true;
+            const state = await commit('undo');
             restore(); say(state);
           }), button(w.cancel, restore));
           line.append(confirmation); undo.replaceWith(line);
@@ -56,7 +58,7 @@ const CityImportUI = (() => {
       }
     }
     function preview(result) {
-      if (result.rows.length) output.replaceChildren();
+      if (result.rows.length) { reviewing = true; output.replaceChildren(); }
       else restore();
       const validRows = result.rows.filter(row => row.readings.some(reading => reading.entry));
       const certainCount = validRows.length;
@@ -72,19 +74,23 @@ const CityImportUI = (() => {
       const saved = profile().systems?.details?.stats || {};
       const controls = new Map();
       const form = node('div', 'cpSmartReview');
-      const confirm = button(w.apply, () => {
+      let committing = false;
+      const confirm = button(w.apply, async () => {
         const entries = {};
         for (const [id, control] of controls) if (control.include.checked && control.value()) entries[id] = control.value();
-        if (!Object.keys(entries).length) return;
-        const state = commit('apply', entries);
+        if (committing || !Object.keys(entries).length) return;
+        committing = true; cancel.disabled = true; choose.disabled = true; update();
+        const state = await commit('apply', entries);
+        committing = false; cancel.disabled = false; choose.disabled = !canWrite();
         if (state !== 'changed') restore();
+        else update();
         say(state);
       });
       confirm.dataset.cityOcrApply = '';
       confirm.classList.add('cpSmartPrimary');
       function update() {
         const selected = [...controls.values()].filter(control => control.include.checked);
-        confirm.disabled = !selected.length || selected.some(control => !control.value());
+        confirm.disabled = committing || !selected.length || selected.some(control => !control.value());
       }
       for (const [key, names] of Object.entries(screen.sections)) {
         const rows = result.rows.filter(row => row.stat.section === key);
@@ -139,7 +145,8 @@ const CityImportUI = (() => {
         form.append(group);
       }
       const buttons = node('div', 'cpActions');
-      buttons.append(confirm, button(w.cancel, () => { restore(); say(); choose.focus(); }));
+      const cancel = button(w.cancel, () => { restore(); say(); choose.focus(); });
+      buttons.append(confirm, cancel);
       form.append(buttons);
       output.append(form);
       update();
@@ -171,7 +178,8 @@ const CityImportUI = (() => {
       }
     };
     restore();
-    return {element: section, stop, cancel() { if (controller) { restore(); say(); } }};
+    return {element: section, stop, hasDraft: () => reviewing || Boolean(controller),
+      cancel() { if (controller) { restore(); say(); } }};
   }
   return Object.freeze({install});
 })();

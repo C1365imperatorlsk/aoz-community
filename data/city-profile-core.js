@@ -273,6 +273,7 @@ const CityProfile = (() => {
       if (current !== null && current !== text && (options.backup || current !== options.baseline)) {
         if (!keepBackup(storage, current, options.reason || 'overwrite')) return false;
       }
+      if (own(options, 'ifCurrent') && storage.getItem(storageKey) !== options.ifCurrent) return false;
       storage.setItem(storageKey, text);
       return storage.getItem(storageKey) === text;
     } catch { return false; }
