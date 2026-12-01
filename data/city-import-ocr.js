@@ -227,9 +227,13 @@ const CityImportOCR = (() => {
     async function retryMirrored(frame, rows, result) {
       const anchored = CitySmartImport.observation(rows, 'ar', undefined, {mirrored: true});
       if (!anchored || (result && result.lang !== 'ar')) return result;
+      // A verified screen with exact labels is still useful if every number is unreadable.
+      // Keep these rows unchecked for explicit manual entry; never guess numeric values.
+      const base = result || {...anchored, found: anchored.found
+        .filter(row => row.score === 1).map(row => ({...row, entry: null, uncertain: true}))};
       const pending = anchored.found.filter(row => row.score === 1 && !row.entry &&
         !result?.found.some(existing => existing.stat.id === row.stat.id && existing.entry));
-      if (!pending.length) return result;
+      if (!pending.length) return base;
       const crop = document.createElement('canvas');
       crop.width = Math.floor(Math.min(
         Math.max(...pending.map(row => row.valueBox.x1)) + frame.pad,
@@ -237,7 +241,7 @@ const CityImportOCR = (() => {
       ));
       crop.height = frame.canvas.height;
       const context = crop.getContext('2d');
-      if (!context || !crop.width) return result;
+      if (!context || !crop.width) { crop.width = crop.height = 0; return base; }
       context.drawImage(frame.canvas, 0, 0, crop.width, crop.height, 0, 0, crop.width, crop.height);
       let numberWorker;
       try {
@@ -259,14 +263,13 @@ const CityImportOCR = (() => {
           if (value) recovered.push({...row, raw, entry: value.entry, confidence: candidates[0].confidence,
             numericRetry: true, uncertain: true});
         }
-        if (!recovered.length) return result;
-        const base = result || anchored;
+        if (!recovered.length) return base;
         return {...base, found: [
           ...base.found.filter(row => !recovered.some(found => found.stat.id === row.stat.id && found.y === row.y)), ...recovered
         ]};
       } catch {
         checkAbort(signal);
-        return result;
+        return base;
       } finally {
         crop.width = crop.height = 0;
         if (numberWorker) await numberWorker.terminate().catch(() => {});

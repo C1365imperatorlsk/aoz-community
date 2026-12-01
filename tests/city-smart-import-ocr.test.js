@@ -113,6 +113,18 @@ test('an unavailable numeric model leaves the original mirrored readings usable'
   assert.equal(result.rows.find(row => row.stat.id === 'march.speed').readings[0].entry.value, '24.5');
 });
 
+test('keeps verified Arabic labels available for manual entry if every value is unreadable', async () => {
+  for (const failNewWorker of [false, true]) {
+    const scan = scanner([{mirrored: true, initial: ['broken', 'broken', 'broken'],
+      values: [null, null, null]}], 'ar', {failNewWorker});
+    const result = await scan([0]);
+    assert.equal(result.rejected.length, 0);
+    assert.deepEqual(Array.from(result.rows, row => [row.stat.id, row.readings[0].entry, row.review]),
+      [['march.speed', null, true], ['training.speed', null, true], ['research.speed', null, true]]);
+    assert.equal(result.observations[0].unmatched, 3);
+  }
+});
+
 test('numbers beside Arabic text need sufficient evidence of a Details screen', async () => {
   const scan = scanner([{mirrored: true, title: 'ملف شخصي', initial: ['7+', '8+', '+2'],
     values: ['+24.5%', '+8.125%', '+9.4%']}], 'ar');

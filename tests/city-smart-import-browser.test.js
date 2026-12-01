@@ -1,7 +1,9 @@
 'use strict';
 // UI scenarios use controlled OCR results. Actual-image accuracy is measured separately.
 const assert = require('node:assert/strict');
-const {chromium} = require('playwright');
+const {chromium, webkit} = require('playwright');
+const engine = process.env.AOZ_TEST_ENGINE || 'chromium';
+assert(['chromium', 'webkit'].includes(engine));
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 
@@ -32,7 +34,7 @@ const ocrStub = `const CityImportOCR = {
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'],
     {cwd: path.join(__dirname, '..'), stdio: 'ignore'});
   const origin = 'http://127.0.0.1:' + port;
-  const browser = await chromium.launch();
+  const browser = await ({chromium, webkit})[engine].launch();
   const errors = [];
   let screens = 0;
   try {
@@ -119,7 +121,7 @@ const ocrStub = `const CityImportOCR = {
       await context.close();
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({uiLanguages: langs.length, mobileScreens: screens, ocrInput: 'controlled'}));
+    console.log(JSON.stringify({engine, uiLanguages: langs.length, mobileScreens: screens, ocrInput: 'controlled'}));
   } finally {
     await browser.close();
     server.kill();
