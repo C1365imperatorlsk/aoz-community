@@ -20,6 +20,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false} = {}) {
           canvas.image = source.image;
           canvas.contrast = source.contrast;
           canvas.numbersOnly = source.width > canvas.width;
+          canvas.zoomed = args.length === 8 && canvas.width > source.width;
           canvas.yOffset = args.length === 8 ? args[1] - args[5] : 0;
         },
         getImageData() { return {data: new Uint8Array(123 * 123 * 4)}; },
@@ -42,6 +43,19 @@ function scanner(images, preferred = 'en', {failNewWorker = false} = {}) {
           : [row(22, [word(fixture.title || 'التفاصيل', 110, 144)]),
             ...labels.map((label, index) => row(51 + 27 * index,
               [word(label, 99, 149), word(fixture.initial[index], 26, 43)]))];
+        return {data: {blocks: [{paragraphs: [{lines}]}]}};
+      }
+      if (fixture.bottom) {
+        const word = (text, x0) => ({text, confidence: 95, bbox: {x0}});
+        const line = (y0, words) => ({words, bbox: {y0}, confidence: 95});
+        const lines = canvas.zoomed ? [
+          line(36, [word('Recruitment', 40), word('speed', 95), word('+99%', 177)]),
+          line(54, [word('Healing', 40), word('speed', 95), word('+382.9%', 177)])
+        ] : [
+          line(22, [word('Details', 23)]),
+          line(62, [word('March', 23), word('speed', 43), word('+24.5%', 104)]),
+          line(127, [word('Recruitment', 23), word('speed', 61), word('+17.6%', 104)])
+        ];
         return {data: {blocks: [{paragraphs: [{lines}]}]}};
       }
       const {normal, enhanced, confidence = 95} = images[canvas.image];
@@ -173,4 +187,14 @@ test('byte-identical screenshots do not add independent votes', async () => {
   assert.equal(row.conflict, true);
   assert.equal(row.images.size, 3);
   assert.equal(row.readings.find(reading => reading.entry.value === '31.7').images.size, 1);
+});
+
+
+test('recovers a missing bottom row for manual review without replacing already readable values', async () => {
+  const result = await scanner([{bottom: true}])([0]);
+  const values = Object.fromEntries(Array.from(result.rows, row => [row.stat.id, row]));
+  assert.equal(values['training.speed'].readings[0].entry.value, '17.6');
+  assert.equal(values['training.speed'].conflict, false);
+  assert.equal(values['hospital.healingSpeed'].readings[0].entry.value, '382.9');
+  assert.equal(values['hospital.healingSpeed'].review, true);
 });

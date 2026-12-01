@@ -89,7 +89,7 @@ const CityImportOCR = (() => {
       return {picture: image, fingerprint};
     } finally { URL.revokeObjectURL(url); }
   }
-  function prepare(image, contrast, focus) {
+  function prepare(image, contrast, focus, bottomRetry = false) {
     const scale = Math.min(1.23, 850 / image.width, 2300 / image.height);
     const width = Math.round(image.width * scale), height = Math.round(image.height * scale), pad = 18;
     const canvas = document.createElement('canvas');
@@ -122,13 +122,16 @@ const CityImportOCR = (() => {
       const top = Math.max(0, Math.floor((Math.min(...focus) - .045) * height));
       const bottom = Math.min(height, Math.ceil((Math.max(...focus) + .065) * height));
       const cropped = document.createElement('canvas');
-      cropped.width = canvas.width;
-      cropped.height = bottom - top + 2 * pad;
+      const zoom = bottomRetry ? 1.7 : 1;
+      cropped.width = Math.round(canvas.width * zoom);
+      cropped.height = Math.round((bottom - top + 2 * pad) * zoom);
       const preview = cropped.getContext('2d');
       preview.fillStyle = '#fff'; preview.fillRect(0, 0, cropped.width, cropped.height);
-      preview.drawImage(canvas, 0, pad + top, canvas.width, bottom - top, 0, pad, canvas.width, bottom - top);
+      preview.drawImage(canvas, 0, pad + top, canvas.width, bottom - top, 0, pad * zoom,
+        canvas.width * zoom, (bottom - top) * zoom);
       canvas.width = canvas.height = 0;
-      return {canvas: cropped, pad, width, height, yOffset: top};
+      return {canvas: cropped, pad: pad * zoom, width: width * zoom,
+        height: height * zoom, yOffset: top * zoom};
     }
     return {canvas, pad, width, height, yOffset: 0};
   }
@@ -282,7 +285,7 @@ const CityImportOCR = (() => {
         worker = await workerFor(modelsFor(language), signal);
         activeLanguage = language;
       }
-      const frame = prepare(image, contrast, hint?.unresolved);
+      const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry);
       try {
         const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
@@ -303,7 +306,7 @@ const CityImportOCR = (() => {
         .filter(row => row.review).map(row => [row.stat.id, row]));
       for (const [index, observation] of observations.entries()) {
         if (!observation) continue;
-        const targets = observation.found.filter(row => row.entry && !row.numericRetry && Number.isFinite(row.y) && reviews.has(row.stat.id));
+        const targets = observation.found.filter(row => row.entry && !row.numericRetry && !row.bottomRetry && Number.isFinite(row.y) && reviews.has(row.stat.id));
         if (!targets.length) continue;
         let picture;
         try { ({picture} = await limited(() => decode(files[index], signal), signal, 12000)); }
@@ -379,6 +382,27 @@ const CityImportOCR = (() => {
                 best.unresolved = best.unresolved.filter(y => y !== match);
               }
             }
+          }
+          // The last full row can disappear into a low-contrast screen edge. Recover only
+          // exact labels on an already verified Details screen; keep all recovered rows unchecked.
+          if (best && best.found.some(row => row.y >= .83) &&
+              (!best.found.some(row => row.entry && row.y >= .955) || best.unresolved.some(y => y >= .9))) {
+            try {
+              const bottom = await recognize(picture, activeLanguage, true,
+                {...best, unresolved: [.91, .98], bottomRetry: true});
+              if (bottom?.screen === best.screen && bottom.lang === best.lang) {
+                for (const row of bottom.found) {
+                  if (!row.entry || row.score !== 1 || row.y < .865 || row.y > 1 ||
+                      best.found.some(item => item.entry &&
+                        (item.stat.id === row.stat.id || Math.abs(item.y - row.y) < .012))) continue;
+                  const existing = best.found.find(item => item.stat.id === row.stat.id && !item.entry);
+                  const recovered = {...row, uncertain: true, bottomRetry: true};
+                  if (existing) Object.assign(existing, recovered);
+                  else best.found.push(recovered);
+                  best.unresolved = best.unresolved.filter(y => Math.abs(row.y - y) >= .014);
+                }
+              }
+            } catch { checkAbort(signal); }
           }
           if (!best) rejected.push({index, reason: 'screen'});
           else {
