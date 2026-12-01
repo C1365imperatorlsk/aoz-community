@@ -18,3 +18,41 @@ jobs:
           node-version: '22'
       - run: node --test tests/city-video-import.test.js tests/city-smart-import-ocr.test.js tests/city-smart-import.test.js
       - run: node --check tests/city-ocr-image-acceptance.cjs
+
+  actual-ocr:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned public OCR dependencies
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1 tesseract.js@6.0.1 tesseract.js-core@6.1.2 @tesseract.js-data/eng@1.0.0 @tesseract.js-data/rus@1.0.0
+      - name: Package public OCR runtime for offline verification
+        run: |
+          mkdir -p offline-ocr/node_modules/tesseract.js/dist offline-ocr/node_modules/tesseract.js-core offline-ocr/node_modules/@tesseract.js-data
+          cp node_modules/tesseract.js/dist/{tesseract.min.js,worker.min.js} offline-ocr/node_modules/tesseract.js/dist/
+          cp node_modules/tesseract.js-core/*.wasm* offline-ocr/node_modules/tesseract.js-core/
+          for lang in eng rus; do
+            mkdir -p offline-ocr/node_modules/@tesseract.js-data/$lang/4.0.0_best_int
+            cp node_modules/@tesseract.js-data/$lang/4.0.0_best_int/$lang.traineddata.gz offline-ocr/node_modules/@tesseract.js-data/$lang/4.0.0_best_int/
+          done
+          mkdir -p offline-ocr/data offline-ocr/tests
+          cp data/city-{import-details,import-core,import-ocr,video-import}.js offline-ocr/data/
+          cp tests/city-ocr-image-acceptance.cjs offline-ocr/tests/
+          (cd offline-ocr && find . -type f -print0 | sort -z | xargs -0 sha256sum > /tmp/aoz-public-ocr-sha256)
+          cp /tmp/aoz-public-ocr-sha256 offline-ocr/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-ocr-runtime
+          path: offline-ocr/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Synthetic mixed-screen video with actual OCR
+        run: node tests/city-video-synthetic-acceptance.cjs
