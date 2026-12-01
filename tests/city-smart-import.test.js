@@ -60,6 +60,13 @@ assert.equal(pair[0].images.size, 3);
 assert.equal(pair[0].readings.length, 2);
 assert.equal(pair[0].conflict, true);
 assert.equal(pair[0].review, true);
+assert.equal(pair[0].readings[0].entry.value, '41.7');
+const repeated = ocr.combine([observation([other, other, other]), observation([speed]), observation([speed])])[0];
+assert.equal(repeated.readings[0].entry.value, '41.7');
+assert.equal(repeated.readings[0].images.size, 2);
+assert.equal(repeated.conflict, true);
+assert.equal(repeated.review, true);
+
 assert.equal(ocr.combine([observation([from('march.speed', '+41.7%', 'en', 30)])])[0].review, true);
 assert.equal(ocr.combine([observation([speed]), observation([speed])])[0].review, false);
 
