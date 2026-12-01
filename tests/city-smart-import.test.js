@@ -135,3 +135,33 @@ const full = {...storage, setItem(k, v) { if (k === city.backupKey) throw new Er
 assert.equal(city.save(full, second, meta, {ifCurrent: previousRaw, backup: true}), false);
 assert.equal(storage.getItem(city.storageKey), previousRaw);
 console.log(screen.stats.length + ' Details attributes; values, conflict handling and profile migration across 9 locales');
+
+const evidence = (id,text,fp,confidence=95) => {
+  const image=observation([from(id,text,'en',confidence)]);
+  image.sourceIndex=0; image.frameFingerprint=fp;
+  for(const row of image.found) row.videoEvidence=!row.uncertain;
+  return image;
+};
+const partial=evidence('hospital.capacity','+434800','p');
+const complete=evidence('hospital.capacity','302000+434800','a');
+const completeAgain=evidence('hospital.capacity','302000+434800','b');
+let videoRow=ocr.combineVideo([partial,complete,completeAgain])[0];
+assert.equal(videoRow.readings[0].entry.base,'302000');
+assert.equal(videoRow.readings[0].entry.bonus,'434800');
+assert.equal(videoRow.conflict,false);
+assert.equal(videoRow.review,false);
+assert.equal(videoRow.corroboratedFrames,2);
+assert.equal(ocr.combineVideo([partial])[0].incomplete,true);
+assert.equal(ocr.combineVideo([partial])[0].review,true);
+const conflicting=evidence('hospital.capacity','+434801','c');
+videoRow=ocr.combineVideo([complete,completeAgain,conflicting])[0];
+assert.equal(videoRow.conflict,true);
+assert.equal(videoRow.review,true);
+assert.equal(videoRow.readings.length,2);
+const fragments=ocr.combineVideo([evidence('hospital.capacity','302000','x'),partial])[0];
+assert.equal(fragments.incomplete,true);
+assert.equal(fragments.review,true);
+assert.equal(ocr.completeEntry(fragments.readings[0].entry),false);
+const noHash=evidence('march.speed','+41.7%',undefined);
+assert.equal(ocr.combineVideo([noHash,noHash])[0].review,true);
+console.log('Strict video corroboration and complete-value priority verified');

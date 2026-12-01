@@ -224,5 +224,42 @@ const CitySmartImport = (() => {
       return {...result, conflict, review: conflict || result.readings[0].uncertain};
     }));
   }
-  return Object.freeze({observation, combine, readValue, format, sameValue, normalized});
+  // Video readings from one recording are correlated. Distinct byte fingerprints
+  // are corroboration, not independent votes or a guarantee of OCR correctness.
+  function completeEntry(entry) {
+    if (!entry) return false;
+    const keys = {split:['base','bonus'],hourly:['base','bonus'],ratio:['value','percent'],
+      interval:['value','seconds'],percent:['value'],integer:['value']}[entry.unit];
+    return Boolean(keys && keys.every(key => typeof entry[key] === 'string' && entry[key].length));
+  }
+  function compatiblePartial(part, full) {
+    if (!part || !full || part.unit !== full.unit || completeEntry(part)) return false;
+    return ['value','base','bonus','percent','seconds'].every(key =>
+      part[key] === undefined || part[key] === full[key] ||
+      (part[key] === '-0' && full[key] === '0') || (part[key] === '0' && full[key] === '-0'));
+  }
+  function combineVideo(observations) {
+    const rows = combine(observations);
+    for (const row of rows) {
+      // Full readings always outrank truncated readings, even when the latter
+      // appear on more frames. Never manufacture a value by joining fragments.
+      row.readings.sort((a,b) => Number(completeEntry(b.entry)) - Number(completeEntry(a.entry)));
+      const first = row.readings[0], full = completeEntry(first.entry);
+      const conflict = row.readings.slice(1).some(reading => reading.entry &&
+        !sameValue(first.entry, reading.entry) && !(full && compatiblePartial(reading.entry, first.entry)));
+      const fingerprints = new Set();
+      if (full) for (const image of observations) {
+        if (!image?.frameFingerprint) continue;
+        if (image.found.some(r => r.stat.id === row.stat.id && r.score === 1 &&
+          r.confidence >= 80 && !r.uncertain && r.videoEvidence === true &&
+          sameValue(r.entry, first.entry))) fingerprints.add(image.frameFingerprint);
+      }
+      row.conflict = conflict;
+      row.corroboratedFrames = fingerprints.size;
+      row.incomplete = !full;
+      row.review = !full || conflict || first.uncertain || fingerprints.size < 2;
+    }
+    return rows;
+  }
+  return Object.freeze({observation, combine, combineVideo, completeEntry, readValue, format, sameValue, normalized});
 })();

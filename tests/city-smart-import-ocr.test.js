@@ -266,7 +266,7 @@ test('video ignores menus around a verified screen without switching models',asy
   assert.equal(result.rejected.length,2);
   assert.equal(result.metrics.workerStarts,1);
   assert.equal(result.metrics.discoveryPasses,0);
-  assert.equal(result.metrics.fingerprints,0);
+  assert.equal(result.metrics.fingerprints,3);
   assert.equal(result.metrics.recognitionPasses,5);
 });
 test('video retries language discovery once when initial model finds no screen',async()=>{
@@ -313,4 +313,24 @@ test('video sparse recheck reads separated rows without losing their coordinates
   assert(r.metrics.focusPixels<r.metrics.fullEquivalentPixels*.70);
   assert.equal(r.rows.find(row=>row.stat.id==='march.speed').review,true);
   assert.equal(r.rows.find(row=>row.stat.id==='training.speed').review,true);
+});
+
+test('a single exact video frame remains a review candidate',async()=>{
+  const r=await scanner([{normal:'+24.5%',enhanced:'+24.5%'}])([0],{nextVideoFrames:()=>[]});
+  assert.equal(r.rows[0].review,true);
+  assert.equal(r.rows[0].corroboratedFrames,1);
+});
+test('two distinct matching video frames corroborate, identical bytes do not',async()=>{
+  const scan=scanner([{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.5%',enhanced:'+24.5%'}]);
+  const identical=await scan([0,0],{nextVideoFrames:()=>[]});
+  assert.equal(identical.rows[0].review,true);
+  assert.equal(identical.rows[0].corroboratedFrames,1);
+  const distinct=await scan([0,1],{nextVideoFrames:()=>[]});
+  assert.equal(distinct.rows[0].review,false);
+  assert.equal(distinct.rows[0].corroboratedFrames,2);
+});
+test('contrast recovery does not manufacture a second strong video observation',async()=>{
+  const r=await scanner([{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.5%',enhanced:'+24.5%',confidence:30}])([0,1],{nextVideoFrames:()=>[]});
+  assert.equal(r.rows[0].corroboratedFrames,1);
+  assert.equal(r.rows[0].review,true);
 });

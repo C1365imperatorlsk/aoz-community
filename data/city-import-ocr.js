@@ -415,7 +415,7 @@ const CityImportOCR = (() => {
           let extra;
           try {
             extra = await nextVideoFrames({
-              observations, rows: CitySmartImport.combine(observations),
+              observations, rows: CitySmartImport.combineVideo(observations),
               remaining: maxFiles - files.length
             });
           } catch (error) { checkAbort(signal); retryError = true; break; }
@@ -430,7 +430,7 @@ const CityImportOCR = (() => {
         onProgress(index, files.length);
         let decoded;
         try {
-          const identify = !videoMode && files.length > 1;
+          const identify = videoMode || files.length > 1;
           if (identify) metrics.fingerprints++;
           decoded = await limited(() => decode(files[index], signal, identify), signal, 12000);
         }
@@ -455,6 +455,12 @@ const CityImportOCR = (() => {
               best = await recognize(picture, language, false);
               if (best) break;
             }
+          }
+          // Only an original, complete and exact reading can corroborate a
+          // second distinct frame. Recovery passes cannot inflate evidence.
+          if (videoMode && best && !fromContrast) for (const row of best.found) {
+            row.videoEvidence = !row.uncertain && row.score === 1 && row.confidence >= 80 &&
+              CitySmartImport.completeEntry(row.entry);
           }
           if (fromContrast) best.found.forEach(row => { row.uncertain = true; });
           else if (best?.unresolved.length) {
@@ -498,7 +504,7 @@ const CityImportOCR = (() => {
           else {
             recognitionLanguages[index] = activeLanguage;
             // Frames from the same recording are correlated evidence, not independent votes.
-            if (videoMode) { best.sourceIndex = 0; verifiedVideoScreen = true; }
+            if (videoMode) { best.sourceIndex = 0; best.frameFingerprint = fingerprint; verifiedVideoScreen = true; }
             else if (fingerprint) {
               if (!originalByFingerprint.has(fingerprint)) originalByFingerprint.set(fingerprint, index);
               best.sourceIndex = originalByFingerprint.get(fingerprint);
@@ -509,7 +515,7 @@ const CityImportOCR = (() => {
       }
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
-      const rows = CitySmartImport.combine(observations);
+      const rows = videoMode ? CitySmartImport.combineVideo(observations) : CitySmartImport.combine(observations);
       const reliable = new Set(rows.filter(row => !row.review).map(row => row.stat.id));
       for (const image of observations.filter(Boolean)) {
         const recovered = new Set(image.found.filter(row => row.score === 1 && reliable.has(row.stat.id)).map(row => row.y));

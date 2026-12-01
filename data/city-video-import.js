@@ -152,9 +152,10 @@ const CityVideoImport = (function createVideoImport(){
         return retry.frames.map(frame=>frame.blob);
       }
     });
-    const readIds=new Set(result.rows.filter(row=>row.readings[0]?.entry).map(row=>row.stat.id));
+    const readIds=new Set(result.rows.filter(row=>CitySmartImport.completeEntry(row.readings[0]?.entry)).map(row=>row.stat.id));
     return {...result,video:{duration:first.duration,sampled:first.sampled,initialCount,reserveUsed,
-      truncated:first.truncated,missingIds:statIds.filter(id=>!readIds.has(id)),times}};
+      truncated:first.truncated,missingIds:statIds.filter(id=>!readIds.has(id)),
+      reviewIds:result.rows.filter(row=>row.review).map(row=>row.stat.id),times}};
   }
 
   function check(signal){if(signal?.aborted)throw new DOMException('Cancelled','AbortError');}
