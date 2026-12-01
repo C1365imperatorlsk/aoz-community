@@ -243,21 +243,27 @@ const CitySmartImport = (() => {
     for (const row of rows) {
       // Full readings always outrank truncated readings, even when the latter
       // appear on more frames. Never manufacture a value by joining fragments.
-      row.readings.sort((a,b) => Number(completeEntry(b.entry)) - Number(completeEntry(a.entry)));
+      // Rank complete alternatives by distinct high-quality original-frame
+      // corroboration. All alternatives remain visible; agreement is not proof.
+      const evidence = new Map(row.readings.map(reading => [reading, new Set()]));
+      for (const image of observations) {
+        if (!image?.frameFingerprint) continue;
+        for (const reading of row.readings) {
+          if (!completeEntry(reading.entry)) continue;
+          if (image.found.some(r => r.stat.id === row.stat.id && r.score === 1 &&
+            r.confidence >= 80 && !r.uncertain && r.videoEvidence === true &&
+            sameValue(r.entry, reading.entry))) evidence.get(reading).add(image.frameFingerprint);
+        }
+      }
+      row.readings.sort((a,b) => Number(completeEntry(b.entry)) - Number(completeEntry(a.entry)) ||
+        evidence.get(b).size - evidence.get(a).size);
       const first = row.readings[0], full = completeEntry(first.entry);
       const conflict = row.readings.slice(1).some(reading => reading.entry &&
         !sameValue(first.entry, reading.entry) && !(full && compatiblePartial(reading.entry, first.entry)));
-      const fingerprints = new Set();
-      if (full) for (const image of observations) {
-        if (!image?.frameFingerprint) continue;
-        if (image.found.some(r => r.stat.id === row.stat.id && r.score === 1 &&
-          r.confidence >= 80 && !r.uncertain && r.videoEvidence === true &&
-          sameValue(r.entry, first.entry))) fingerprints.add(image.frameFingerprint);
-      }
       row.conflict = conflict;
-      row.corroboratedFrames = fingerprints.size;
+      row.corroboratedFrames = evidence.get(first).size;
       row.incomplete = !full;
-      row.review = !full || conflict || first.uncertain || fingerprints.size < 2;
+      row.review = !full || conflict || first.uncertain || row.corroboratedFrames < 2;
     }
     return rows;
   }

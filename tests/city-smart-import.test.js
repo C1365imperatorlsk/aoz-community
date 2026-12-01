@@ -165,3 +165,22 @@ assert.equal(ocr.completeEntry(fragments.readings[0].entry),false);
 const noHash=evidence('march.speed','+41.7%',undefined);
 assert.equal(ocr.combineVideo([noHash,noHash])[0].review,true);
 console.log('Strict video corroboration and complete-value priority verified');
+
+// Equal-source video alternatives use genuine distinct-frame corroboration, not lexical order.
+const choiceA=evidence('march.speed','+11.2%','a',79);
+const choiceB=evidence('march.speed','+41.7%','b');
+const choiceC=evidence('march.speed','+41.7%','c');
+for(const items of [[choiceA,choiceB,choiceC],[choiceC,choiceA,choiceB]]){
+  const row=ocr.combineVideo(items)[0];
+  assert.equal(row.readings[0].entry.value,'41.7');
+  assert.equal(row.corroboratedFrames,2);
+  assert.equal(row.conflict,true);
+  assert.equal(row.review,true);
+  assert.equal(row.readings.length,2);
+}
+const repeatedWrong=evidence('march.speed','+11.2%','repeat');
+const ranked=ocr.combineVideo([repeatedWrong,repeatedWrong,repeatedWrong,choiceB,choiceC])[0];
+assert.equal(ranked.readings[0].entry.value,'41.7');
+assert.equal(ranked.corroboratedFrames,2);
+assert.equal(ranked.review,true);
+console.log('Video alternatives ranked by distinct quality evidence without suppressing conflicts');
