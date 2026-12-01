@@ -56,7 +56,8 @@ const CityImportUI = (() => {
       }
     }
     function preview(result) {
-      output.replaceChildren();
+      if (result.rows.length) output.replaceChildren();
+      else restore();
       const validRows = result.rows.filter(row => row.readings.some(reading => reading.entry));
       const certainCount = validRows.length;
       say('counts', {n: fmt(certainCount)});

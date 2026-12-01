@@ -234,10 +234,24 @@ const CityImportOCR = (() => {
         try {
           const initial = activeLanguage || preferred;
           let best = await recognize(picture, initial, false);
-          if (!best || best.unresolved.length) {
-            const enhanced = await recognize(picture, initial, true, best);
-            if (!best) best = enhanced;
-            else if (enhanced && enhanced.screen === best.screen && enhanced.lang === best.lang) {
+          let fromContrast = false;
+          if (!best) {
+            best = await recognize(picture, initial, true);
+            fromContrast = Boolean(best);
+          }
+          if (!best) {
+            // Latin labels are also compared across languages. Change recognition models for other scripts.
+            const fallbacks = game === 'v3' ? ['zh', 'ru', 'ar', 'vi'] : ['ru', 'ar', 'zh', 'vi'];
+            for (const language of fallbacks) {
+              if (language === initial) continue;
+              best = await recognize(picture, language, false);
+              if (best) break;
+            }
+          }
+          if (fromContrast) best.found.forEach(row => { row.uncertain = true; });
+          else if (best?.unresolved.length) {
+            const enhanced = await recognize(picture, activeLanguage, true, best);
+            if (enhanced && enhanced.screen === best.screen && enhanced.lang === best.lang) {
               // Keep the original read for complete rows. The second pass can repair a missing row at the same height.
               for (const row of enhanced.found) {
                 if (!row.entry || row.score < .91) continue;
@@ -249,15 +263,6 @@ const CityImportOCR = (() => {
                 else best.found.push({...row, uncertain: true});
                 best.unresolved = best.unresolved.filter(y => y !== match);
               }
-            }
-          }
-          if (!best) {
-            // Latin labels are also compared across languages. Change recognition models for other scripts.
-            const fallbacks = game === 'v3' ? ['zh', 'ru', 'ar', 'vi'] : ['ru', 'ar', 'zh', 'vi'];
-            for (const language of fallbacks) {
-              if (language === initial) continue;
-              best = await recognize(picture, language, true);
-              if (best) break;
             }
           }
           if (!best) rejected.push({index, reason: 'screen'});
