@@ -89,35 +89,71 @@ const CityImportOCR = (() => {
       return {picture: image, fingerprint};
     } finally { URL.revokeObjectURL(url); }
   }
-  function prepare(image, contrast, focus, bottomRetry = false) {
+  // Pack small separated row regions into one OCR canvas, with white gutters.
+  function focusBands(focus, height, pad = 18) {
+    if (!Array.isArray(focus) || !focus.length || !Number.isFinite(height) || height < 1 ||
+        focus.some(y => !Number.isFinite(y) || y < 0 || y > 1)) return null;
+    const bands = [];
+    for (const y of [...new Set(focus)].sort((a,b) => a-b)) {
+      const top = Math.max(0, Math.floor((y - .045) * height));
+      const bottom = Math.min(height, Math.ceil((y + .065) * height));
+      const prev = bands.at(-1);
+      if (prev && top <= prev.bottom + pad) prev.bottom = Math.max(prev.bottom, bottom);
+      else bands.push({top,bottom});
+    }
+    let cursor = pad;
+    for (const band of bands) { band.dest = cursor; cursor += band.bottom - band.top + 2 * pad; }
+    const atlasHeight = cursor - pad;
+    if (bands.length > 4 || atlasHeight >= (height + 2 * pad) * .70) return null;
+    return {bands, atlasHeight};
+  }
+  function mapBandLine(line, frame) {
+    const top = line.bbox.y0, bottom = line.bbox.y1;
+    if (!Number.isFinite(top) || !Number.isFinite(bottom) || bottom <= top) return null;
+    const band = frame.bands.find(b => top >= b.dest && bottom <= b.dest + b.bottom - b.top);
+    return band ? top - band.dest + band.top + frame.pad : null;
+  }
+  function enhanceRows(ctx, width, from, count, pad, imageHeight, portrait, originalTop = 0) {
+    const pixels = ctx.getImageData(pad, from, width, count);
+    const data = pixels.data;
+    const lum = index => (data[index] * 2 + data[index + 1] * 5 + data[index + 2]) / 8;
+    for (let y = 0; y < count; y++) {
+      const start = y * width;
+      const samples = Array.from({length: 21}, (_, i) => lum((start + Math.round(width * (.12 + i * .037))) * 4)).sort((a, b) => a - b);
+      const background = samples[10], lightText = background < 91;
+      for (let x = 0; x < width; x++) {
+        const index = (start + x) * 4;
+        const value = lum(index);
+        const green = data[index + 1] - Math.max(data[index], data[index + 2]);
+        const difference = lightText ? value - background : Math.max(background - value, green * 2.2);
+        const margin = portrait && (x < width * .048 || (x > width * .95 && y + originalTop < imageHeight * .12));
+        const colour = margin || background < 16 ? 255 : 255 - Math.min(255, Math.max(0, (difference - 14) * 5.5));
+        data[index] = data[index + 1] = data[index + 2] = colour;
+      }
+    }
+    ctx.putImageData(pixels, pad, from);
+  }
+  function prepare(image, contrast, focus, bottomRetry = false, sparse = false) {
     const scale = Math.min(1.23, 850 / image.width, 2300 / image.height);
     const width = Math.round(image.width * scale), height = Math.round(image.height * scale), pad = 18;
     const canvas = document.createElement('canvas');
-    canvas.width = width + 2 * pad; canvas.height = height + 2 * pad;
+    const atlas = sparse && !bottomRetry ? focusBands(focus, height, pad) : null;
+    canvas.width = width + 2 * pad; canvas.height = atlas ? atlas.atlasHeight : height + 2 * pad;
     const ctx = canvas.getContext('2d', {willReadFrequently: contrast});
     if (!ctx) throw new Error('ocr-image');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, pad, pad, width, height);
-    if (contrast) {
-      const pixels = ctx.getImageData(pad, pad, width, height);
-      const data = pixels.data, portrait = image.height > image.width * 1.6;
-      const lum = index => (data[index] * 2 + data[index + 1] * 5 + data[index + 2]) / 8;
-      for (let y = 0; y < height; y++) {
-        const start = y * width;
-        const samples = Array.from({length: 21}, (_, i) => lum((start + Math.round(width * (.12 + i * .037))) * 4)).sort((a, b) => a - b);
-        const background = samples[10], lightText = background < 91;
-        for (let x = 0; x < width; x++) {
-          const index = (start + x) * 4;
-          const value = lum(index);
-          const green = data[index + 1] - Math.max(data[index], data[index + 2]);
-          const difference = lightText ? value - background : Math.max(background - value, green * 2.2);
-          const margin = portrait && (x < width * .048 || (x > width * .95 && y < height * .12));
-          const colour = margin || background < 16 ? 255 : 255 - Math.min(255, Math.max(0, (difference - 14) * 5.5));
-          data[index] = data[index + 1] = data[index + 2] = colour;
-        }
+    const portrait = image.height > image.width * 1.6;
+    if (atlas) {
+      for (const band of atlas.bands) {
+        const count = band.bottom - band.top;
+        ctx.drawImage(image, 0, band.top * image.height / height, image.width,
+          count * image.height / height, pad, band.dest, width, count);
+        if (contrast) enhanceRows(ctx, width, band.dest, count, pad, height, portrait, band.top);
       }
-      ctx.putImageData(pixels, pad, pad);
+      return {canvas, pad, width, height, yOffset: 0, bands: atlas.bands};
     }
+    ctx.drawImage(image, pad, pad, width, height);
+    if (contrast) enhanceRows(ctx, width, pad, height, pad, height, portrait);
     if (focus?.length && Math.max(...focus) - Math.min(...focus) < .15) {
       const top = Math.max(0, Math.floor((Math.min(...focus) - .045) * height));
       const bottom = Math.min(height, Math.ceil((Math.max(...focus) + .065) * height));
@@ -137,12 +173,14 @@ const CityImportOCR = (() => {
   }
   const linesIn = data => (data.blocks || []).flatMap(block => block.paragraphs.flatMap(paragraph => paragraph.lines));
   const leftToRight = words => [...words].sort((a, b) => a.bbox.x0 - b.bbox.x0);
-  function readRows(data, {width, height, pad, yOffset}) {
+  function readRows(data, frame) {
+    const {width, height, pad, yOffset} = frame;
     const rows = [];
     for (const line of linesIn(data)) {
       const {words} = line;
       if (!words.length) continue;
-      const top = line.bbox.y0 + yOffset;
+      const top = frame.bands ? mapBandLine(line, frame) : line.bbox.y0 + yOffset;
+      if (top === null) continue;
       const header = top < pad + height * .091;
       const xRatio = word => (word.bbox.x0 - pad) / width;
       const numeric = word => /^[+＋\-−–(\p{Nd}]/u.test(word.text);
@@ -235,7 +273,8 @@ const CityImportOCR = (() => {
     // A screen recording is expected to use one game language. Do not initialize
     // four unrelated OCR models for every menu, transition or blurred video frame.
     let videoLanguageDiscovery = false, verifiedVideoScreen = false;
-    const metrics = {recognitionPasses: 0, workerStarts: 0, discoveryPasses: 0, fingerprints: 0};
+    const metrics = {recognitionPasses: 0, workerStarts: 0, discoveryPasses: 0, fingerprints: 0,
+      focusedPasses: 0, focusPixels: 0, fullEquivalentPixels: 0};
     async function retryMirrored(frame, rows, result) {
       const anchored = CitySmartImport.observation(rows, 'ar', undefined, {mirrored: true});
       if (!anchored || (result && result.lang !== 'ar')) return result;
@@ -297,9 +336,16 @@ const CityImportOCR = (() => {
         worker = await workerFor(modelsFor(language), signal);
         activeLanguage = language;
       }
-      const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry);
+      // Keep native geometry for unvalidated RTL numeric boxes.
+      const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry,
+        videoMode && language !== 'ar' && Boolean(hint));
       try {
         metrics.recognitionPasses++;
+        if (frame.bands) {
+          metrics.focusedPasses++;
+          metrics.focusPixels += frame.canvas.width * frame.canvas.height;
+          metrics.fullEquivalentPixels += (frame.width + 2 * frame.pad) * (frame.height + 2 * frame.pad);
+        }
         const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
@@ -473,5 +519,5 @@ const CityImportOCR = (() => {
       return {observations, rejected, rows, ...(videoMode ? {retryError, metrics} : {})};
     } finally { if (worker) await worker.terminate(); }
   }
-  return Object.freeze({limits, scan});
+  return Object.freeze({limits, scan, focusBands, mapBandLine});
 })();

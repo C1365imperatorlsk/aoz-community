@@ -22,6 +22,9 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
           canvas.numbersOnly = source.width > canvas.width;
           canvas.zoomed = args.length === 8 && canvas.width > source.width;
           canvas.yOffset = args.length === 8 ? args[1] - args[5] : 0;
+          if (args.length === 8 && source.width === 100 && args[2] === 100) {
+            (canvas.bands ||= []).push({top: args[1] * 1.23 + 18, count: args[7], dest: args[5]});
+          }
         },
         getImageData() { return {data: new Uint8Array(123 * 123 * 4)}; },
         putImageData() { canvas.contrast = true; }
@@ -72,11 +75,22 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
         {words: [word('March', 23), word('speed', 43), word(value, 104)],
           bbox: {y0: 62 - canvas.yOffset}, confidence: quality}
       ];
+      if (fixture.scattered) {
+        const row = (label, y, value) => ({words: [...label.split(' ').map((text,i)=>word(text,23+i*24)),word(value,104)],bbox:{y0:y},confidence:quality});
+        lines[1] = row('March speed',45,canvas.contrast?'+24.5%':'+24.?%');
+        lines.push(row('Recruitment speed',117,canvas.contrast?'+17.6%':'+17.?%'));
+        lines.push(row('Technology research',80,'+12.5%'));
+      }
       if (images[canvas.image].extra) lines.push({
         words: [word('Recruitment', 23), word('speed', 61), word('+17.6%', 104)],
         bbox: {y0: 92 - canvas.yOffset}, confidence: 95
       });
-      return {data: {blocks: [{paragraphs: [{lines}]}]}};
+      const mapped = canvas.bands ? lines.flatMap(line => {
+        const top = fixture.scattered ? line.bbox.y0 : line.bbox.y0 + canvas.yOffset;
+        const band = canvas.bands.find(b=>top>=b.top && top+5<=b.top+b.count);
+        return band ? [{...line,bbox:{y0:top-band.top+band.dest,y1:top-band.top+band.dest+5}}] : [];
+      }) : lines;
+      return {data: {blocks: [{paragraphs: [{lines:mapped}]}]}};
     }};
   }}};
   const context = vm.createContext({document, window, URL, Blob, DOMException, setTimeout, clearTimeout, crypto: webcrypto,
@@ -84,7 +98,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
   for (const file of ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'), context);
   }
-  return (indices, options = {}) => {
+  const run = (indices, options = {}) => {
     const makeFile = index => {
       const header = Buffer.alloc(42);
       Buffer.from('89504e470d0a1a0a0000000d494844520000006400000064', 'hex').copy(header);
@@ -97,6 +111,8 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
       ...(options.nextVideoFrames ? {nextVideoFrames: state => options.nextVideoFrames(state, makeFile)} : {})
     });
   };
+  run.geometry = vm.runInContext('CityImportOCR', context);
+  return run;
 }
 
 test('re-reads overlapping conflicts in both upload orders and retains the disagreeing reading', async () => {
@@ -273,4 +289,28 @@ test('screenshot mode still performs language discovery on each unrecognized fra
   const r=await scanner([{normal:'+24.5%',enhanced:'+24.5%',requiredModel:'rus'}])([0]);
   assert.equal(r.rows[0].readings[0].entry.value,'24.5');
   assert.equal(r.metrics,undefined);
+});
+
+test('sparse row strips are sorted, merged and bounded',()=>{
+  const {focusBands,mapBandLine}=scanner([]).geometry;
+  const atlas=focusBands([.82,.22,.24,.22],1600,18);
+  assert.equal(atlas.bands.length,2);
+  assert(atlas.atlasHeight<800);
+  const frame={...atlas,pad:18};
+  for(const band of atlas.bands){
+    const y=band.dest+8;
+    assert.equal(mapBandLine({bbox:{y0:y,y1:y+6}},frame),band.top+26);
+  }
+  assert.equal(mapBandLine({bbox:{y0:atlas.bands[0].dest-1,y1:atlas.bands[0].dest+5}},frame),null);
+  assert.equal(focusBands([-.1],1600),null);
+  assert.equal(focusBands(Array.from({length:20},(_,i)=>i/20),1600),null);
+});
+test('video sparse recheck reads separated rows without losing their coordinates',async()=>{
+  const r=await scanner([{scattered:true,normal:'+24.?%',enhanced:'+24.5%'}])([0],{nextVideoFrames:()=>[]});
+  assert.equal(r.rows.find(row=>row.stat.id==='march.speed').readings[0].entry.value,'24.5');
+  assert.equal(r.rows.find(row=>row.stat.id==='training.speed').readings[0].entry.value,'17.6');
+  assert(r.metrics.focusedPasses>0);
+  assert(r.metrics.focusPixels<r.metrics.fullEquivalentPixels*.70);
+  assert.equal(r.rows.find(row=>row.stat.id==='march.speed').review,true);
+  assert.equal(r.rows.find(row=>row.stat.id==='training.speed').review,true);
 });
