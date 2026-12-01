@@ -193,13 +193,16 @@ const CitySmartImport = (() => {
         const result = byId.get(stat.id);
         result.images.add(index);
         const identical = result.readings.find(r => entry ? sameValue(r.entry, entry) : !r.entry && r.raw === raw);
-        if (identical) identical.uncertain &&= uncertain;
-        else result.readings.push({entry, raw, score, uncertain, lang: image.lang});
+        if (identical) {
+          identical.uncertain &&= uncertain;
+          identical.score = Math.max(identical.score, score);
+          identical.images.add(index);
+        } else result.readings.push({entry, raw, score, uncertain, lang: image.lang, images: new Set([index])});
       }
     });
     return screens.flatMap(screen => screen.stats.filter(stat => byId.has(stat.id)).map(stat => {
       const result = byId.get(stat.id);
-      result.readings.sort((a, b) => Number(Boolean(b.entry)) - Number(Boolean(a.entry)) || Number(a.uncertain) - Number(b.uncertain) || b.score - a.score);
+      result.readings.sort((a, b) => Number(Boolean(b.entry)) - Number(Boolean(a.entry)) || b.images.size - a.images.size || Number(a.uncertain) - Number(b.uncertain) || b.score - a.score);
       const conflict = result.readings.filter(r => r.entry).length > 1;
       return {...result, conflict, review: conflict || result.readings[0].uncertain};
     }));
