@@ -120,7 +120,7 @@ const CityVideoImport = (function createVideoImport(){
     for(let i=0;i<observations.length;i++){
       if(!Number.isFinite(times[i]))continue;
       for(const row of observations[i]?.found||[]){
-        if(row.score===1&&!row.entry){
+        if(row.score>=.85&&!row.entry){
           if(!unreadable.has(row.stat.id))unreadable.set(row.stat.id,[]);
           unreadable.get(row.stat.id).push(times[i]);
         }
@@ -129,7 +129,7 @@ const CityVideoImport = (function createVideoImport(){
         hits.get(row.stat.id).push(times[i]);
       }
     }
-    // Exact labels with unreadable numbers locate an actual missing value.
+    // Recognized labels locate a possible missing value. A fuzzy label is only a search hint, never evidence for saving.
     // Probe both sides of that frame before spending the budget on already
     // complete but uncorroborated values. No numeric guess is made.
     const missingAnchors=statIds.filter(id=>unreadable.has(id)&&

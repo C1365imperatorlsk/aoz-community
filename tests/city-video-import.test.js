@@ -62,3 +62,8 @@ test('exact unreadable label prioritizes adjacent reserve frames over already co
   const r=api.planRetries({statIds:['a','b'],rows,observations:[{found:[mk('a',{value:'1'})]},{found:[mk('b',null)]}],times:[4,10],reserveTimes:[3,5,9.5,10.5,11],count:2});
   assert.deepEqual(r,[9.5,10.5]);
 });
+
+test('fuzzy unreadable label is a reserve-search hint only',()=>{
+  const result=api.planRetries({statIds:['a'],rows:[{stat:{id:'a'},readings:[{entry:null}],incomplete:true,review:true}],observations:[{found:[{stat:{id:'a'},entry:null,score:.89}]}],times:[10],reserveTimes:[2,9.5,10.5,18],count:2});
+  assert.deepEqual(result,[9.5,10.5]);
+});
