@@ -7,7 +7,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 // Supply OCR engine output so these cases exercise the browser scan and reconciliation deterministically.
-function scanner(images) {
+function scanner(images, preferred = 'en', {failNewWorker = false} = {}) {
   const document = {
     currentScript: {src: 'https://example.test/data/city-import-ocr.js', hasAttribute: () => true},
     head: {append: tag => tag.onload()},
@@ -19,6 +19,7 @@ function scanner(images) {
         drawImage(source, ...args) {
           canvas.image = source.image;
           canvas.contrast = source.contrast;
+          canvas.numbersOnly = source.width > canvas.width;
           canvas.yOffset = args.length === 8 ? args[1] - args[5] : 0;
         },
         getImageData() { return {data: new Uint8Array(123 * 123 * 4)}; },
@@ -27,8 +28,22 @@ function scanner(images) {
       return canvas;
     }
   };
-  const window = {Tesseract: {async createWorker() {
+  let workers = 0;
+  const window = {Tesseract: {async createWorker(models) {
+    if (++workers > 1 && failNewWorker) throw new Error('evidence-worker-unavailable');
     return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
+      const fixture = images[canvas.image];
+      if (fixture.mirrored) {
+        const word = (text, x0, x1) => ({text, confidence: 95, bbox: {x0, x1}});
+        const row = (y0, words) => ({words, confidence: 95, bbox: {y0, y1: y0 + 10}});
+        const labels = ['سرعة المسير', 'سرعة التجنيد', 'بحث التكنولوجيا'];
+        const lines = canvas.numbersOnly && models[0] === 'eng'
+          ? fixture.values.flatMap((value, index) => value ? [row(52 + 27 * index, [word(value, 26, 43)])] : [])
+          : [row(22, [word(fixture.title || 'التفاصيل', 110, 144)]),
+            ...labels.map((label, index) => row(51 + 27 * index,
+              [word(label, 99, 149), word(fixture.initial[index], 26, 43)]))];
+        return {data: {blocks: [{paragraphs: [{lines}]}]}};
+      }
       const {normal, enhanced, confidence = 95} = images[canvas.image];
       const value = canvas.contrast ? enhanced : normal;
       const quality = canvas.contrast ? 95 : confidence;
@@ -58,7 +73,7 @@ function scanner(images) {
       header[41] = index;
       return new Blob([header]);
     });
-    return vm.runInContext('CityImportOCR.scan', context)(files, {signal: new AbortController().signal});
+    return vm.runInContext('CityImportOCR.scan', context)(files, {preferred, signal: new AbortController().signal});
   };
 }
 
@@ -71,6 +86,39 @@ test('re-reads overlapping conflicts in both upload orders and retains the disag
     assert.deepEqual(Array.from(row.readings, reading => reading.entry.value), ['37.5', '31.7']);
     assert.equal(row.readings[0].images.size, 2);
   }
+});
+
+test('retries Arabic value boxes separately from their right-to-left labels', async () => {
+  const scan = scanner([{mirrored: true, initial: ['7+', '8+', '+2'],
+    values: ['−٢٤٫٥٪', '+ 08.125%', '۹٫۴٪']}], 'ar');
+  const result = await scan([0]);
+  assert.deepEqual(Array.from(result.rows, row => [row.stat.id, row.readings[0].entry?.value, row.review]),
+    [['march.speed', '-24.5', true], ['training.speed', '8.125', true], ['research.speed', '9.4', true]]);
+});
+
+test('a separate numeric pass cannot replace an already readable mirrored value', async () => {
+  const scan = scanner([{mirrored: true, initial: ['+24.5%', 'broken', '8+'],
+    values: ['+57.5%', '+8.125%', null]}], 'ar');
+  const result = await scan([0]);
+  assert.equal(result.rows.find(row => row.stat.id === 'march.speed').readings[0].entry.value, '24.5');
+  assert.equal(result.rows.find(row => row.stat.id === 'training.speed').readings[0].entry.value, '8.125');
+  assert.equal(result.rows.find(row => row.stat.id === 'research.speed').readings[0].entry, null);
+});
+
+test('an unavailable numeric model leaves the original mirrored readings usable', async () => {
+  const scan = scanner([{mirrored: true, initial: ['+24.5%', 'broken', '8+'],
+    values: ['+57.5%', '+8.125%', null]}], 'ar', {failNewWorker: true});
+  const result = await scan([0]);
+  assert.equal(result.rejected.length, 0);
+  assert.equal(result.rows.find(row => row.stat.id === 'march.speed').readings[0].entry.value, '24.5');
+});
+
+test('numbers beside Arabic text need sufficient evidence of a Details screen', async () => {
+  const scan = scanner([{mirrored: true, title: 'ملف شخصي', initial: ['7+', '8+', '+2'],
+    values: ['+24.5%', '+8.125%', '+9.4%']}], 'ar');
+  const result = await scan([0]);
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.rejected[0].reason, 'screen');
 });
 
 test('corroborates a low-confidence reading while leaving an inferred sign for review', async () => {

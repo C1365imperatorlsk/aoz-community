@@ -132,31 +132,45 @@ const CityImportOCR = (() => {
     }
     return {canvas, pad, width, height, yOffset: 0};
   }
+  const linesIn = data => (data.blocks || []).flatMap(block => block.paragraphs.flatMap(paragraph => paragraph.lines));
+  const leftToRight = words => [...words].sort((a, b) => a.bbox.x0 - b.bbox.x0);
   function readRows(data, {width, height, pad, yOffset}) {
     const rows = [];
-    for (const {paragraphs} of data.blocks || []) {
-      for (const {lines} of paragraphs) for (const line of lines) {
-        const {words} = line;
-        if (!words.length) continue;
-        const top = line.bbox.y0 + yOffset;
-        const header = top < pad + height * .091;
-        const xRatio = word => (word.bbox.x0 - pad) / width;
-        const numeric = word => /^[+＋\-−–(\p{Nd}]/u.test(word.text);
-        // OCR order can follow RTL reading order. Use the edge of the row and keep numeric components together.
-        const ordered = [...words].sort((a, b) => a.bbox.x0 - b.bbox.x0);
-        const right = ordered.findIndex(w => xRatio(w) >= .59 && numeric(w));
-        const mirrored = right === -1 && xRatio(ordered[0]) < .43 && numeric(ordered[0]);
-        let valueWords = [];
-        if (right !== -1) valueWords = ordered.slice(right);
-        if (mirrored) {
-          const firstLabel = ordered.findIndex(w => xRatio(w) > .28 && /\p{L}/u.test(w.text));
-          if (firstLabel > 0) valueWords = ordered.slice(0, firstLabel);
+    for (const line of linesIn(data)) {
+      const {words} = line;
+      if (!words.length) continue;
+      const top = line.bbox.y0 + yOffset;
+      const header = top < pad + height * .091;
+      const xRatio = word => (word.bbox.x0 - pad) / width;
+      const numeric = word => /^[+＋\-−–(\p{Nd}]/u.test(word.text);
+      // OCR order can follow RTL reading order. Use the edge of the row and keep numeric components together.
+      const ordered = leftToRight(words);
+      const right = ordered.findIndex(w => xRatio(w) >= .59 && numeric(w));
+      const mirrored = right === -1 && xRatio(ordered[0]) < .43 && numeric(ordered[0]);
+      let valueWords = [], valueBox;
+      // A value on the left may have been decoded as letters. A gap and a right-hand Arabic label
+      // identify the column without relying on the decoded characters in the value.
+      const arabic = right === -1 && !header ? ordered.findIndex(w =>
+        xRatio(w) >= .43 && /\p{Script=Arabic}/u.test(w.text) && /\p{L}/u.test(w.text)) : -1;
+      if (arabic > 0 && xRatio(ordered[arabic - 1]) < .43) {
+        const labelStart = ordered[arabic].bbox.x0;
+        const left = ordered.slice(0, arabic);
+        const valueRight = Math.max(...left.map(w => w.bbox.x1));
+        if (labelStart - valueRight >= width * .06) {
+          valueWords = left;
+          valueBox = {x1: valueRight, labelStart, y0: line.bbox.y0, y1: line.bbox.y1};
         }
-        const value = valueWords.map(w => w.text).join(' ');
-        const label = words.filter(w => !valueWords.includes(w)).map(w => w.text).join(' ');
-        const confidence = valueWords.length ? Math.min(...valueWords.filter(w => /\p{Nd}/u.test(w.text)).map(w => w.confidence)) : line.confidence;
-        rows.push({label, value, confidence, header, y: (top - pad) / height});
       }
+      if (right !== -1) valueWords = ordered.slice(right);
+      else if (!valueBox && mirrored) {
+        const firstLabel = ordered.findIndex(w => xRatio(w) > .28 && /\p{L}/u.test(w.text));
+        if (firstLabel > 0) valueWords = ordered.slice(0, firstLabel);
+      }
+      const value = valueWords.map(w => w.text).join(' ');
+      const label = words.filter(w => !valueWords.includes(w)).map(w => w.text).join(' ');
+      const numberWords = valueWords.filter(w => /\p{Nd}/u.test(w.text));
+      const confidence = numberWords.length ? Math.min(...numberWords.map(w => w.confidence)) : line.confidence;
+      rows.push({label, value, confidence, header, y: (top - pad) / height, valueBox});
     }
     return rows;
   }
@@ -210,6 +224,54 @@ const CityImportOCR = (() => {
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
     let worker, activeLanguage;
+    async function retryMirrored(frame, rows, result) {
+      const anchored = CitySmartImport.observation(rows, 'ar', undefined, {mirrored: true});
+      if (!anchored || (result && result.lang !== 'ar')) return result;
+      const pending = anchored.found.filter(row => row.score === 1 && !row.entry &&
+        !result?.found.some(existing => existing.stat.id === row.stat.id && existing.entry));
+      if (!pending.length) return result;
+      const crop = document.createElement('canvas');
+      crop.width = Math.floor(Math.min(
+        Math.max(...pending.map(row => row.valueBox.x1)) + frame.pad,
+        Math.min(...anchored.found.map(row => row.valueBox.labelStart)) - frame.pad / 2
+      ));
+      crop.height = frame.canvas.height;
+      const context = crop.getContext('2d');
+      if (!context || !crop.width) return result;
+      context.drawImage(frame.canvas, 0, 0, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      let numberWorker;
+      try {
+        // Retain the label worker so its usable readings survive a failed optional numeric pass.
+        numberWorker = await workerFor(modelsFor('en'), signal);
+        const {data} = await limited(() => numberWorker.recognize(crop, {}, {blocks: true, text: false}), signal, 45000);
+        const lines = linesIn(data).filter(line => line.confidence >= 65);
+        const matches = (line, row) => {
+          const {y0, y1} = row.valueBox;
+          const center = (line.bbox.y0 + line.bbox.y1) / 2;
+          return center >= y0 && center <= y1;
+        };
+        const recovered = [];
+        for (const row of pending) {
+          const candidates = lines.filter(line => matches(line, row));
+          if (candidates.length !== 1 || anchored.found.filter(other => matches(candidates[0], other)).length !== 1) continue;
+          const raw = leftToRight(candidates[0].words).map(word => word.text).join(' ');
+          const value = CitySmartImport.readValue(raw, row.stat.unit, 'ar', true);
+          if (value) recovered.push({...row, raw, entry: value.entry, confidence: candidates[0].confidence,
+            numericRetry: true, uncertain: true});
+        }
+        if (!recovered.length) return result;
+        const base = result || anchored;
+        return {...base, found: [
+          ...base.found.filter(row => !recovered.some(found => found.stat.id === row.stat.id && found.y === row.y)), ...recovered
+        ]};
+      } catch {
+        checkAbort(signal);
+        return result;
+      } finally {
+        crop.width = crop.height = 0;
+        if (numberWorker) await numberWorker.terminate().catch(() => {});
+      }
+    }
     async function recognize(image, language, contrast, hint) {
       if (activeLanguage !== language) {
         if (worker) await worker.terminate();
@@ -221,7 +283,8 @@ const CityImportOCR = (() => {
       try {
         const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
-        const result = CitySmartImport.observation(rows, language, hint);
+        let result = CitySmartImport.observation(rows, language, hint);
+        if (!hint && !contrast && language === 'ar') result = await retryMirrored(frame, rows, result);
         if (result) {
           for (const row of result.found) row.contrast = contrast;
           result.unresolved = [
@@ -237,7 +300,7 @@ const CityImportOCR = (() => {
         .filter(row => row.review).map(row => [row.stat.id, row]));
       for (const [index, observation] of observations.entries()) {
         if (!observation) continue;
-        const targets = observation.found.filter(row => row.entry && Number.isFinite(row.y) && reviews.has(row.stat.id));
+        const targets = observation.found.filter(row => row.entry && !row.numericRetry && Number.isFinite(row.y) && reviews.has(row.stat.id));
         if (!targets.length) continue;
         let picture;
         try { ({picture} = await limited(() => decode(files[index], signal), signal, 12000)); }

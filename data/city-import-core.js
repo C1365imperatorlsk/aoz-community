@@ -2,7 +2,7 @@ const CitySmartImport = (() => {
   'use strict';
   const digits = text => text.normalize('NFKC')
     .replace(/[٠-٩۰-۹]/g, c => String(c.charCodeAt(0) - (c <= '٩' ? 1632 : 1776)))
-    .replace(/[−‐‑‒–—]/g, '-').replace(/٪/g, '%').replace(/٫/g, '.').replace(/٬/g, ',')
+    .replace(/[−‐‑‒–—]/g, '-').replace(/٪/g, '%').replace(/٫/g, '.')
     .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   function normalized(text) {
     return digits(text.toLowerCase()).replace(/ё/g, 'е').replace(/đ/g, 'd')
@@ -10,6 +10,11 @@ const CitySmartImport = (() => {
   }
   function decimal(input, lang, integer = false) {
     let text = input.trim().replace(/^([+-])\s+/, '$1');
+    if (text.includes('٬')) {
+      const grouped = text.match(/^([+-]?\d{1,3}(?:٬\d{3})+)(\.\d+)?$/u);
+      if (!grouped) return null;
+      text = grouped[1].replace(/٬/g, '') + (grouped[2] || '');
+    }
     if (/\d[ '’]+\d/u.test(text)) {
       const grouped = text.match(/^([+-]?\d{1,3}(?:[ '’]+\d{3})+)([.,]\d+)?$/u);
       if (!grouped) return null;
@@ -44,7 +49,7 @@ const CitySmartImport = (() => {
     text = text.replace(/^0+(?=\d)/, '').replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '');
     return sign + text;
   }
-  const numeric = "[+-]?\\s*\\d[\\d., '’]*";
+  const numeric = "[+-]?\\s*\\d[\\d.,٬ '’]*";
   const hours = String.raw`(?:\/\s*(?:h(?:r|ora|our|od)?|ч(?:ас)?|g(?:iờ)?|س(?:اعة)?|小時|小时|sat|ora)|每小時|每小时)`;
   const seconds = String.raw`(?:s(?:ec(?:ond|ondo|undo)?)?|сек(?:унд[ыа]?)?|ث(?:انية)?|秒|giây)?\.?`;
   function readValue(input, unit, lang, recognition = false) {
@@ -62,7 +67,7 @@ const CitySmartImport = (() => {
       if (match) entry = {unit, value: decimal(match[1], lang), percent: decimal(match[2], lang)};
     } else if (unit === 'hourly' || unit === 'split') {
       const suffix = unit === 'hourly' ? '\\s*' + hours : '';
-      match = text.match(new RegExp('^(' + numeric + ')' + suffix + '\\s*([+-]\\s*\\d[\\d., \'’]*)' + suffix + '$', 'iu'));
+      match = text.match(new RegExp('^(' + numeric + ')' + suffix + '\\s*([+-]\\s*\\d[\\d.,٬ \'’]*)' + suffix + '$', 'iu'));
       if (match) entry = {unit, base: decimal(match[1], lang, unit === 'split'), bonus: decimal(match[2], lang, unit === 'split')};
       else {
         const single = text.match(new RegExp('^(' + numeric + ')' + suffix + '$', 'iu'));
@@ -145,7 +150,7 @@ const CitySmartImport = (() => {
     const minimum = label.length < 7 ? .83 : .82;
     return best && best.score >= minimum && (best.score === 1 ? next < 1 : best.score - next >= .035) ? best : null;
   }
-  function observation(rows, preferred = 'en', hint) {
+  function observation(rows, preferred = 'en', hint, {mirrored = false} = {}) {
     const tokens = rows.slice(0, 160).map(row => ({...row, key: normalized(row.label.replace(/\b60[1l][0o]\b/giu, match =>
       /[а-я]/iu.test(row.label) ? 'бою' : match))}));
     const candidates = [];
@@ -159,21 +164,24 @@ const CitySmartImport = (() => {
       const strongest = voting[0].votes;
       for (const {lang, dictionary, title, votes} of voting) {
         if (hint && lang !== hint.lang) continue;
-        if (!hint && strongest >= 3 && votes < strongest - 2) break;
+        if (mirrored && (lang !== 'ar' || !title)) continue;
+        if (!hint && !mirrored && strongest >= 3 && votes < strongest - 2) break;
         if (!votes && !tokens.some(row => row.value && row.key.length >= 5)) continue;
         const exact = new Map(), found = [];
         for (const row of tokens) {
-          if (row.value === '') continue;
+          if (row.value === '' || (mirrored && !row.valueBox)) continue;
           const match = matchLabel(row.key, dictionary);
           if (!match) continue;
           const {stat, score} = match;
           const value = readValue(row.value, stat.unit, lang, true);
           const entry = value?.entry || null;
           if (entry) exact.set(stat.id, Math.max(exact.get(stat.id) || 0, score));
-          found.push({stat, raw: row.value, entry, score, y: row.y, confidence: row.confidence,
+          found.push({stat, raw: row.value, entry, score, y: row.y, confidence: row.confidence, valueBox: row.valueBox,
             uncertain: !entry || value.correction || score < .9 || row.confidence < 55});
         }
-        if (exact.size < (title || hint ? 1 : 3)) continue;
+        if (mirrored) {
+          if (new Set(found.filter(row => row.score === 1).map(row => row.stat.id)).size < 3) continue;
+        } else if (exact.size < (title || hint ? 1 : 3)) continue;
         const strength = [...exact.values()].reduce((a, b) => a + b, 0) + (title ? 1.5 : 0);
         candidates.push({screen: screen.id, lang, found, strength, title});
       }

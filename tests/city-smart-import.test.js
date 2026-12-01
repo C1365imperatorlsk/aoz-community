@@ -11,6 +11,14 @@ const {ocr, screen, city, locales} = vm.runInContext('({ocr: CitySmartImport, sc
 const plain = value => JSON.parse(JSON.stringify(value));
 const value = (text, unit, lang = 'en') => plain(ocr.readValue(text, unit, lang)?.entry || null);
 assert.deepEqual(value('−٢٤٫٥٪', 'percent', 'ar'), {unit: 'percent', value: '-24.5'});
+assert.deepEqual(value('\u061c+١٬٢٣٤٪', 'percent', 'ar'), {unit: 'percent', value: '1234'});
+assert.deepEqual(value('−۱٬۲۳۴٫۵٪', 'percent', 'ar'), {unit: 'percent', value: '-1234.5'});
+assert.deepEqual(value('١٬٢٣٤+٥٬٦٧٨', 'split', 'ar'), {unit: 'split', base: '1234', bonus: '5678'});
+for (const malformed of ['+١٬٢٣٤٬٪', '+٬١٢٣٪', '−٬١٢٣٫٤٪', '+١٬٢٣٪', '+١٬٬٢٣٤٪']) {
+  assert.equal(value(malformed, 'percent', 'ar'), null);
+  assert.equal(ocr.readValue(malformed, 'percent', 'ar', true), null);
+}
+assert.equal(value('+١٢٣٬(٤٥٪)', 'ratio', 'ar'), null);
 assert.deepEqual(value('+ 21,75%', 'percent', 'pt'), {unit: 'percent', value: '21.75'});
 assert.deepEqual(value('+1.234,75%', 'percent', 'it'), {unit: 'percent', value: '1234.75'});
 assert.deepEqual(value('+1,234.75%', 'percent'), {unit: 'percent', value: '1234.75'});
