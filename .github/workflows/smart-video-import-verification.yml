@@ -17,3 +17,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/city-video-import.test.js tests/city-smart-import-ocr.test.js tests/city-smart-import.test.js
+      - run: node --check tests/city-ocr-image-acceptance.cjs

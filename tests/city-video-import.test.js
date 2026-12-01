@@ -42,3 +42,16 @@ test('reserve ranking does not exhaust partial recordings chasing unrecorded cat
   const r=api.planRetries({statIds:['a','b','c','d','e'],rows:[{stat:row.stat,readings:[{entry:row.entry}],review:false}],observations:[{found:[row]}],times:[5],reserveTimes:[5,6,9,30],count:6});
   assert.equal(r.length,2);assert(!r.includes(5));assert(!r.includes(30));
 });
+
+test('visual priority retains all deferred timestamps and can be disabled',()=>{
+  const samples=[0,1,2,3].map((time,i)=>({time,signature:new Uint8Array(180*400).fill(i===1||i===2?170:30)}));
+  const r=api.prioritizeSamples(samples,true);
+  assert.equal(r.gated,true);assert.deepEqual(r.primary.map(s=>s.time),[1,2]);assert.deepEqual(r.deferredTimes,[0,3]);
+  assert.equal(api.prioritizeSamples(samples,false).primary.length,4);
+  assert.equal(api.prioritizeSamples([samples[0],samples[1]],true).gated,false);
+  assert.equal(api.detailsLike(new Uint8Array(48*96)),false);
+});
+test('fallback explores unused regions instead of repeatedly probing one screen',()=>{
+  assert.deepEqual(api.fallbackTimes([0,1,2,3,4,5,6],[2,3,4],2),[0,6]);
+  assert.deepEqual(api.fallbackTimes([1,2],[1,2],2),[]);
+});

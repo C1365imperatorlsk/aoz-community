@@ -2,7 +2,9 @@
 // Private fixture acceptance. Run locally with a manifest outside the repository.
 // No screenshots or fixture values are written to the repository or sent off-device.
 // Manifest: {"language":"ru","files":["a.png", "b.png"],"expected":{"march.speed":"+24.5%"}}
+// Video manifest: {"language":"ru","video":"recording.mp4","complete":true,"expected":{...}}
 // Optional "complete": true requires the entire known Details dictionary.
+// AOZ_SCREEN_GATE=0 disables visual priority for a baseline video comparison.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -11,7 +13,7 @@ const vm = require('node:vm');
 const {chromium, webkit} = require('playwright');
 const root = path.join(__dirname, '..');
 const context = vm.createContext({});
-const scripts = ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js'];
+const scripts = ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js', 'city-video-import.js'];
 for (const file of scripts.slice(0, 2)) {
   vm.runInContext(fs.readFileSync(path.join(root, 'data', file), 'utf8'), context);
 }
@@ -23,7 +25,7 @@ const engine = process.env.AOZ_TEST_ENGINE || 'chromium';
 const allEngines = {chromium, webkit};
 const vendorPrefix = '/assets/city-import-ocr/';
 const nodeModules = path.join(root, 'node_modules');
-const html = '<!doctype html><meta charset="utf-8"><script src="/data/city-import-details.js"></script><script src="/data/city-import-core.js"></script><script src="/data/city-import-ocr.js" data-local-ocr></script>';
+const html = '<!doctype html><meta charset="utf-8"><script src="/data/city-import-details.js"></script><script src="/data/city-import-core.js"></script><script src="/data/city-import-ocr.js" data-local-ocr></script><script src="/data/city-video-import.js"></script><input type="file" id="fixture">';
 const mime = name => name.endsWith('.wasm') ? 'application/wasm' :
   name.endsWith('.js') ? 'application/javascript' : 'application/octet-stream';
 async function main() {
@@ -31,7 +33,8 @@ async function main() {
   assert(manifestFile, 'Pass a private screenshot manifest path');
   const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
   assert(details.languages.includes(manifest.language), 'Unsupported fixture language');
-  assert(Array.isArray(manifest.files) && manifest.files.length >= 1 && manifest.files.length <= 8);
+  const videoMode = typeof manifest.video === 'string' && manifest.video.length > 0;
+  assert(videoMode ? manifest.files === undefined : Array.isArray(manifest.files) && manifest.files.length >= 1 && manifest.files.length <= 8);
   assert(manifest.expected && typeof manifest.expected === 'object' && !Array.isArray(manifest.expected));
   const stats = new Map(details.stats.map(stat => [stat.id, stat]));
   const expected = Object.entries(manifest.expected).map(([id, raw]) => {
@@ -43,7 +46,9 @@ async function main() {
   assert(expected.length, 'Empty reference');
   if (manifest.complete) assert.equal(expected.length, stats.size, 'Incomplete full reference');
   const dir = path.dirname(path.resolve(manifestFile));
-  const pictures = manifest.files.map(name => {
+  const videoPath = videoMode ? path.resolve(dir, manifest.video) : null;
+  if (videoPath) { const size = fs.statSync(videoPath).size; assert(size > 0 && size <= 150*1024*1024); }
+  const pictures = (manifest.files || []).map(name => {
     assert(typeof name === 'string');
     const file = path.resolve(dir, name);
     const buffer = fs.readFileSync(file);
@@ -89,25 +94,31 @@ async function main() {
       new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
     const page = await browserContext.newPage();
     await page.goto(origin);
-    const result = await page.evaluate(async ({pictures, preferred}) => {
+    if (videoPath) await page.locator('#fixture').setInputFiles(videoPath);
+    const result = await page.evaluate(async ({pictures, preferred, videoMode, screenGate}) => {
       const files = pictures.map(p => new File([Uint8Array.from(atob(p.bytes), c => c.charCodeAt(0))], p.name));
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 360000);
       try {
-        const scan = await CityImportOCR.scan(files, {preferred, signal: controller.signal});
-        return {rejected: scan.rejected.length, rows: scan.rows.map(row => ({
+        const started = performance.now();
+        const scan = videoMode
+          ? await CityVideoImport.importDetails(document.querySelector('#fixture').files[0], {preferred, signal: controller.signal, screenGate})
+          : await CityImportOCR.scan(files, {preferred, signal: controller.signal});
+        return {elapsedMs: Math.round(performance.now()-started), rejected: scan.rejected.length,
+          video: scan.video, metrics: scan.metrics, retryError: scan.retryError, rows: scan.rows.map(row => ({
           id: row.stat.id, review: row.review, conflict: row.conflict,
           entries: row.readings.map(reading => reading.entry).filter(Boolean)
         }))};
       } finally { clearTimeout(timer); }
-    }, {pictures, preferred: manifest.language});
+    }, {pictures, preferred: manifest.language, videoMode, screenGate: process.env.AOZ_SCREEN_GATE !== '0'});
     const rows = new Map(result.rows.map(row => [row.id, row]));
-    const counts = {correct: 0, reviewCorrect: 0, wrong: 0, missing: 0, alternatives: 0, unexpected: 0};
+    const counts = {correct: 0, reviewCorrect: 0, wrong: 0, wrongAuto: 0, missing: 0, alternatives: 0, unexpected: 0};
     for (const [id, value] of expected) {
       const row = rows.get(id);
       if (!row?.entries.length) counts.missing++;
       else if (!same(row.entries[0], value)) {
         counts.wrong++;
+        if (!row.review) counts.wrongAuto++;
         if (row.entries.some(entry => same(entry, value))) counts.alternatives++;
       } else {
         counts.correct++;
@@ -115,13 +126,18 @@ async function main() {
       }
     }
     const ids = new Set(expected.map(([id]) => id));
-    for (const row of result.rows) if (!ids.has(row.id) && row.entries.length) counts.unexpected++;
+    for (const row of result.rows) if (!ids.has(row.id) && row.entries.length) {
+      counts.unexpected++; if (!row.review) counts.wrongAuto++;
+    }
     console.log(JSON.stringify({engine, language: manifest.language, expected: expected.length,
-      screenshots: pictures.length, rejected: result.rejected, ...counts}));
+      mode: videoMode ? 'video' : 'screenshots', screenshots: pictures.length, rejected: result.rejected,
+      elapsedMs: result.elapsedMs, video: result.video, metrics: result.metrics, retryError: result.retryError, ...counts}));
+    assert.equal(counts.wrongAuto, 0, 'Incorrect automatically confirmed readings');
     assert.equal(counts.wrong, 0, 'Incorrect primary OCR readings');
     assert.equal(counts.missing, 0, 'Missing OCR readings');
-    assert.equal(result.rejected, 0, 'Rejected screenshot');
-    if (manifest.complete) assert.equal(counts.unexpected, 0);
+    if (!videoMode) assert.equal(result.rejected, 0, 'Rejected screenshot');
+    if (videoMode) assert(!result.retryError, 'Video reserve read failed');
+    if (manifest.complete || videoMode) assert.equal(counts.unexpected, 0);
   } finally {
     if (browser) await browser.close();
     server.close();
