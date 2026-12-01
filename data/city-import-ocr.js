@@ -265,6 +265,29 @@ const CityImportOCR = (() => {
               }
             }
           }
+          // Re-read overlapping contradictory rows at their original position.
+          // Never discard a valid alternative merely because a second pass agrees.
+          if (best) {
+            const previous = CitySmartImport.combine(observations);
+            const targets = best.found.filter(row => row.entry && Number.isFinite(row.y) &&
+              previous.some(item => item.stat.id === row.stat.id &&
+                item.readings.some(reading => reading.entry && !CitySmartImport.sameValue(reading.entry, row.entry))));
+            if (targets.length) {
+              const retry = await recognize(picture, activeLanguage, true,
+                {...best, unresolved: targets.map(row => row.y)});
+              if (retry && retry.screen === best.screen && retry.lang === best.lang) {
+                for (const row of targets) {
+                  const alternatives = retry.found.filter(candidate => candidate.stat.id === row.stat.id &&
+                    candidate.entry && candidate.score >= .91 && Math.abs(candidate.y - row.y) < .014);
+                  for (const candidate of alternatives) {
+                    if (!CitySmartImport.sameValue(candidate.entry, row.entry)) {
+                      best.found.push({...candidate, uncertain: true});
+                    }
+                  }
+                }
+              }
+            }
+          }
           if (!best) rejected.push({index, reason: 'screen'});
           else best.unmatched = best.unresolved.length;
           observations.push(best);
