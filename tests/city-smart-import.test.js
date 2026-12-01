@@ -1,0 +1,114 @@
+'use strict';
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const context = vm.createContext({});
+for (const file of ['city-import-details', 'city-import-core', 'city-profile-core', 'city-profile-locales']) {
+  vm.runInContext(readFileSync(path.join(__dirname, '../data', file + '.js'), 'utf8'), context);
+}
+const {ocr, screen, city, locales} = vm.runInContext('({ocr: CitySmartImport, screen: CityImportDetails, city: CityProfile, locales: cityImportWords})', context);
+const plain = value => JSON.parse(JSON.stringify(value));
+const value = (text, unit, lang = 'en') => plain(ocr.readValue(text, unit, lang)?.entry || null);
+assert.deepEqual(value('−٢٤٫٥٪', 'percent', 'ar'), {unit: 'percent', value: '-24.5'});
+assert.deepEqual(value('+ 21,75%', 'percent', 'pt'), {unit: 'percent', value: '21.75'});
+assert.deepEqual(value('+1.234,75%', 'percent', 'it'), {unit: 'percent', value: '1234.75'});
+assert.deepEqual(value('+1,234.75%', 'percent'), {unit: 'percent', value: '1234.75'});
+assert.deepEqual(value('2,000+3,975', 'split'), {unit: 'split', base: '2000', bonus: '3975'});
+assert.deepEqual(value('10 000 + 123 456', 'split'), {unit: 'split', base: '10000', bonus: '123456'});
+assert.deepEqual(value('1350/h-42.555/h', 'hourly'), {unit: 'hourly', base: '1350', bonus: '-42.555'});
+assert.deepEqual(value('+2/135сек.', 'interval', 'ru'), {unit: 'interval', value: '2', seconds: '135'});
+assert.deepEqual(value('-11.7 (8.125%)', 'ratio'), {unit: 'ratio', value: '-11.7', percent: '8.125'});
+assert.deepEqual(value('-0 (0%)', 'ratio'), {unit: 'ratio', value: '-0', percent: '0'});
+assert.deepEqual(value('+10', 'split'), {unit: 'split', bonus: '10'});
+assert.equal(value('+1/0s', 'interval'), null);
+assert.equal(value('12.34', 'integer'), null);
+assert.equal(value('+12.3junk%', 'percent'), null);
+assert.equal(value('+1 23%', 'percent'), null);
+assert.equal(value('1,2,3%', 'percent'), null);
+assert.equal(value('<svg/onload=alert(1)>', 'percent'), null);
+assert.equal(value('1e9%', 'percent'), null);
+assert.equal(value('9999999999999999%', 'percent'), null);
+
+const examples = {split: '9+116', integer: '+235', percent: '-42.75%', ratio: '+43 (9.5%)',
+  hourly: '300/h+67.75/h', interval: '+2/90s'};
+const from = (id, text, lang = 'en', confidence = 95) => ({
+  label: screen.stats.find(s => s.id === id).labels[lang], value: text, confidence
+});
+assert.equal(new Set(screen.stats.map(s => s.id)).size, screen.stats.length);
+for (const lang of screen.languages) {
+  assert.deepEqual(Object.keys(locales[lang]), Object.keys(locales.en));
+  const tokens = screen.stats.map(stat => from(stat.id, examples[stat.unit], lang));
+  const observed = ocr.observation(tokens, 'en');
+  assert.equal(observed?.lang, lang);
+  assert.equal(observed?.screen, 'details');
+  assert.equal(observed.found.length, screen.stats.length);
+  for (const row of observed.found) {
+    const formatted = ocr.format(row.entry, lang);
+    assert.deepEqual(value(formatted, row.stat.unit, lang), plain(row.entry), lang + ' ' + row.stat.id);
+  }
+}
+const title = {label: screen.title.en, value: '', header: true, confidence: 96};
+const speed = from('march.speed', '+41.7%');
+const other = from('march.speed', '+37.5%');
+const observation = tokens => ocr.observation([title, ...tokens]);
+assert.equal(ocr.observation([{label: 'Invoice', value: '93%'}]), null);
+assert.equal(ocr.observation([speed]), null);
+const pair = ocr.combine([observation([speed]), observation([speed]), observation([other])]);
+assert.equal(pair.length, 1);
+assert.equal(pair[0].images.size, 3);
+assert.equal(pair[0].readings.length, 2);
+assert.equal(pair[0].conflict, true);
+assert.equal(pair[0].review, true);
+assert.equal(ocr.combine([observation([from('march.speed', '+41.7%', 'en', 30)])])[0].review, true);
+assert.equal(ocr.combine([observation([speed]), observation([speed])])[0].review, false);
+
+const meta = {main: {max: 41}, wall: {max: 41}};
+const old = city.empty(meta);
+old.profiles.global.levels.main = 19;
+old.profiles.global.target = 22;
+old.profiles.global.stock[0] = '1114';
+old.profiles.v3.stock[0] = '256';
+old.profiles.global.systems = {aircraft: {schema: 1, level: 17, modules: {engine: 5}}};
+const a = '2026-02-11T00:00:00.000Z', b = '2026-02-12T00:00:00.000Z';
+const first = city.applyDetails(old, 'global', {
+  'march.speed': value('+31.5%', 'percent'), 'production.food': value('50/h+30.25/h', 'hourly')
+}, a);
+assert.deepEqual(plain(old.profiles.global.systems), {aircraft: {schema: 1, level: 17, modules: {engine: 5}}});
+assert.deepEqual(plain(first.profiles.v3), plain(old.profiles.v3));
+assert.deepEqual(plain(city.undoDetails(first, 'global')), plain(old));
+assert.equal(city.applyDetails(first, 'global', {'march.speed': value('+31.5%', 'percent')}, b), null);
+const second = city.applyDetails(first, 'global', {
+  'production.food': value('+32.25/h', 'hourly'), 'training.speed': value('+55%', 'percent')
+}, b);
+assert.equal(second.profiles.global.systems.details.stats['production.food'].base, '50');
+assert.equal(second.profiles.global.systems.details.stats['march.speed'].value, '31.5');
+assert.equal(second.profiles.global.levels.main, 19);
+assert.equal(second.profiles.global.stock[0], '1114');
+const third = city.parse(city.serialize(second, meta, 2), meta);
+assert.deepEqual(plain(third), plain(second));
+const undo = city.undoDetails(third, 'global');
+assert.equal(undo.profiles.global.systems.details.updatedAt, a);
+assert.deepEqual(plain(undo.profiles.global.systems.details.stats), plain(first.profiles.global.systems.details.stats));
+assert.equal(city.undoDetails(undo, 'global'), null);
+assert.throws(() => city.applyDetails(first, 'global', {'march.speed': value('+3', 'integer')}, b));
+assert.throws(() => city.applyDetails(old, 'global', {'constructor.prototype': {unit: 'percent', value: 27}}, b));
+const newer = plain(first);
+newer.profiles.global.systems.details = {schema: 2, different: {data: [1, 'text']}};
+delete newer.profiles.global.detailsUndo;
+assert.deepEqual(plain(city.validate(newer, meta)), newer);
+assert.throws(() => city.applyDetails(newer, 'global', {'march.speed': value('+3%', 'percent')}, b));
+
+const oldRaw = city.serialize(old, meta);
+const states = new Map([[city.storageKey, oldRaw]]);
+const storage = {getItem: k => states.get(k) ?? null, setItem: (k, v) => states.set(k, v)};
+assert.equal(city.save(storage, first, meta, {ifCurrent: 'stale', backup: true}), false);
+assert.equal(storage.getItem(city.storageKey), oldRaw);
+assert.equal(city.save(storage, first, meta, {ifCurrent: oldRaw, backup: true, reason: 'import'}), true);
+assert.equal(city.backups(storage)[0].raw, oldRaw);
+assert.deepEqual(plain(city.load(storage, meta).data), plain(first));
+const previousRaw = storage.getItem(city.storageKey);
+const full = {...storage, setItem(k, v) { if (k === city.backupKey) throw new Error('quota'); storage.setItem(k, v); }};
+assert.equal(city.save(full, second, meta, {ifCurrent: previousRaw, backup: true}), false);
+assert.equal(storage.getItem(city.storageKey), previousRaw);
+console.log(screen.stats.length + ' Details attributes; values, conflict handling and profile migration across 9 locales');

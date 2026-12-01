@@ -3,7 +3,8 @@ const CityProfileUI = (() => {
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage}) {
     const loaded = CityProfile.load(storage, meta);
     // writable is false while a stored profile could not be read safely: nothing is written until the player chooses.
-    let data = loaded.data, status = loaded.state, writable = loaded.writable, baseline = loaded.baseline, pending = null, fileRequest = 0;
+    let data = loaded.data, status = loaded.state, writable = loaded.writable, baseline = loaded.baseline;
+    let pending = null, fileRequest = 0, currentRaw = loaded.raw, smartImport;
     // Stored text that is not yet confirmed valid; it stays downloadable until a copy of it has been kept.
     const original = loaded.raw;
     const node = (tag, cls, text) => {
@@ -29,13 +30,28 @@ const CityProfileUI = (() => {
       if (!writable) { labelStatus(); return false; }
       // The first write over a stored text that was never confirmed valid keeps a pinned copy of it.
       const ok = CityProfile.save(storage, data, meta, {baseline, reason: baseline === null ? 'original' : 'overwrite', ...options});
-      if (ok) baseline = CityProfile.serialize(data, meta);
+      if (ok) currentRaw = baseline = CityProfile.serialize(data, meta);
       status = ok ? 'saved' : 'saveError';
       labelStatus();
       if (recoverySlot) recovery(recoverySlot);
       return ok;
     }
     function fileName(kind) { return 'AOZ-my-city-' + kind + new Date().toISOString().slice(0, 10) + '.json'; }
+    function commitDetails(action, changes) {
+      if (!writable) return 'unavailable';
+      const previous = data;
+      try {
+        if (storage.getItem(CityProfile.storageKey) !== currentRaw) return 'changed';
+        const next = action === 'undo' ? CityProfile.undoDetails(data, data.version) :
+          CityProfile.applyDetails(data, data.version, changes);
+        if (!next) return 'unchanged';
+        data = next;
+        const options = {ifCurrent: currentRaw, backup: true, reason: baseline === null ? 'original' : 'import'};
+        if (save(options)) return action === 'undo' ? 'undone' : 'saved';
+      } catch {}
+      data = previous;
+      return 'changed';
+    }
     function offer(text, name) {
       const url = URL.createObjectURL(new Blob([text], {type: 'application/json'}));
       const a = node('a'); a.href = url; a.download = name;
@@ -173,6 +189,7 @@ const CityProfileUI = (() => {
       }
     }
     function render() {
+      smartImport?.stop();
       fileRequest++; pending = null;
       const words = w(), p = profile(), section = node('section', 'cpPanel');
       const hero = node('div', 'cpHero');
@@ -188,6 +205,11 @@ const CityProfileUI = (() => {
       recoverySlot = node('div'); section.append(recoverySlot); recovery(recoverySlot);
       section.append(node('p', 'cpHint', words.local));
       if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
+      if (typeof CityImportUI !== 'undefined') {
+        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile,
+          canWrite: () => writable, commit: commitDetails});
+        section.append(smartImport.element);
+      }
       const hall = node('div', 'cpFields');
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main, v => { CityProfile.setLevel(p, 'main', v, meta); save(); render(); });
       const min = p.levels.main || 1;
@@ -238,6 +260,10 @@ const CityProfileUI = (() => {
       });
       backup.append(transfer, message); section.append(backup);
       root.replaceChildren(section);
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(() => { if (root.hidden) smartImport?.cancel(); })
+        .observe(root, {attributes: true, attributeFilter: ['hidden']});
     }
     render();
     return Object.freeze({render});

@@ -1,0 +1,273 @@
+/* OCR stays inside a browser worker. Only public model files are downloaded. */
+const CityImportOCR = (() => {
+  'use strict';
+  const script = document.currentScript;
+  const bundled = script.hasAttribute('data-local-ocr');
+  const vendor = new URL('../assets/city-import-ocr/', script.src).href;
+  const cdn = 'https://cdn.jsdelivr.net/npm/';
+  const tesseract = cdn + 'tesseract.js@6.0.1/dist/';
+  const scriptIntegrity = 'sha384-r1ru3tcf6FhnCFR4B7pIFG+BhFF9LlFtz/P1y4pblWn3AGs9y3lBx5SKLNf4+rED';
+  const limits = {files: 8, fileBytes: 12 * 1024 * 1024, batchBytes: 48 * 1024 * 1024, pixels: 10_000_000};
+  function checkAbort(signal) {
+    if (signal.aborted) throw new DOMException('Image recognition cancelled', 'AbortError');
+  }
+  let library;
+  function loadLibrary() {
+    if (!library) library = new Promise((resolve, reject) => {
+      const tag = document.createElement('script');
+      tag.src = (bundled ? vendor : tesseract) + 'tesseract.min.js';
+      tag.integrity = scriptIntegrity;
+      tag.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => {
+        tag.remove();
+        reject(new Error('ocr-load'));
+      }, 15000);
+      tag.onload = () => { clearTimeout(timer); resolve(window.Tesseract); };
+      tag.onerror = () => { clearTimeout(timer); tag.remove(); reject(new Error('ocr-load')); };
+      document.head.append(tag);
+    }).catch(error => { library = null; throw error; });
+    return library;
+  }
+  function dimensions(buffer) {
+    const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+    if (bytes.length < 30) return null;
+    const ascii = (offset, count) => String.fromCharCode(...bytes.subarray(offset, offset + count));
+    if (view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a &&
+        ascii(12, 4) === 'IHDR' && view.getUint32(8) === 13) {
+      for (let i = 8; i + 8 <= bytes.length;) {
+        const type = ascii(i + 4, 4);
+        if (type === 'acTL') return null;
+        if (type === 'IDAT') return [view.getUint32(16), view.getUint32(20), 'image/png'];
+        i += view.getUint32(i) + 12;
+      }
+    }
+    if (ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') {
+      const type = ascii(12, 4), u24 = i => bytes[i] + 256 * bytes[i + 1] + 65536 * bytes[i + 2];
+      if (type === 'VP8X' && !(bytes[20] & 2)) return [1 + u24(24), 1 + u24(27), 'image/webp'];
+      if (type === 'VP8L' && bytes[20] === 0x2f) {
+        const size = view.getUint32(21, true);
+        return [(size & 0x3fff) + 1, ((size >>> 14) & 0x3fff) + 1, 'image/webp'];
+      }
+      if (type === 'VP8 ' && ascii(23, 3) === '\x9d\x01\x2a') return [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff, 'image/webp'];
+    }
+    if (view.getUint16(0) === 0xffd8) {
+      for (let offset = 2; offset + 9 < bytes.length && bytes[offset++] === 0xff;) {
+        while (bytes[offset] === 0xff) offset++;
+        const marker = bytes[offset++];
+        if (marker === 0xda || marker === 0xd9 || offset + 8 > bytes.length) break;
+        const length = view.getUint16(offset);
+        if (length < 2 || offset + length > bytes.length) break;
+        if ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf].includes(marker) && length >= 8) {
+          return [view.getUint16(offset + 5), view.getUint16(offset + 3), 'image/jpeg'];
+        }
+        offset += length;
+      }
+    }
+    return null;
+  }
+  async function decode(file, signal) {
+    if (!file.size || file.size > limits.fileBytes) throw new Error('ocr-image');
+    const bytes = await file.arrayBuffer();
+    checkAbort(signal);
+    const size = dimensions(bytes);
+    if (!size || Math.min(size[0], size[1]) < 80 || Math.max(size[0], size[1]) > 8500 || size[0] * size[1] > limits.pixels) throw new Error('ocr-image');
+    const blob = new Blob([bytes], {type: size[2]});
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(blob); } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function prepare(image, contrast, focus) {
+    const scale = Math.min(1.23, 850 / image.width, 2300 / image.height);
+    const width = Math.round(image.width * scale), height = Math.round(image.height * scale), pad = 18;
+    const canvas = document.createElement('canvas');
+    canvas.width = width + 2 * pad; canvas.height = height + 2 * pad;
+    const ctx = canvas.getContext('2d', {willReadFrequently: contrast});
+    if (!ctx) throw new Error('ocr-image');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(image, pad, pad, width, height);
+    if (contrast) {
+      const pixels = ctx.getImageData(pad, pad, width, height);
+      const data = pixels.data, portrait = image.height > image.width * 1.6;
+      const lum = index => (data[index] * 2 + data[index + 1] * 5 + data[index + 2]) / 8;
+      for (let y = 0; y < height; y++) {
+        const start = y * width;
+        const samples = Array.from({length: 21}, (_, i) => lum((start + Math.round(width * (.12 + i * .037))) * 4)).sort((a, b) => a - b);
+        const background = samples[10], lightText = background < 91;
+        for (let x = 0; x < width; x++) {
+          const index = (start + x) * 4;
+          const value = lum(index);
+          const green = data[index + 1] - Math.max(data[index], data[index + 2]);
+          const difference = lightText ? value - background : Math.max(background - value, green * 2.2);
+          const margin = portrait && (x < width * .048 || (x > width * .95 && y < height * .12));
+          const colour = margin || background < 16 ? 255 : 255 - Math.min(255, Math.max(0, (difference - 14) * 5.5));
+          data[index] = data[index + 1] = data[index + 2] = colour;
+        }
+      }
+      ctx.putImageData(pixels, pad, pad);
+    }
+    if (focus?.length && Math.max(...focus) - Math.min(...focus) < .15) {
+      const top = Math.max(0, Math.floor((Math.min(...focus) - .045) * height));
+      const bottom = Math.min(height, Math.ceil((Math.max(...focus) + .065) * height));
+      const cropped = document.createElement('canvas');
+      cropped.width = canvas.width;
+      cropped.height = bottom - top + 2 * pad;
+      const preview = cropped.getContext('2d');
+      preview.fillStyle = '#fff'; preview.fillRect(0, 0, cropped.width, cropped.height);
+      preview.drawImage(canvas, 0, pad + top, canvas.width, bottom - top, 0, pad, canvas.width, bottom - top);
+      canvas.width = canvas.height = 0;
+      return {canvas: cropped, pad, width, height, yOffset: top};
+    }
+    return {canvas, pad, width, height, yOffset: 0};
+  }
+  function readRows(data, {width, height, pad, yOffset}) {
+    const rows = [];
+    for (const {paragraphs} of data.blocks || []) {
+      for (const {lines} of paragraphs) for (const line of lines) {
+        const {words} = line;
+        if (!words.length) continue;
+        const top = line.bbox.y0 + yOffset;
+        const header = top < pad + height * .091;
+        const xRatio = word => (word.bbox.x0 - pad) / width;
+        const numeric = word => /^[+＋\-−–(\p{Nd}]/u.test(word.text);
+        // OCR order can follow RTL reading order. Use the edge of the row and keep numeric components together.
+        const ordered = [...words].sort((a, b) => a.bbox.x0 - b.bbox.x0);
+        const right = ordered.findIndex(w => xRatio(w) >= .59 && numeric(w));
+        const mirrored = right === -1 && xRatio(ordered[0]) < .43 && numeric(ordered[0]);
+        let valueWords = [];
+        if (right !== -1) valueWords = ordered.slice(right);
+        if (mirrored) {
+          const firstLabel = ordered.findIndex(w => xRatio(w) > .28 && /\p{L}/u.test(w.text));
+          if (firstLabel > 0) valueWords = ordered.slice(0, firstLabel);
+        }
+        const value = valueWords.map(w => w.text).join(' ');
+        const label = words.filter(w => !valueWords.includes(w)).map(w => w.text).join(' ');
+        const confidence = valueWords.length ? Math.min(...valueWords.filter(w => /\p{Nd}/u.test(w.text)).map(w => w.confidence)) : line.confidence;
+        rows.push({label, value, confidence, header, y: (top - pad) / height});
+      }
+    }
+    return rows;
+  }
+  function limited(start, signal, waitMs = 30000) {
+    checkAbort(signal);
+    return new Promise((resolve, reject) => {
+      const abort = () => finish(reject, signal.reason);
+      const timer = setTimeout(() => finish(reject, new Error('ocr-timeout')), waitMs);
+      function finish(done, value) {
+        clearTimeout(timer); signal.removeEventListener('abort', abort); done(value);
+      }
+      signal.addEventListener('abort', abort, {once: true});
+      Promise.resolve().then(start).then(value => finish(resolve, value), error => finish(reject, error));
+    });
+  }
+  function modelsFor(lang) {
+    const model = CityImportDetails.model[lang] || 'eng';
+    return model === 'eng' ? ['eng'] : [model, 'eng'];
+  }
+  async function workerFor(models, signal) {
+    const Tesseract = await limited(loadLibrary, signal);
+    const lang = bundled ? models : await limited(() => Promise.all(models.map(async code => {
+      const url = cdn + '@tesseract.js-data/' + code + '@1.0.0/4.0.0_best_int/' + code + '.traineddata.gz';
+      const response = await fetch(url, {signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
+      if (!response.ok) throw new Error('ocr-model');
+      return {code, data: new Uint8Array(await response.arrayBuffer())};
+    })), signal);
+    let abandoned = false, worker;
+    try {
+      worker = await limited(() => Tesseract.createWorker(lang, 1, {
+        workerPath: (bundled ? vendor : tesseract) + 'worker.min.js',
+        workerBlobURL: !bundled,
+        corePath: bundled ? vendor : cdn + 'tesseract.js-core@6.1.2',
+        langPath: bundled ? vendor + 'models' : undefined,
+        cacheMethod: 'none',
+        errorHandler: () => {}
+      }).then(async created => {
+        if (abandoned) await created.terminate();
+        return created;
+      }), signal);
+      await limited(() => worker.setParameters({tessedit_pageseg_mode: '6', user_defined_dpi: '180'}), signal);
+      return worker;
+    } catch (error) {
+      abandoned = true;
+      if (worker) await worker.terminate();
+      throw error;
+    }
+  }
+  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}}) {
+    if (!files.length || files.length > limits.files || files.reduce((total, f) => total + f.size, 0) > limits.batchBytes) throw new Error('ocr-batch');
+    const observations = [], rejected = [];
+    let worker, activeLanguage;
+    async function recognize(image, language, contrast, hint) {
+      if (activeLanguage !== language) {
+        if (worker) await worker.terminate();
+        worker = null; activeLanguage = null;
+        worker = await workerFor(modelsFor(language), signal);
+        activeLanguage = language;
+      }
+      const frame = prepare(image, contrast, hint?.unresolved);
+      try {
+        const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
+        const rows = readRows(data, frame);
+        const result = CitySmartImport.observation(rows, language, hint);
+        if (result) result.unresolved = [
+          ...rows.filter(row => row.value && !row.header && !result.found.some(found => found.y === row.y)).map(row => row.y),
+          ...result.found.filter(row => !row.entry).map(row => row.y)
+        ];
+        return result;
+      } finally { frame.canvas.width = frame.canvas.height = 0; }
+    }
+    try {
+      for (let index = 0; index < files.length; index++) {
+        onProgress(index, files.length);
+        let picture;
+        try { picture = await limited(() => decode(files[index], signal), signal, 12000); }
+        catch (error) {
+          checkAbort(signal);
+          rejected.push({index, reason: 'image'}); observations.push(null); continue;
+        }
+        try {
+          const initial = activeLanguage || preferred;
+          let best = await recognize(picture, initial, false);
+          if (!best || best.unresolved.length) {
+            const enhanced = await recognize(picture, initial, true, best);
+            if (!best) best = enhanced;
+            else if (enhanced && enhanced.screen === best.screen && enhanced.lang === best.lang) {
+              // Keep the original read for complete rows. The second pass can repair a missing row at the same height.
+              for (const row of enhanced.found) {
+                if (!row.entry || row.score < .91) continue;
+                const current = best.found.find(item => item.stat.id === row.stat.id);
+                if (current?.entry) continue;
+                const match = best.unresolved.find(y => Math.abs(row.y - y) < .014);
+                if (match === undefined) continue;
+                if (current) Object.assign(current, {...row, uncertain: true});
+                else best.found.push({...row, uncertain: true});
+                best.unresolved = best.unresolved.filter(y => y !== match);
+              }
+            }
+          }
+          if (!best) {
+            // Latin labels are also compared across languages. Change recognition models for other scripts.
+            const fallbacks = game === 'v3' ? ['zh', 'ru', 'ar', 'vi'] : ['ru', 'ar', 'zh', 'vi'];
+            for (const language of fallbacks) {
+              if (language === initial) continue;
+              best = await recognize(picture, language, true);
+              if (best) break;
+            }
+          }
+          if (!best) rejected.push({index, reason: 'screen'});
+          else best.unmatched = best.unresolved.length;
+          observations.push(best);
+        } finally { picture.close?.(); }
+      }
+      onProgress(files.length, files.length);
+      return {observations, rejected, rows: CitySmartImport.combine(observations)};
+    } finally { if (worker) await worker.terminate(); }
+  }
+  return Object.freeze({limits, scan});
+})();

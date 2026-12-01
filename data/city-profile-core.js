@@ -35,6 +35,70 @@ const CityProfile = (() => {
     return out;
   }
   function attachRetained(target, retained) { if (Object.keys(retained).length) target.retained = retained; }
+  const statId = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*){1,5}$/;
+  const decimal = /^-?(?:0|[1-9]\d{0,14})(?:\.\d{1,8})?$/;
+  const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(date) &&
+    Number.isFinite(Date.parse(date)) && new Date(date).toISOString() === date;
+  const decimalValue = n => typeof n === 'string' && decimal.test(n);
+  function validStat(value) {
+    if (!record(value)) return false;
+    const keys = Object.keys(value);
+    switch (value.unit) {
+      case 'percent': return keys.length === 2 && decimalValue(value.value);
+      case 'integer': return keys.length === 2 && decimalValue(value.value) && !value.value.includes('.');
+      case 'ratio': return keys.length === 3 && decimalValue(value.value) && decimalValue(value.percent);
+      case 'interval': return keys.length === 3 && decimalValue(value.value) && typeof value.seconds === 'string' && /^[1-9]\d{0,8}$/.test(value.seconds);
+      case 'split':
+      case 'hourly':
+        return keys.length >= 2 && keys.every(k => k === 'unit' ||
+          ((k === 'bonus' || k === 'base') && decimalValue(value[k]) && (k !== 'base' || !value[k].startsWith('-')) &&
+           (value.unit !== 'split' || !value[k].includes('.'))));
+      default: return false;
+    }
+  }
+  function validStats(stats, allowNull) {
+    if (!record(stats)) return false;
+    const entries = Object.entries(stats);
+    return entries.length > 0 && entries.length <= 160 &&
+      entries.every(([key, value]) => key.length <= 72 && statId.test(key) && (allowNull && value === null || validStat(value)));
+  }
+  // System payloads have their own versions. Keep other systems intact while validating Details.
+  function systemPayload(value, depth = 0) {
+    if (value === null || typeof value === 'boolean' || Number.isFinite(value)) return true;
+    if (typeof value === 'string') return value.length <= 1000;
+    if (depth >= 8) return false;
+    if (Array.isArray(value)) return value.length <= 256 && value.every(item => systemPayload(item, depth + 1));
+    return record(value) && Object.keys(value).length <= 256 && Object.entries(value).every(([key, item]) =>
+      /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,71}$/.test(key) && !['constructor', 'prototype'].includes(key) && systemPayload(item, depth + 1));
+  }
+  function extensions(source, target) {
+    let lost = 0;
+    if (own(source, 'systems')) {
+      const systems = {};
+      if (!record(source.systems)) lost++;
+      else for (const [id, value] of Object.entries(source.systems)) {
+        const detail = id === 'details' && value?.schema === 1;
+        if (!/^[a-z][a-zA-Z0-9]{0,47}$/.test(id) || ['constructor', 'prototype'].includes(id) ||
+            !record(value) || !Number.isSafeInteger(value.schema) || value.schema < 1 || Object.keys(systems).length >= 24 ||
+            !systemPayload(value) || (detail && (!validDate(value.updatedAt) || !validStats(value.stats, false)))) {
+          lost++; continue;
+        }
+        systems[id] = clone(value);
+      }
+      if (JSON.stringify(systems).length > 26000) lost++;
+      else if (Object.keys(systems).length) target.systems = systems;
+    }
+    if (own(source, 'detailsUndo')) {
+      const undo = source.detailsUndo, details = target.systems?.details;
+      if (!record(undo) || details?.schema !== 1 || undo.at !== details.updatedAt ||
+          (undo.previousAt !== null && !validDate(undo.previousAt)) || !validStats(undo.before, true) ||
+          (undo.previousAt === null && (Object.keys(undo.before).length !== Object.keys(details.stats).length ||
+            Object.values(undo.before).some(value => value !== null))) ||
+          !Object.keys(undo.before).every(id => own(details.stats, id))) lost++;
+      else target.detailsUndo = {at: undo.at, previousAt: undo.previousAt, before: clone(undo.before)};
+    }
+    return lost;
+  }
   function validate(value, meta, expected = schema) {
     if (!record(value) || value.format !== 'aoz-city-profile' || value.schema !== expected || !games.includes(value.version) || !record(value.profiles)) throw new Error('city-format');
     const out = empty(meta, expected);
@@ -54,6 +118,7 @@ const CityProfile = (() => {
       out.profiles[game].target = p.target;
       out.profiles[game].stock = [...p.stock];
       attachRetained(out.profiles[game], retainedLevels(p, meta));
+      if (extensions(p, out.profiles[game])) throw new Error('city-systems');
     }
     return out;
   }
@@ -80,6 +145,7 @@ const CityProfile = (() => {
       if (Number.isInteger(p.target) && p.target >= 1 && p.target <= meta.main.max && (main === null || p.target >= main)) target.target = p.target;
       else { lost++; target.target = main === null ? 1 : Math.min(meta.main.max, main + 1); }
       attachRetained(target, retainedLevels({levels: stored, retained: p.retained}, meta));
+      lost += extensions(p, target);
     }
     return {data: out, lost};
   }
@@ -139,7 +205,11 @@ const CityProfile = (() => {
     }
     return out;
   }
-  function serialize(data, meta, space) { return JSON.stringify(storedForm(validate(data, meta)), null, space); }
+  function serialize(data, meta, space) {
+    const text = JSON.stringify(storedForm(validate(data, meta)), null, space);
+    if (text.length > maxText) throw new Error('city-size');
+    return text;
+  }
   function readBackups(storage) {
     const text = storage.getItem(backupKey);
     if (text === null) return [];
@@ -199,12 +269,48 @@ const CityProfile = (() => {
     try { text = serialize(data, meta); } catch { return false; }
     try {
       const current = storage.getItem(storageKey);
+      if (own(options, 'ifCurrent') && current !== options.ifCurrent) return false;
       if (current !== null && current !== text && (options.backup || current !== options.baseline)) {
         if (!keepBackup(storage, current, options.reason || 'overwrite')) return false;
       }
       storage.setItem(storageKey, text);
       return storage.getItem(storageKey) === text;
     } catch { return false; }
+  }
+  function applyDetails(data, game, changes, at = new Date().toISOString()) {
+    if (!games.includes(game) || !validDate(at) || !validStats(changes, false)) throw new Error('city-details');
+    const next = clone(data), profile = next.profiles[game], previous = profile.systems?.details;
+    if (previous && previous.schema !== 1) throw new Error('city-details-newer');
+    const stats = previous?.stats || {}, before = {};
+    for (const [id, entry] of Object.entries(changes)) {
+      const old = own(stats, id) ? stats[id] : null;
+      if (old && old.unit !== entry.unit) throw new Error('city-details-unit');
+      const value = {...old, ...entry};
+      if (JSON.stringify(old, ['unit', 'value', 'base', 'bonus', 'percent', 'seconds']).replace(/"-0"/g, '"0"') ===
+          JSON.stringify(value, ['unit', 'value', 'base', 'bonus', 'percent', 'seconds']).replace(/"-0"/g, '"0"')) continue;
+      before[id] = old;
+      stats[id] = value;
+    }
+    if (!Object.keys(before).length) return null;
+    if (!validStats(stats, false)) throw new Error('city-details-size');
+    profile.systems = {...profile.systems, details: {...previous, schema: 1, updatedAt: at, stats}};
+    profile.detailsUndo = {at, previousAt: previous?.updatedAt || null, before};
+    return next;
+  }
+  function undoDetails(data, game) {
+    if (!games.includes(game)) return null;
+    const next = clone(data), p = next.profiles[game], details = p.systems?.details, undo = p.detailsUndo;
+    if (!undo || details?.schema !== 1 || details.updatedAt !== undo.at) return null;
+    for (const [id, previous] of Object.entries(undo.before)) {
+      if (previous === null) delete details.stats[id];
+      else details.stats[id] = previous;
+    }
+    if (!Object.keys(details.stats).length) {
+      delete p.systems.details;
+      if (!Object.keys(p.systems).length) delete p.systems;
+    } else details.updatedAt = undo.previousAt;
+    delete p.detailsUndo;
+    return next;
   }
   function setLevel(profile, k, n, meta) {
     if (n !== null && !validLevel(k, n, meta)) throw new Error('city-level');
@@ -237,5 +343,5 @@ const CityProfile = (() => {
       return {cost, have, missing: cost === 0 ? 0 : have === null ? null : Math.max(0, cost - have)};
     });
   }
-  return Object.freeze({storageKey, backupKey, schema, games, empty, validate, inspect, parse, serialize, load, save, backups, keepBackup, setLevel, normalizeStock, estimate, budget});
+  return Object.freeze({storageKey, backupKey, schema, games, empty, validate, inspect, parse, serialize, load, save, backups, keepBackup, setLevel, normalizeStock, estimate, budget, applyDetails, undoDetails});
 })();
