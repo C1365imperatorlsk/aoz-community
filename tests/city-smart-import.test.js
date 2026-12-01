@@ -69,6 +69,14 @@ assert.equal(pair[0].readings.length, 2);
 assert.equal(pair[0].conflict, true);
 assert.equal(pair[0].review, true);
 assert.equal(pair[0].readings[0].entry.value, '41.7');
+// Three equally supported alternatives must keep their order in all six permutations.
+const equalEvidence = [observation([speed]), observation([other]), observation([from('march.speed', '+39.2%')])];
+for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+  const [row] = ocr.combine(order.map(index => equalEvidence[index]));
+  assert.equal(row.conflict, true);
+  assert.equal(row.review, true);
+  assert.deepEqual(Array.from(row.readings, reading => reading.entry.value), ['37.5', '39.2', '41.7']);
+}
 const repeated = ocr.combine([observation([other, other, other]), observation([speed]), observation([speed])])[0];
 assert.equal(repeated.readings[0].entry.value, '41.7');
 assert.equal(repeated.readings[0].images.size, 2);

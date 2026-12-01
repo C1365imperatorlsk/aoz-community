@@ -191,6 +191,14 @@ const CitySmartImport = (() => {
   }
   const sameValue = (a, b) => JSON.stringify(a, ['unit', 'value', 'base', 'bonus', 'percent', 'seconds'], 0)
     ?.replace(/"-0"/g, '"0"') === JSON.stringify(b, ['unit', 'value', 'base', 'bonus', 'percent', 'seconds'], 0)?.replace(/"-0"/g, '"0"');
+  // Equal evidence must not depend on screenshot upload order. This key is only a
+  // display-order tie-breaker; conflicting readings still require explicit review.
+  const readingKey = reading => reading.entry ? JSON.stringify(reading.entry,
+    ['unit', 'value', 'base', 'bonus', 'percent', 'seconds']) : String(reading.raw ?? '');
+  function compareReadingKeys(a, b) {
+    const left = readingKey(a), right = readingKey(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  }
   function combine(observations) {
     const byId = new Map();
     observations.forEach((image, index) => {
@@ -211,7 +219,7 @@ const CitySmartImport = (() => {
     });
     return screens.flatMap(screen => screen.stats.filter(stat => byId.has(stat.id)).map(stat => {
       const result = byId.get(stat.id);
-      result.readings.sort((a, b) => Number(Boolean(b.entry)) - Number(Boolean(a.entry)) || b.images.size - a.images.size || Number(a.uncertain) - Number(b.uncertain) || b.score - a.score);
+      result.readings.sort((a, b) => Number(Boolean(b.entry)) - Number(Boolean(a.entry)) || b.images.size - a.images.size || Number(a.uncertain) - Number(b.uncertain) || b.score - a.score || compareReadingKeys(a, b));
       const conflict = result.readings.filter(r => r.entry).length > 1;
       return {...result, conflict, review: conflict || result.readings[0].uncertain};
     }));
