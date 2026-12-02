@@ -1,8 +1,38 @@
 /* The Details screen dictionary is independent of the app's display language. */
 const CityImportDetails = (() => {
   'use strict';
-  const languages = ['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it', 'pt'];
-  const words = line => Object.fromEntries(line.split('|').map((label, i) => [languages[i], label]));
+  // Shared language profiles are used by both screenshot and video import.
+  // New scripts or numeric conventions belong in a named adapter, not a second OCR pipeline.
+  const profiles = Object.freeze(Object.fromEntries(Object.entries({
+    ru: {name: 'Русский', model: 'rus', units: ['ч', 'сек.'], commaGrouping: true, repairSeconds: true,
+      reviewComma: true, screenshotRecovery: 'green-percent', discovery: [0, 1]},
+    en: {name: 'English', model: 'eng', units: ['h', 's'], commaGrouping: true},
+    es: {name: 'Español', model: 'spa', units: ['h', 's']},
+    vi: {name: 'Tiếng Việt', model: 'vie', units: ['giờ', 'giây'], discovery: [3, 3]},
+    ar: {name: 'العربية', model: 'ara', units: ['ساعة', 'ث'], direction: 'rtl',
+      numericAdapter: 'arabic-mirrored', parallelAllowed: false, discovery: [1, 2]},
+    zh: {name: '繁體中文', model: 'chi_tra', units: ['小時', '秒'], commaGrouping: true, discovery: [2, 0]},
+    hr: {name: 'Hrvatski', model: 'hrv', units: ['h', 's']},
+    it: {name: 'Italiano', model: 'ita', units: ['h', 's']},
+    pt: {name: 'Português', model: 'por', units: ['h', 's']}
+  }).map(([lang, p]) => [lang, Object.freeze({direction: 'ltr', parallelAllowed: true, ...p,
+    units: Object.freeze(p.units), ...(p.discovery ? {discovery: Object.freeze(p.discovery)} : {})})])));
+  const languages = Object.freeze(Object.keys(profiles));
+  const profile = lang => Object.prototype.hasOwnProperty.call(profiles, lang) ? profiles[lang] : undefined;
+  const model = Object.freeze(Object.fromEntries(languages.map(lang => [lang, profile(lang).model])));
+  function modelsFor(lang) {
+    const code = profile(lang)?.model || 'eng';
+    return code === 'eng' ? ['eng'] : [code, 'eng'];
+  }
+  function discoveryLanguages(game) {
+    const rank = game === 'v3' ? 1 : 0;
+    return languages.filter(lang => profile(lang).discovery).sort((a,b) => profile(a).discovery[rank] - profile(b).discovery[rank]);
+  }
+  const words = line => {
+    const labels = line.split('|');
+    if (labels.length !== languages.length || labels.some(label => !label.trim())) throw new Error('city-details-locale');
+    return Object.fromEntries(labels.map((label, i) => [languages[i], label]));
+  };
   const title = words('Подробности|Details|Detalles|Chi tiết|التفاصيل|詳情|Detalji|Dettagli|Detalhes');
   const sections = {
     military: words('Военное дело|Military|Militar|Quân sự|الشؤون العسكرية|軍事|Vojska|Militare|Militar'),
@@ -137,6 +167,6 @@ const CityImportDetails = (() => {
     'research.speed': {en: ['Research speed', 'Technology research speed']},
     'construction.speed': {en: ['Construction speed bonus', 'Construction speed increase']}
   };
-  const model = {ru: 'rus', en: 'eng', es: 'spa', vi: 'vie', ar: 'ara', zh: 'chi_tra', hr: 'hrv', it: 'ita', pt: 'por'};
-  return Object.freeze({id: 'details', title, sections, stats, aliases, languages, model});
+  return Object.freeze({id: 'details', title, sections, stats, aliases, languages, model, profiles, profile, modelsFor, discoveryLanguages});
 })();
+if (typeof module !== 'undefined' && module.exports) module.exports = CityImportDetails;

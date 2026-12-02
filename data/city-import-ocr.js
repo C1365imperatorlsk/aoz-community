@@ -269,10 +269,7 @@ const CityImportOCR = (() => {
       Promise.resolve().then(start).then(value => finish(resolve, value), error => finish(reject, error));
     });
   }
-  function modelsFor(lang) {
-    const model = CityImportDetails.model[lang] || 'eng';
-    return model === 'eng' ? ['eng'] : [model, 'eng'];
-  }
+  function modelsFor(lang) { return CityImportDetails.modelsFor(lang); }
   async function workerFor(models, signal) {
     const Tesseract = await limited(loadLibrary, signal);
     // Tesseract.js 6.0.1 accepts prefetched {code,data} models when loading,
@@ -372,7 +369,7 @@ const CityImportOCR = (() => {
       }
     }
     async function recoverScreenshotPercents(picture, observation) {
-      if (videoMode || observation.lang !== 'ru' || !screenshotNumericBudget || picture.height <= picture.width*1.6) return;
+      if (videoMode || CityImportDetails.profile(observation.lang)?.screenshotRecovery !== 'green-percent' || !screenshotNumericBudget || picture.height <= picture.width*1.6) return;
       const candidates = observation.found.filter(row => row.stat.unit === 'percent' && row.score === 1 &&
         row.uncertain && Number.isFinite(row.y) && row.y > .091 && row.y < 1 &&
         (!row.entry || !/^[+−-]/.test(row.raw.trim()))).slice(0, Math.min(4,screenshotNumericBudget));
@@ -413,7 +410,7 @@ const CityImportOCR = (() => {
     async function recognizeWith(recognitionWorker, image, language, contrast, hint) {
       // Keep native geometry for unvalidated RTL numeric boxes.
       const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry,
-        videoMode && language !== 'ar' && Boolean(hint));
+        videoMode && CityImportDetails.profile(language)?.numericAdapter !== 'arabic-mirrored' && Boolean(hint));
       try {
         metrics.recognitionPasses++;
         if (frame.bands) {
@@ -424,7 +421,7 @@ const CityImportOCR = (() => {
         const {data} = await limited(() => recognitionWorker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
-        if (!hint && !contrast && language === 'ar') result = await retryMirrored(frame, rows, result);
+        if (!hint && !contrast && CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') result = await retryMirrored(frame, rows, result);
         if (result) {
           for (const row of result.found) row.contrast = contrast;
           result.unresolved = [
@@ -439,7 +436,7 @@ const CityImportOCR = (() => {
     // still owns language discovery, recovery, ordering and reconciliation.
     // RTL stays serial because it can itself use an extra numeric worker.
     function startAhead(index, language) {
-      if (!parallelEnabled || !verifiedVideoScreen || language === 'ar' || ahead || index >= files.length) return;
+      if (!parallelEnabled || !verifiedVideoScreen || CityImportDetails.profile(language)?.parallelAllowed !== true || ahead || index >= files.length) return;
       ahead = {index, language, promise: (async () => {
         let picture;
         try {
@@ -566,7 +563,7 @@ const CityImportOCR = (() => {
           }
           if (!best && (!videoMode || (videoLanguageDiscovery && !verifiedVideoScreen))) {
             // Latin labels are also compared across languages. Change recognition models for other scripts.
-            const fallbacks = game === 'v3' ? ['zh', 'ru', 'ar', 'vi'] : ['ru', 'ar', 'zh', 'vi'];
+            const fallbacks = CityImportDetails.discoveryLanguages(game);
             for (const language of fallbacks) {
               if (language === initial) continue;
               best = await recognize(picture, language, false);
@@ -609,7 +606,7 @@ const CityImportOCR = (() => {
                       best.found.some(item => item.entry &&
                         (item.stat.id === row.stat.id || Math.abs(item.y - row.y) < .012))) continue;
                   // Keep a verified unreadable percent label for a separate numeric crop.
-                  if (!row.entry && (videoMode || best.lang !== 'ru' || row.stat.unit !== 'percent')) continue;
+                  if (!row.entry && (videoMode || CityImportDetails.profile(best.lang)?.screenshotRecovery !== 'green-percent' || row.stat.unit !== 'percent')) continue;
                   const existing = best.found.find(item => item.stat.id === row.stat.id && !item.entry);
                   const recovered = {...row, uncertain: true, bottomRetry: true};
                   if (existing) Object.assign(existing, recovered);

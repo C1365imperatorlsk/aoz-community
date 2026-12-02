@@ -1,7 +1,5 @@
 const CityImportUI = (() => {
   'use strict';
-  const nativeNames = {'ru': 'Русский', 'en': 'English', 'es': 'Español', 'vi': 'Tiếng Việt',
-    'ar': 'العربية', 'zh': '繁體中文', 'hr': 'Hrvatski', 'it': 'Italiano', 'pt': 'Português'};
   function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit}) {
     const w = cityImportWords[lang], screen = CityImportDetails;
     const section = node('section', 'cpSmart');
@@ -81,7 +79,7 @@ const CityImportUI = (() => {
       const sources = [...new Set(result.observations.filter(Boolean).map(image => image.lang))];
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
-      source.append(node('bdi', '', screen.title[lang] + ' · ' + sources.map(l => nativeNames[l]).join(' / ')));
+      source.append(node('bdi', '', screen.title[lang] + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
       output.append(heading, source);
       const saved = profile().systems?.details?.stats || {};
       const controls = new Map();

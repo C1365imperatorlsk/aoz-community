@@ -191,7 +191,9 @@ const CityVideoImport = (function createVideoImport(){
   // Browser device hints are approximate, not free-memory measurements.
   // Unknown or constrained devices stay serial. Opt-in until device acceptance.
   function chooseWorkers({requested=1,device,preferred='en',frames=0,pixels=0,bytes=0}={}){
-    if(preferred==='ar')return 1;
+    const details = typeof CityImportDetails !== 'undefined' ? CityImportDetails :
+      (typeof module !== 'undefined' && module.exports ? require('./city-import-details.js') : null);
+    if(details?.profile(preferred)?.parallelAllowed !== true)return 1;
     if(requested===2)return 2;
     if(requested!=='auto')return 1;
     const memory=device?.deviceMemory,cores=device?.hardwareConcurrency;

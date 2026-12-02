@@ -34,12 +34,12 @@ const CitySmartImport = (() => {
         if (before.includes('.') || before.includes(',')) {
           const separator = point === '.' ? ',' : '\\.';
           if (!new RegExp('^\\d{1,3}(?:' + separator + '\\d{3})+$').test(before)) {
-            if (lang === 'ru' || lang === 'en' || lang === 'zh') {
+            if (CityImportDetails.profile(lang)?.commaGrouping) {
               if (/^\d{1,3}(?:,\d{3}){2,}$/.test(text)) text = text.replace(/,/g, '');
               else return null;
             } else return null;
           } else text = before.replace(/[.,]/g, '') + '.' + after;
-        } else if (point === ',' && /^(ru|en|zh)$/.test(lang) && after.length === 3 && before.length <= 3 && before !== '0') {
+        } else if (point === ',' && CityImportDetails.profile(lang)?.commaGrouping && after.length === 3 && before.length <= 3 && before !== '0') {
           // A comma with three decimals is ambiguous on these clients. Use the game convention.
           text = before + after;
         } else text = before + '.' + after;
@@ -65,7 +65,7 @@ const CitySmartImport = (() => {
       }
       // OCR can mix Latin and Cyrillic glyphs in the Russian seconds suffix.
       // Only normalize the exact suffix after a numeric interval; never edit digits.
-      if (unit === 'interval' && lang === 'ru') {
+      if (unit === 'interval' && CityImportDetails.profile(lang)?.repairSeconds) {
         const repaired = text.replace(/(\/\s*\d{1,9}\s*)[cс][eе][kк]\.?$/iu, '$1сек.');
         if (repaired !== text && !/сек\.?$/iu.test(text)) { text = repaired; correction = true; }
       }
@@ -98,15 +98,11 @@ const CitySmartImport = (() => {
     }
     if (!entry || Object.values(entry).includes(null)) return null;
     if (recognition && ['percent', 'ratio'].includes(unit) && !/^[+-]/.test(text)) correction = true;
-    if (recognition && /\d[.,]\d{3}(?:%|\/)/.test(text) && lang === 'ru' && text.includes(',')) correction = true;
+    if (recognition && /\d[.,]\d{3}(?:%|\/)/.test(text) && CityImportDetails.profile(lang)?.reviewComma && text.includes(',')) correction = true;
     return {entry, correction};
   }
-  const suffixes = {
-    en: ['h', 's'], ru: ['ч', 'сек.'], es: ['h', 's'], vi: ['giờ', 'giây'], ar: ['ساعة', 'ث'],
-    zh: ['小時', '秒'], hr: ['h', 's'], it: ['h', 's'], pt: ['h', 's']
-  };
   function format(entry, lang) {
-    const [hour, second] = suffixes[lang] || suffixes.en;
+    const [hour, second] = (CityImportDetails.profile(lang) || CityImportDetails.profile('en')).units;
     const signed = value => value.startsWith('-') ? value : '+' + value;
     if (entry.unit === 'hourly' || entry.unit === 'split') {
       const suffix = entry.unit === 'hourly' ? '/' + hour : '';
@@ -174,7 +170,7 @@ const CitySmartImport = (() => {
       const strongest = voting[0].votes;
       for (const {lang, dictionary, title, votes} of voting) {
         if (hint && lang !== hint.lang) continue;
-        if (mirrored && (lang !== 'ar' || !title)) continue;
+        if (mirrored && (screen.profile(lang)?.numericAdapter !== 'arabic-mirrored' || !title)) continue;
         if (!hint && !mirrored && strongest >= 3 && votes < strongest - 2) break;
         if (!votes && !tokens.some(row => row.value && row.key.length >= 5)) continue;
         const exact = new Map(), found = [];

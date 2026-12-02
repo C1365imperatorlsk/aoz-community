@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/city-video-import.test.js tests/city-smart-import-ocr.test.js tests/city-smart-import.test.js
+      - run: node --test tests/city-video-import.test.js tests/city-smart-import-ocr.test.js tests/city-smart-import.test.js tests/city-import-language-contract.test.js
       - run: node --check tests/city-ocr-image-acceptance.cjs
       - name: Profile storage and isolated sync regression
         run: node --test tests/city-profile.test.js tests/city-profile-ui.test.js tests/city-profile-recovery.test.js tests/city-profile-sync.test.js tests/city-sync-edge.test.js
