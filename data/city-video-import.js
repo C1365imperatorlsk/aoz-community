@@ -9,7 +9,8 @@ const CityVideoImport = (function createVideoImport(){
     return {mean:sum/a.length,changed:changed/a.length};
   }
   function same(a,b){const d=distance(a,b);return d.mean<=1.2&&d.changed<=.012;}
-  function select(samples){
+  function select(samples,maxFrames=limits.frames){
+    if(!Number.isInteger(maxFrames)||maxFrames<2||maxFrames>limits.frames)throw Error('video-frame-budget');
     const unique=[];
     for(const s of samples){
       const i=unique.findIndex(u=>same(u.signature,s.signature));
@@ -17,8 +18,8 @@ const CityVideoImport = (function createVideoImport(){
       else if(s.quality>unique[i].quality)unique[i]=s;
     }
     const ordered=unique.sort((a,b)=>a.time-b.time);
-    if(ordered.length<=limits.frames)return {selected:ordered,unique:ordered.length,truncated:false};
-    const selected=Array.from({length:limits.frames},(_,i)=>ordered[Math.round(i*(ordered.length-1)/(limits.frames-1))]);
+    if(ordered.length<=maxFrames)return {selected:ordered,unique:ordered.length,truncated:false};
+    const selected=Array.from({length:maxFrames},(_,i)=>ordered[Math.round(i*(ordered.length-1)/(maxFrames-1))]);
     return {selected,unique:ordered.length,truncated:true};
   }
 
@@ -111,16 +112,25 @@ const CityVideoImport = (function createVideoImport(){
 
   // Rank alternate timestamps near uncertain rows or gaps between known dictionary rows.
   // Time is only a selection heuristic: OCR must verify labels and all values independently.
-  function planRetries({statIds,rows,observations,times,reserveTimes,used=[],count=2}){
+  function planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality={},used=[],count=2}){
     const usedSet=new Set([...times,...used]);
     const pool=[...new Set(reserveTimes)].filter(t=>Number.isFinite(t)&&!usedSet.has(t)).sort((a,b)=>a-b);
     if(!pool.length||count<=0)return [];
+    const quality=t=>Number.isFinite(reserveQuality[t])?reserveQuality[t]:0;
+    // Compare only nearby timestamps; sharpness cannot establish that a row is present.
+    function nearby(anchors,exclude=[],direction=0,center=0){
+      const candidates=pool.filter(t=>!exclude.includes(t)&&(!direction||Math.sign(t-center)===direction))
+        .map(t=>({t,d:Math.min(...anchors.map(a=>Math.abs(t-a)))})).filter(v=>v.d<=1.5);
+      if(!candidates.length)return undefined;
+      const nearest=Math.min(...candidates.map(v=>v.d));
+      return candidates.filter(v=>v.d<=nearest+.5).sort((a,b)=>quality(b.t)-quality(a.t)||a.d-b.d||b.t-a.t)[0].t;
+    }
     const map=new Map(rows.map(row=>[row.stat.id,row]));
     const hits=new Map(),unreadable=new Map();
     for(let i=0;i<observations.length;i++){
       if(!Number.isFinite(times[i]))continue;
       for(const row of observations[i]?.found||[]){
-        if(row.score>=.85&&!row.entry){
+        if(row.score>=.85&&(!row.entry||map.get(row.stat.id)?.incomplete)){
           if(!unreadable.has(row.stat.id))unreadable.set(row.stat.id,[]);
           unreadable.get(row.stat.id).push(times[i]);
         }
@@ -138,16 +148,14 @@ const CityVideoImport = (function createVideoImport(){
       const chosen=[];
       for(const anchors of missingAnchors){
         if(chosen.length>=count)break;
-        const center=anchors[0];
-        const choices=pool.filter(t=>Math.abs(t-center)<=1.5&&!chosen.includes(t))
-          .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center)||b-a);
-        if(choices.length)chosen.push(choices[0]);
+        const choice=nearby(anchors,chosen);
+        if(choice!==undefined)chosen.push(choice);
       }
       if(missingAnchors.length===1&&chosen.length<count&&chosen.length){
-        const center=missingAnchors[0][0],direction=Math.sign(chosen[0]-center);
-        const opposite=pool.filter(t=>!chosen.includes(t)&&Math.sign(t-center)===-direction&&Math.abs(t-center)<=1.5)
-          .sort((a,b)=>Math.abs(a-center)-Math.abs(b-center));
-        if(opposite.length)chosen.push(opposite[0]);
+        const center=missingAnchors[0].reduce((a,b)=>Math.abs(b-chosen[0])<Math.abs(a-chosen[0])?b:a);
+        const direction=Math.sign(chosen[0]-center);
+        const opposite=nearby([center],chosen,-direction,center);
+        if(opposite!==undefined)chosen.push(opposite);
       }
       if(chosen.length)return chosen.sort((a,b)=>a-b);
     }
@@ -202,10 +210,12 @@ const CityVideoImport = (function createVideoImport(){
   }
   async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1,device=typeof navigator==='undefined'?undefined:navigator}={}){
     // Use the same recognition worker across initial and reserve frames.
-    const first=await extract(file,{signal,mode:'scroll',screenGate,onProgress});
+    const budget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
+    // Reserve room inside the existing hard cap for coverage-driven retries.
+    const first=await extract(file,{signal,mode:'scroll',screenGate,onProgress,maxFrames:limits.frames-budget});
     const times=first.frames.map(frame=>frame.time),initialCount=times.length;
     const reserveTimes=first.reserveTimes,statIds=CityImportDetails.stats.map(stat=>stat.id);
-    let remainingBudget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
+    let remainingBudget=budget;
     let reserveUsed=0,deferredUsed=0;
     const selectedWorkers=chooseWorkers({requested:parallelWorkers,device,preferred,frames:initialCount,pixels:first.width*first.height,bytes:file.size});
     const result=await CityImportOCR.scan(first.frames.map(frame=>frame.blob),{
@@ -217,11 +227,15 @@ const CityVideoImport = (function createVideoImport(){
         // portions rather than repeatedly choosing from the same wrong screen.
         let chosen=first.gated&&!observations.some(Boolean)
           ?fallbackTimes(first.deferredTimes,times,count):[];
-        if(!chosen.length)chosen=planRetries({statIds,rows,observations,times,reserveTimes,count});
+        if(!chosen.length)chosen=planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality:first.reserveQuality,count});
         // Partial recordings remain allowed. Only probe a deferred region when
         // the normal targeted retries have no useful candidate and coverage is incomplete.
         if(!chosen.length&&first.gated&&rows.filter(r=>CitySmartImport.completeEntry(r.readings[0]?.entry)).length<statIds.length)
           chosen=fallbackTimes(first.deferredTimes,times,Math.min(1,count));
+        // If the initial list was truncated, use remaining capacity to probe
+        // omitted primary views even if a precise missing-row anchor is absent.
+        if(!chosen.length&&first.truncated&&rows.filter(r=>CitySmartImport.completeEntry(r.readings[0]?.entry)).length<statIds.length)
+          chosen=fallbackTimes(first.omittedPrimaryTimes,times,count);
         if(!chosen.length)return [];
         const retry=await extract(file,{signal,mode:'scroll',retryTimes:chosen,onProgress});
         remainingBudget-=retry.frames.length;reserveUsed+=retry.frames.length;
@@ -248,7 +262,7 @@ const CityVideoImport = (function createVideoImport(){
       try{action();}catch(e){finish(e);}
     });
   }
-  async function extract(file,{signal,onProgress=()=>{},mode="default",retryTimes,screenGate=false}={}){
+  async function extract(file,{signal,onProgress=()=>{},mode="default",retryTimes,screenGate=false,maxFrames=limits.frames}={}){
     check(signal);
     if(!file?.size||file.size>limits.bytes)throw Error('video-size');
     const video=document.createElement('video');video.muted=true;video.playsInline=true;video.preload='auto';
@@ -287,7 +301,8 @@ const CityVideoImport = (function createVideoImport(){
         samples.push({time:times[i],signature,quality:quality/signature.length,...(mode==="scroll"?{scroll:scrollSignature(rgba)}:{})});onProgress({phase:'sample',done:i+1,total:times.length});
       }
       const priority=prioritizeSamples(samples,screenGate&&mode==="scroll"&&h>w*1.6);
-      const result=select(mode==="scroll"?selectScroll(priority.primary).selected:priority.primary),frames=[];
+      const primary=mode==="scroll"?selectScroll(priority.primary).selected:priority.primary;
+      const result=select(primary,maxFrames),frames=[];
       for(let i=0;i<result.selected.length;i++){
         await seek(result.selected[i].time);fc.drawImage(video,0,0);
         const blob=await new Promise((resolve,reject)=>full.toBlob(b=>b?resolve(b):reject(Error('video-frame')),'image/png'));
@@ -296,7 +311,9 @@ const CityVideoImport = (function createVideoImport(){
       const extracted=new Set(frames.map(f=>f.time));
       return {duration,width:w,height:h,sampled:times.length,unique:result.unique,truncated:result.truncated,
         gated:priority.gated,candidateCount:priority.candidateTimes.length,deferredTimes:priority.deferredTimes,
-        frames,reserveTimes:times.filter(t=>!extracted.has(t))};
+        frames,reserveTimes:times.filter(t=>!extracted.has(t)),
+        omittedPrimaryTimes:primary.filter(s=>!extracted.has(s.time)).map(s=>s.time),
+        reserveQuality:Object.fromEntries(samples.filter(s=>!extracted.has(s.time)).map(s=>[s.time,s.quality]))};
     }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);small.width=full.width=0;}
   }
   return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,importDetails,chooseWorkers,detailsLike,prioritizeSamples,fallbackTimes});

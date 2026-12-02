@@ -76,3 +76,28 @@ test('adaptive workers require known resource hints and bounded video size',()=>
   assert.equal(api.chooseWorkers({requested:2,preferred:'ar'}),1);
   assert.equal(api.chooseWorkers({requested:2,preferred:'ru'}),2);
 });
+
+test('initial frame budget leaves room for retries without increasing hard cap',()=>{
+  const samples=Array.from({length:30},(_,i)=>sample(i,i*5));
+  for(const budget of [0,2,4,6]){
+    const r=api.select(samples,api.limits.frames-budget);
+    assert.equal(r.selected.length,24-budget);
+    assert.equal(r.selected[0].time,0);
+    assert.equal(r.selected.at(-1).time,29);
+    assert.equal(r.truncated,true);
+  }
+  assert.equal(api.select(samples.slice(0,4),20).selected.length,4);
+  for(const n of [0,1,25,2.5])assert.throws(()=>api.select(samples,n),/video-frame-budget/);
+});
+test('nearby sharper reserve frames win without jumping to a distant frame',()=>{
+  const rows=[{stat:{id:'a'},readings:[{entry:null}],review:true,incomplete:true}];
+  const result=api.planRetries({statIds:['a'],rows,observations:[{found:[{stat:{id:'a'},score:1,entry:null}]}],
+    times:[10],reserveTimes:[9,9.5,10.5,11,20],reserveQuality:{9:10,9.5:2,10.5:3,11:8,20:100},count:2});
+  assert.deepEqual(result,[9,11]);
+});
+test('an incomplete split value targets other observed frames, not just its first appearance',()=>{
+  const row={stat:{id:'a'},entry:{unit:'split',base:'10'},score:1};
+  const result=api.planRetries({statIds:['a'],rows:[{stat:row.stat,readings:[{entry:row.entry}],review:true,incomplete:true}],
+    observations:[{found:[row]},{found:[row]}],times:[2,10],reserveTimes:[0,9.5,10.5,20],count:2});
+  assert.deepEqual(result,[9.5,10.5]);
+});
