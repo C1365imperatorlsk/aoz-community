@@ -282,3 +282,130 @@ const cityImportWords = (() => {
     return [lang, Object.fromEntries(keys.map((key, i) => [key, values[i]]))];
   })));
 })();
+
+const cityVideoWords = (() => {
+  const keys = 'choose hint start extracting reading ignored missing partial conflict size failed'.split(' ');
+  const rows = {
+  "ru": [
+    "Выбрать видео",
+    "Одна запись экрана до 60 секунд, 150 МиБ и 4 Мп. Прокрутите «Подробности». Видео обрабатывается на устройстве.",
+    "Подготовка видео…",
+    "Отбор кадров: {done} из {total}…",
+    "Распознавание кадров: {done} из {total}…",
+    "Пропущено кадров: {n}.",
+    "Не распознано полностью: {n}. Сохранённые значения не изменятся без вашего выбора.",
+    "Часть записи не обработана. Проверьте результат.",
+    "Разные значения на кадрах",
+    "Выберите видео до 60 секунд, 150 МиБ и 4 Мп.",
+    "Не удалось обработать видео. Попробуйте другой файл или скриншоты."
+  ],
+  "en": [
+    "Choose video",
+    "One screen recording up to 60 seconds, 150 MiB and 4 MP. Scroll through Details. Video is processed on your device.",
+    "Preparing video…",
+    "Selecting frames: {done} of {total}…",
+    "Reading frames: {done} of {total}…",
+    "Frames skipped: {n}.",
+    "Not fully recognized: {n}. Saved values will not change without your selection.",
+    "Part of the recording could not be processed. Review the result.",
+    "Frames show different values",
+    "Choose a video up to 60 seconds, 150 MiB and 4 MP.",
+    "Could not process video. Try another file or screenshots."
+  ],
+  "es": [
+    "Elegir vídeo",
+    "Una grabación de hasta 60 segundos, 150 MiB y 4 MP. Desplázate por Detalles. El vídeo se procesa en tu dispositivo.",
+    "Preparando vídeo…",
+    "Seleccionando fotogramas: {done} de {total}…",
+    "Reconociendo fotogramas: {done} de {total}…",
+    "Fotogramas omitidos: {n}.",
+    "Sin reconocer por completo: {n}. Los valores guardados no cambiarán sin tu selección.",
+    "No se pudo procesar parte de la grabación. Revisa el resultado.",
+    "Los fotogramas muestran valores distintos",
+    "Elige un vídeo de hasta 60 segundos, 150 MiB y 4 MP.",
+    "No se pudo procesar el vídeo. Prueba otro archivo o capturas."
+  ],
+  "vi": [
+    "Chọn video",
+    "Một bản ghi màn hình tối đa 60 giây, 150 MiB và 4 MP. Cuộn qua Chi tiết. Video được xử lý trên thiết bị của bạn.",
+    "Đang chuẩn bị video…",
+    "Đang chọn khung hình: {done}/{total}…",
+    "Đang nhận dạng khung hình: {done}/{total}…",
+    "Đã bỏ qua {n} khung hình.",
+    "Chưa nhận dạng đầy đủ: {n}. Giá trị đã lưu sẽ không thay đổi nếu bạn không chọn.",
+    "Không thể xử lý một phần bản ghi. Hãy kiểm tra kết quả.",
+    "Các khung hình có giá trị khác nhau",
+    "Chọn video tối đa 60 giây, 150 MiB và 4 MP.",
+    "Không thể xử lý video. Hãy thử tệp khác hoặc ảnh chụp màn hình."
+  ],
+  "ar": [
+    "اختيار فيديو",
+    "تسجيل شاشة واحد حتى 60 ثانية و150 ميبيبايت و4 ميغابكسل. مرّر عبر التفاصيل. تتم معالجة الفيديو على جهازك.",
+    "جارٍ تجهيز الفيديو…",
+    "اختيار الإطارات: {done} من {total}…",
+    "قراءة الإطارات: {done} من {total}…",
+    "الإطارات المتجاوزة: {n}.",
+    "لم تُقرأ بالكامل: {n}. لن تتغير القيم المحفوظة دون اختيارك.",
+    "تعذرت معالجة جزء من التسجيل. راجع النتيجة.",
+    "تعرض الإطارات قيماً مختلفة",
+    "اختر فيديو حتى 60 ثانية و150 ميبيبايت و4 ميغابكسل.",
+    "تعذرت معالجة الفيديو. جرّب ملفاً آخر أو لقطات الشاشة."
+  ],
+  "zh": [
+    "選擇影片",
+    "選擇一段不超過 60 秒、150 MiB、400 萬像素的螢幕錄影。捲動「詳細資料」。影片在你的裝置上處理。",
+    "正在準備影片…",
+    "正在選取影格：{done}/{total}…",
+    "正在辨識影格：{done}/{total}…",
+    "已略過 {n} 個影格。",
+    "未完整辨識：{n}。未經你選擇，已儲存的數值不會變更。",
+    "部分錄影無法處理，請檢查結果。",
+    "影格顯示不同數值",
+    "請選擇不超過 60 秒、150 MiB、400 萬像素的影片。",
+    "無法處理影片，請嘗試其他檔案或螢幕截圖。"
+  ],
+  "hr": [
+    "Odaberi video",
+    "Jedna snimka zaslona do 60 sekundi, 150 MiB i 4 MP. Pomiči prikaz Detalji. Video se obrađuje na uređaju.",
+    "Priprema videa…",
+    "Odabir kadrova: {done} od {total}…",
+    "Prepoznavanje kadrova: {done} od {total}…",
+    "Preskočeni kadrovi: {n}.",
+    "Nije potpuno prepoznato: {n}. Spremljene vrijednosti neće se promijeniti bez tvog odabira.",
+    "Dio snimke nije obrađen. Provjeri rezultat.",
+    "Kadrovi prikazuju različite vrijednosti",
+    "Odaberi video do 60 sekundi, 150 MiB i 4 MP.",
+    "Video nije moguće obraditi. Pokušaj s drugom datotekom ili snimkama zaslona."
+  ],
+  "it": [
+    "Scegli video",
+    "Una registrazione dello schermo fino a 60 secondi, 150 MiB e 4 MP. Scorri Dettagli. Il video viene elaborato sul tuo dispositivo.",
+    "Preparazione del video…",
+    "Selezione fotogrammi: {done} di {total}…",
+    "Riconoscimento fotogrammi: {done} di {total}…",
+    "Fotogrammi ignorati: {n}.",
+    "Non riconosciuti completamente: {n}. I valori salvati non cambieranno senza la tua selezione.",
+    "Una parte della registrazione non è stata elaborata. Controlla il risultato.",
+    "I fotogrammi mostrano valori diversi",
+    "Scegli un video fino a 60 secondi, 150 MiB e 4 MP.",
+    "Impossibile elaborare il video. Prova un altro file o schermate."
+  ],
+  "pt": [
+    "Escolher vídeo",
+    "Uma gravação de tela de até 60 segundos, 150 MiB e 4 MP. Role a tela Detalhes. O vídeo é processado no seu dispositivo.",
+    "Preparando vídeo…",
+    "Selecionando quadros: {done} de {total}…",
+    "Reconhecendo quadros: {done} de {total}…",
+    "Quadros ignorados: {n}.",
+    "Não reconhecidos completamente: {n}. Os valores salvos não mudarão sem sua seleção.",
+    "Parte da gravação não foi processada. Revise o resultado.",
+    "Os quadros mostram valores diferentes",
+    "Escolha um vídeo de até 60 segundos, 150 MiB e 4 MP.",
+    "Não foi possível processar o vídeo. Tente outro arquivo ou capturas de tela."
+  ]
+};
+  return Object.freeze(Object.fromEntries(Object.entries(rows).map(([lang,values]) => {
+    if(values.length !== keys.length || values.some(value => !value)) throw Error('city-video-locale');
+    return [lang,Object.freeze(Object.fromEntries(keys.map((key,i)=>[key,values[i]])))];
+  })));
+})();

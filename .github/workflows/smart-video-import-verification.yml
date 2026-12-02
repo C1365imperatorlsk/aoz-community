@@ -66,3 +66,5 @@ jobs:
         env:
           AOZ_PARALLEL_WORKERS: '2'
         run: node tests/city-video-synthetic-acceptance.cjs
+      - name: City import UI (nine languages, controlled OCR)
+        run: node tests/city-smart-import-browser.test.js

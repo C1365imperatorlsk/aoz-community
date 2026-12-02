@@ -9,6 +9,7 @@ const path = require('node:path');
 
 const langs = ['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it', 'pt'];
 const storageKey = 'aozMyCity_v1';
+const videoStub = `const CityVideoImport = {limits:{bytes:150*1024*1024}, async importDetails(file,options){\n  if(file.name==='bad.mp4') throw Error('video-duration');\n  if(file.name==='cancel.mp4') { await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true})); }\n  options.onProgress({phase:'sample',done:1,total:2});\n  options.onProgress({phase:'ocr',done:1,total:2});\n  const s=CityImportDetails; const obs=CitySmartImport.observation([{label:s.title.en,value:'',header:true},{label:s.stats.find(x=>x.id==='march.speed').labels.en,value:'-32.5%',confidence:98},{label:s.stats.find(x=>x.id==='hospital.capacity').labels.en,value:'+999',confidence:98}]);\n  const rows=CitySmartImport.combineVideo([obs]);\n  return {rows,observations:[obs],rejected:[{index:0}],video:{missingIds:s.stats.filter(x=>x.id!=='march.speed').map(x=>x.id),truncated:false},retryError:false};\n}};`;
 const ocrStub = `const CityImportOCR = {
   limits: {files: 8, fileBytes: 1e7, batchBytes: 4e7},
   async scan(files) {
@@ -44,6 +45,7 @@ const ocrStub = `const CityImportOCR = {
       await context.route('**/*', route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
+        if (url.pathname === '/data/city-video-import.js') return route.fulfill({body: videoStub, contentType: 'text/javascript'});
         if (url.pathname === '/data/city-import-ocr.js') return route.fulfill({body: ocrStub, contentType: 'text/javascript'});
         return route.continue();
       });
@@ -118,6 +120,40 @@ const ocrStub = `const CityImportOCR = {
         await page.getByRole('button', {name: attrs.expected.undo, exact: true}).click();
         assert.deepEqual((await saved()).profiles.global.systems.details, first.profiles.global.systems.details);
       }
+      // Reload to obtain the current profile after a stale-write scenario.
+      await page.reload();
+      await page.evaluate(() => { window.aozFinishSplash?.(); hubShow('city'); });
+      const videoSelector=page.locator('[data-city-video]');
+      const videoChoose=page.locator('[data-city-video-choose]');
+      const clip=name=>({name,mimeType:'video/mp4',buffer:Buffer.from(name)});
+      const videoWords=await page.evaluate(()=>cityVideoWords[lang()]);
+      assert.equal(await videoChoose.textContent(),videoWords.choose);
+      assert.equal(await videoSelector.count(),1);
+      await videoSelector.setInputFiles(clip('bad.mp4'));
+      await page.waitForFunction(expected=>document.querySelector('.cpSmartStatus').textContent===expected,videoWords.size);
+      await videoSelector.setInputFiles(clip('cancel.mp4'));
+      await page.waitForFunction(()=>document.querySelector('[data-city-video-choose]').disabled);
+      await page.locator('.cpSmartOutput button').first().click();
+      assert.equal(await videoChoose.isDisabled(),false);
+      const beforeVideo=await saved();
+      await videoSelector.setInputFiles(clip('good.mp4'));
+      const videoRow=page.locator('[data-city-ocr-stat="march.speed"]');
+      await videoRow.waitFor();
+      assert.equal(await videoRow.locator('[data-city-ocr-include]').isChecked(),false);
+      const partial=page.locator('[data-city-ocr-stat="hospital.capacity"]');
+      await partial.waitFor();
+      await partial.locator('[data-city-ocr-include]').check();
+      assert.equal(await save.isDisabled(),true);
+      await partial.locator('[data-city-ocr-include]').uncheck();
+      assert.equal(await save.isDisabled(),true);
+      await videoRow.locator('[data-city-ocr-include]').check();
+      await save.click();
+      await page.locator('[data-city-ocr-updated]').waitFor();
+      const afterVideo=await saved();
+      assert.equal(afterVideo.profiles.global.systems.details.stats['march.speed'].value,'-32.5');
+      assert.deepEqual(afterVideo.profiles.global.systems.details.stats['production.oil'],beforeVideo.profiles.global.systems.details.stats['production.oil']);
+      assert.equal(afterVideo.profiles.global.systems.details.stats['hospital.capacity'],undefined);
+      assert.deepEqual(afterVideo.profiles.v3,beforeVideo.profiles.v3);
       await context.close();
     }
     assert.deepEqual(errors, []);
