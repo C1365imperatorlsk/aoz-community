@@ -688,3 +688,23 @@ test('exact unreadable video labels become unchecked retry anchors only on a ver
   for(const base of [{...result,title:false},{...result,lang:'ar'},{...result,found:result.found.slice(0,1)}])
     assert.equal(api.retainUnreadableVideoLabels([row],base),base);
 });
+
+test('video numeric crop targets exact missing and signless percent rows without weakening evidence',()=>{
+  const api=scanner([]).geometry;
+  const row=(id,raw,entry,extra={})=>({stat:{id,unit:'percent'},raw,entry,score:1,uncertain:true,y:.4,confidence:90,...extra});
+  const value={unit:'percent',value:'42.5'};
+  const missing=row('missing','?',null);
+  const signless=row('signless','42.5%',value);
+  const explicit=row('explicit','+42.5%',value);
+  const unsafe=row('fuzzy','42.5%',value,{score:.95});
+  const resolved=row('resolved','42.5%',value);
+  const strong=row('resolved','+42.5%',value,{videoEvidence:true,uncertain:false});
+  const already=row('already','?',null);
+  const complete=row('already','+42.5%',value);
+  const obs=[{lang:'es',found:[signless,explicit,unsafe,missing,resolved,already]},
+    {lang:'es',found:[strong,complete]},{lang:'ar',found:[row('arabic','?',null)]}];
+  const targets=api.videoPercentTargets(obs);
+  assert.deepEqual(Array.from(targets,item=>item.row.stat.id),['missing','signless']);
+  assert.equal(api.signedPercentRecovery(signless,'-42.5%',90,'es').entry.value,'-42.5');
+  assert.equal(api.signedPercentRecovery(signless,'-43.5%',90,'es'),null);
+});

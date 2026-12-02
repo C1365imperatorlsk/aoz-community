@@ -485,9 +485,10 @@ const CityImportOCR = (() => {
     return {...row, originalRaw: row.raw, raw: raw.trim(), entry: parsed.entry,
       confidence, uncertain: true, numericRetry: true};
   }
-  function percentCrop(image, y, nextY) {
-    const x = Math.floor(image.width * .63), top = Math.max(0, Math.floor(image.height * (y - .005)));
-    const end = Math.min(1, y + .022, nextY - .004), bottom = Math.ceil(image.height * end);
+  function percentCrop(image, y, nextY, {video=false,prevY=0}={}) {
+    const x = Math.floor(image.width * (video?.59:.63));
+    const top = Math.max(0, Math.floor(image.height * (video?Math.max(y-.009,prevY+.025):y-.005)));
+    const end = Math.min(1, y + (video?.026:.022), nextY - .004), bottom = Math.ceil(image.height * end);
     if (bottom <= top || image.width <= x || end - y < .012) return null;
     const crop = document.createElement('canvas'), scale = Math.min(3, 1300 / (image.width - x)), pad = 18;
     crop.width = Math.round((image.width - x) * scale) + 2 * pad;
@@ -507,6 +508,25 @@ const CityImportOCR = (() => {
     if (ink < 15) { crop.width=crop.height=0; return null; }
     ctx.putImageData(pixels,0,0);
     return crop;
+  }
+  // Work only on exact labels with missing or signless percent values.
+  // Do not spend the optional budget on a value already corroborated by a
+  // strong original or on a missing value that has a complete alternative.
+  function videoPercentTargets(observations) {
+    const all=observations.flatMap((observation,index)=>
+      CityImportDetails.profile(observation?.lang)?.direction==='ltr'?
+        observation.found.map(row=>({observation,index,row})):[]);
+    const candidates=all.filter(({row})=>{
+      if(row.stat.unit!=='percent'||row.score!==1||!row.uncertain||row.numericRetry||
+        row.bottomRetry||!Number.isFinite(row.y)||row.y<=.091||row.y>=.97||
+        typeof row.raw!=='string'||(row.entry&&/^[+＋−–-]/u.test(row.raw.trim())))return false;
+      const others=all.filter(other=>other.row.stat.id===row.stat.id);
+      if(others.some(other=>other.row.videoEvidence===true&&CitySmartImport.completeEntry(other.row.entry)))return false;
+      if(!row.entry&&others.some(other=>CitySmartImport.completeEntry(other.row.entry)))return false;
+      return true;
+    });
+    return candidates.sort((a,b)=>Number(Boolean(a.row.entry))-Number(Boolean(b.row.entry))||
+      Number(b.row.confidence||0)-Number(a.row.confidence||0)||a.index-b.index);
   }
   function limited(start, signal, waitMs = 30000) {
     checkAbort(signal);
@@ -712,6 +732,47 @@ const CityImportOCR = (() => {
         }
       } catch { checkAbort(signal); }
       finally { if (numberWorker) await numberWorker.terminate().catch(()=>{}); }
+    }
+    async function recoverVideoPercents() {
+      // At most six single-row OCR attempts per recording, one temporary
+      // numeric worker. Recovery cannot manufacture automatic evidence.
+      const candidates=videoPercentTargets(observations);
+      if(!candidates.length)return;
+      let budget=6,numberWorker;
+      const recoveredIds=new Set();
+      try {
+        for(const {observation,index,row} of candidates){
+          if(!budget)break;
+          if(recoveredIds.has(row.stat.id))continue;
+          let picture,crop;
+          try{
+            ({picture}=await limited(()=>decode(files[index],signal),signal,12000));
+            if(picture.height<=picture.width*1.6)continue;
+            const nextY=Math.min(1,...observation.found.filter(other=>other.y>row.y+.008).map(other=>other.y));
+            const prevY=Math.max(0,...observation.found.filter(other=>other.y<row.y-.008).map(other=>other.y));
+            crop=percentCrop(picture,row.y,nextY,{video:true,prevY});
+            if(!crop)continue;
+            budget--;
+            if(!numberWorker){
+              metrics.workerStarts++;
+              numberWorker=await workerFor(modelsFor('en'),signal);
+              await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789+-.%,',user_defined_dpi:'180'}),signal);
+            }
+            metrics.recognitionPasses++;
+            const {data}=await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
+            if(!Number.isFinite(data.confidence)||data.confidence<65)continue;
+            const recovered=signedPercentRecovery(row,data.text,data.confidence,observation.lang);
+            if(!recovered)continue;
+            Object.assign(row,recovered,{videoEvidence:false});
+            recoveredIds.add(row.stat.id);
+            observation.unresolved=observation.unresolved.filter(y=>Math.abs(y-row.y)>=.014);
+          }finally{
+            if(crop)crop.width=crop.height=0;
+            picture?.close?.();
+          }
+        }
+      }catch{checkAbort(signal);}
+      finally{if(numberWorker)await numberWorker.terminate().catch(()=>{});}
     }
     async function recognize(image, language, contrast, hint) {
       if (activeLanguage !== language) {
@@ -1033,6 +1094,7 @@ const CityImportOCR = (() => {
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
       if(videoMode){
+        await recoverVideoPercents();
         recoverMirroredRatioConsensus(observations);
         // Opt-in only: the additional row OCR had no accuracy gain in the
         // current acceptance comparison. Keep it available for controlled tests.
@@ -1052,5 +1114,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, videoPercentTargets, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();
