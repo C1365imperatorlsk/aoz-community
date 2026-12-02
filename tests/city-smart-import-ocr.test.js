@@ -26,8 +26,15 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
             (canvas.bands ||= []).push({top: args[1] * 1.23 + 18, count: args[7], dest: args[5]});
           }
         },
-        getImageData() { return {data: new Uint8Array(123 * 123 * 4)}; },
-        putImageData() { canvas.contrast = true; }
+        getImageData(x,y,w,h) {
+          if(x===0&&y===0&&w===canvas.width&&h===canvas.height){
+            const data=new Uint8Array(w*h*4);
+            for(let i=0;i<data.length;i+=4){const v=(i/4)%w%5===0?240:130;data[i]=data[i+1]=data[i+2]=v;data[i+3]=255;}
+            return {data};
+          }
+          return {data: new Uint8Array(123 * 123 * 4)};
+        },
+        putImageData(_pixels,x,y) { canvas.contrast = true;if(x===0&&y===0)canvas.labelOnly=true; }
       });
       return canvas;
     }
@@ -44,6 +51,19 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
       if (workerId > 1 && fixture.secondaryFailure) throw new Error('fixture secondary recognition failed');
       if (fixture.invalid || (fixture.requiredModel && models[0] !== fixture.requiredModel)) {
         return {data: {blocks: []}};
+      }
+      if (fixture.splitLabels) {
+        const word=(text,x0,x1)=>({text,confidence:95,bbox:{x0,x1}});
+        const row=(y0,words)=>({words,confidence:95,bbox:{y0,y1:y0+10}});
+        const labels=['سرعة المسير','سرعة التجنيد','بحث التكنولوجيا'];
+        const header=row(22,[word(fixture.title||'التفاصيل',80,139)]);
+        const values=fixture.values||['%24.5+','%8.125+','%9.4+'];
+        const lines=canvas.labelOnly?[header,...labels.map((label,i)=>row(80+i*40,[word(label,91,139)]))]
+          : canvas.numbersOnly&&models[0]==='eng'?values.flatMap((v,i)=>v?[row(80+i*40,[word(v,26,43)])]:[])
+          : fixture.keepOriginal?[header,row(80,[word(labels[0],91,139),word('+12.5%',26,43)])]:[header];
+        if(canvas.labelOnly&&fixture.overlap)lines.push(row(85,[word('سرعة التجنيد',91,139)]));
+        if(canvas.numbersOnly&&fixture.duplicateNumber)lines.push(row(81,[word('+30%',26,43)]));
+        return {data:{blocks:[{paragraphs:[{lines}]}]}};
       }
       if (fixture.mirrored) {
         const word = (text, x0, x1) => ({text, confidence: 95, bbox: {x0, x1}});
@@ -97,7 +117,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     }};
   }}};
   const context = vm.createContext({document, window, URL, Blob, DOMException, setTimeout, clearTimeout, crypto: webcrypto,
-    createImageBitmap: async blob => ({width: 100, height: 100, image: new Uint8Array(await blob.arrayBuffer())[41]})});
+    createImageBitmap: async blob => {const image=new Uint8Array(await blob.arrayBuffer())[41];return {width:100,height:images[image]?.splitLabels?220:100,image};}});
   for (const file of ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'), context);
   }
@@ -435,4 +455,32 @@ test('Arabic screenshot numeric retries retain their separate worker lifecycle',
   const result=await scan([0,1]);
   assert.equal(result.rejected.length,0);
   assert.deepEqual(scan.terminated.slice().sort((a,b)=>a-b),[1,2,3]);
+});
+
+test('mirrored split pass recovers exact labels and numbers for screenshots and video',async()=>{
+  for(const options of [{},{nextVideoFrames:()=>[]}]){
+    const result=await scanner([{splitLabels:true}],'ar')([0],options);
+    assert.equal(result.rejected.length,0);
+    assert.deepEqual(Array.from(result.rows,row=>[row.stat.id,row.readings[0].entry?.value,row.review]),
+      [['march.speed','24.5',true],['training.speed','8.125',true],['research.speed','9.4',true]]);
+  }
+});
+test('mirrored split pass preserves readable original and rejects unverified or overlapping rows',async()=>{
+  const kept=await scanner([{splitLabels:true,keepOriginal:true}],'ar')([0]);
+  assert.equal(kept.rows.find(row=>row.stat.id==='march.speed').readings[0].entry.value,'12.5');
+  for(const fixture of [{splitLabels:true,title:'ملف شخصي'},{splitLabels:true,overlap:true}]){
+    const result=await scanner([fixture],'ar')([0]);
+    assert.equal(result.rows.length,0);
+  }
+});
+test('mirrored split pass retains manual rows when numeric recognition fails',async()=>{
+  const result=await scanner([{splitLabels:true,values:[null,null,null]}],'ar')([0]);
+  assert.equal(result.rejected.length,0);
+  assert.equal(result.rows.length,3);
+  assert(result.rows.every(row=>row.review&&row.readings[0].entry===null));
+});
+test('mirrored split pass refuses ambiguous numeric lines',async()=>{
+  const result=await scanner([{splitLabels:true,duplicateNumber:true}],'ar')([0]);
+  assert.equal(result.rows.find(row=>row.stat.id==='march.speed').readings[0].entry,null);
+  assert.equal(result.rows.find(row=>row.stat.id==='training.speed').readings[0].entry.value,'8.125');
 });

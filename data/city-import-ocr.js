@@ -189,7 +189,7 @@ const CityImportOCR = (() => {
       if (top === null) continue;
       const header = top < pad + height * .091;
       const xRatio = word => (word.bbox.x0 - pad) / width;
-      const numeric = word => /^[+＋\-−–(\p{Nd}]/u.test(word.text);
+      const numeric = word => /^[+＋\-−–(%٪\p{Nd}]/u.test(word.text);
       // OCR order can follow RTL reading order. Use the edge of the row and keep numeric components together.
       const ordered = leftToRight(words);
       const right = ordered.findIndex(w => xRatio(w) >= .59 && numeric(w));
@@ -220,6 +220,74 @@ const CityImportOCR = (() => {
       rows.push({label, value, confidence, header, y: (top - pad) / height, valueBox});
     }
     return rows;
+  }
+  // Isolate neutral light labels while preserving the original coordinate system.
+  // A recovery pass is not evidence for automatic confirmation of a value.
+  function mirroredLabelCanvas(frame) {
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.canvas.width; canvas.height = frame.canvas.height;
+    try {
+      const ctx = canvas.getContext('2d', {willReadFrequently:true});
+      if (!ctx) throw Error('ocr-image');
+      ctx.drawImage(frame.canvas,0,0);
+      const pixels = ctx.getImageData(0,0,canvas.width,canvas.height), data=pixels.data;
+      const {width,height,pad}=frame;
+      const start=Math.floor(pad+width*.28), end=Math.min(canvas.width,Math.ceil(pad+width));
+      let ink=0;
+      for(let y=Math.ceil(pad+height*.091);y<Math.min(canvas.height,Math.floor(pad+height));y++){
+        const samples=[];
+        for(let j=0;j<21;j++){
+          const x=Math.min(end-1,start+Math.floor((end-start-1)*j/20)),i=(y*canvas.width+x)*4;
+          samples.push(Math.min(data[i],data[i+1],data[i+2]));
+        }
+        samples.sort((a,b)=>a-b);
+        const background=samples[10];
+        for(let x=0;x<canvas.width;x++){
+          const i=(y*canvas.width+x)*4,low=Math.min(data[i],data[i+1],data[i+2]),high=Math.max(data[i],data[i+1],data[i+2]);
+          const contrast=x>=start&&x<end&&low>=145&&high-low<=45?Math.max(0,low-background-12):0;
+          const v=255-Math.min(255,contrast*7);
+          if(v<160)ink++;
+          data[i]=data[i+1]=data[i+2]=v;data[i+3]=255;
+        }
+      }
+      if(ink<60)throw Error('ocr-label-mask');
+      ctx.putImageData(pixels,0,0);
+      return canvas;
+    } catch {canvas.width=canvas.height=0;return null;}
+  }
+  function mirroredLabelRows(data,frame) {
+    const {pad,width,height}=frame;
+    const result=[];
+    for(const line of linesIn(data)){
+      const box=line.bbox;
+      if(!box||![box.y0,box.y1].every(Number.isFinite)||box.y1<=box.y0||
+        box.y0<0||box.y1>frame.canvas.height||!line.words?.length)continue;
+      const header=box.y0<pad+height*.091;
+      const label=line.words.map(w=>w.text).join(' ');
+      if(header){result.push({label,value:'',header:true,confidence:line.confidence});continue;}
+      if(!Number.isFinite(line.confidence)||line.confidence<55||
+        box.y1>pad+height||box.y1-box.y0>height*.045)continue;
+      if(!line.words.every(w=>Number.isFinite(w.bbox?.x0)&&Number.isFinite(w.bbox?.x1)&&w.bbox.x1>w.bbox.x0))continue;
+      const left=Math.min(...line.words.map(w=>w.bbox.x0)),right=Math.max(...line.words.map(w=>w.bbox.x1));
+      if(left<pad+width*.28||right<pad+width*.59||right>pad+width+1)continue;
+      const limit=Math.min(pad+width*.43,left-width*.06);
+      if(limit<=pad+width*.09)continue;
+      result.push({label,value:'?',header:false,confidence:line.confidence,y:(box.y0-pad)/height,
+        valueBox:{x1:limit,labelStart:left,y0:box.y0,y1:box.y1}});
+    }
+    return result.filter(row=>row.header||!result.some(other=>other!==row&&!other.header&&
+      Math.min(row.valueBox.y1,other.valueBox.y1)>Math.max(row.valueBox.y0,other.valueBox.y0)));
+  }
+  function mergeMirroredRecovery(original,recovered) {
+    if(!recovered)return original;
+    const extra=recovered.found.filter(row=>row.score===1).map(row=>({...row,uncertain:true,numericRetry:true}));
+    if(!original)return {...recovered,found:extra};
+    if(original.lang!==recovered.lang||original.screen!==recovered.screen)return original;
+    const existing=new Set(original.found.filter(row=>row.entry).map(row=>row.stat.id));
+    const added=extra.filter(row=>!existing.has(row.stat.id)&&
+      (row.entry||!original.found.some(old=>old.stat.id===row.stat.id)));
+    const replaced=new Set(added.filter(row=>row.entry).map(row=>row.stat.id));
+    return {...original,found:[...original.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...added]};
   }
   // An explicit sign read from a separate crop can resolve a signless value,
   // but never replace a different magnitude or an already explicit signed value.
@@ -382,6 +450,21 @@ const CityImportOCR = (() => {
         if (!videoMode && numberWorker) await numberWorker.terminate().catch(() => {});
       }
     }
+    async function recoverMirroredLabels(frame, rows, result, recognitionWorker) {
+      if (result && result.lang !== 'ar') return result;
+      const canvas = mirroredLabelCanvas(frame);
+      if (!canvas) return result;
+      let labels;
+      try {
+        metrics.recognitionPasses++;
+        const {data}=await limited(()=>recognitionWorker.recognize(canvas,{}, {blocks:true,text:false}),signal,45000);
+        labels=mirroredLabelRows(data,frame);
+      } catch {checkAbort(signal);return result;}
+      finally {canvas.width=canvas.height=0;}
+      const headers=rows.filter(row=>row.header);
+      const recovered=await retryMirrored(frame,[...headers,...labels],null);
+      return mergeMirroredRecovery(result,recovered);
+    }
     async function recoverScreenshotPercents(picture, observation) {
       if (videoMode || CityImportDetails.profile(observation.lang)?.screenshotRecovery !== 'green-percent' || !screenshotNumericBudget || picture.height <= picture.width*1.6) return;
       const candidates = observation.found.filter(row => row.stat.unit === 'percent' && row.score === 1 &&
@@ -435,7 +518,10 @@ const CityImportOCR = (() => {
         const {data} = await limited(() => recognitionWorker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
-        if (!hint && !contrast && CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') result = await retryMirrored(frame, rows, result);
+        if (!hint && !contrast && CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') {
+          result = await retryMirrored(frame, rows, result);
+          if(image.height>image.width*1.6)result=await recoverMirroredLabels(frame,rows,result,recognitionWorker);
+        }
         if (result) {
           for (const row of result.found) row.contrast = contrast;
           result.unresolved = [
@@ -662,5 +748,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery});
+  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery});
 })();
