@@ -352,3 +352,67 @@ for(const raw of ['-17 (2.5%) ©)','-17 (2.5%) ®)','-17 (2.5%) @)']) {
   assert.equal(ocr.readValue(raw,'ratio','ru'),null);
 }
 assert.equal(ocr.readValue('-17 (2.5% ©)','ratio','ru',true),null);
+
+// Additional observed Arabic labels must match the same stable IDs exactly.
+{
+  const labels = {
+  "march.count": "طابور المركبات",
+  "biochemical.trainingSpeed": "زيادة سرعة تجنيد الزومبي الحيوي",
+  "biochemical.attack": "زيادة هجوم الزومبي الحيوي",
+  "biochemical.hp": "زيادة صحة الزومبي الحيوي",
+  "biochemical.defense": "زيادة دفاع الزومبي الحيوي",
+  "biochemical.capacity": "زيادة سعة إمتلاك وحدات الزومبي الحيوية",
+  "troop.block": "صد كل الجنود",
+  "troop.jamResistance": "مقاومة التشويش لجميع الجنود",
+  "troop.ignitionResistance": "مقاومة إخفاق الرماية لجميع الجنود",
+  "biochemical.attackAgainst": "زيادة الهجوم ضد الزومبي",
+  "biochemical.defenseAgainst": "زيادة الدفاع ضد الزومبي الحيوي",
+  "biochemical.enemyAttackReduction": "خفض هجوم زومبي العدو",
+  "biochemical.enemyDefenseReduction": "خفض دفاع الزومبي الحيوي للعدو",
+  "damage.titan.receivedReduction": "خفض الضرر المتلقى من العمالقة",
+  "damage.aircraft.receivedReduction": "خفض الضرر المتلقى من الطائرة الحربية",
+  "damage.titan.increase": "زيادة الضرر ضد العمالقة",
+  "march.load": "زيادة الحمولة",
+  "hospital.capacity": "زيادة الحد الأقصى لوحدات الجرحى",
+  "crossServer.melee.attack": "هجوم المدى القريب للحرب العابرة للعوالم",
+  "crossServer.melee.defense": "دفاع المدى القريب للحرب العابرة للعوالم",
+  "crossServer.melee.hp": "صحة المدى القريب للحرب العابرة للعوالم",
+  "troop.melee.attackAgainst": "زيادة الهجوم ضد المدى القريب",
+  "troop.melee.defenseAgainst": "زيادة الدفاع ضد المدى القريب",
+  "troop.melee.enemyAttackReduction": "خفض هجوم المدى القريب للعدو",
+  "troop.melee.enemyDefenseReduction": "خفض دفاع المدى القريب للعدو",
+  "crossServer.mid.attack": "هجوم المدى المتوسط للحرب العابرة للعوالم",
+  "crossServer.mid.defense": "دفاع المدى المتوسط للحرب العابرة للعوالم",
+  "crossServer.mid.hp": "صحة المدى المتوسط للحرب العابرة للعوالم",
+  "troop.mid.attackAgainst": "زيادة الهجوم ضد المدى المتوسط",
+  "troop.mid.defenseAgainst": "زيادة الدفاع ضد المدى المتوسط",
+  "troop.mid.enemyAttackReduction": "خفض هجوم المدى المتوسط للعدو",
+  "troop.mid.enemyDefenseReduction": "خفض دفاع المدى المتوسط للعدو",
+  "crossServer.long.attack": "هجوم المدى البعيد للحرب العابرة للعوالم",
+  "crossServer.long.defense": "دفاع المدى البعيد للحرب العابرة للعوالم",
+  "crossServer.long.hp": "صحة المدى البعيد للحرب العابرة للعوالم",
+  "troop.long.attackAgainst": "زيادة الهجوم ضد المدى البعيد",
+  "troop.long.defenseAgainst": "زيادة الدفاع ضد المدى البعيد",
+  "troop.long.enemyAttackReduction": "خفض هجوم المدى البعيد للعدو",
+  "troop.long.enemyDefenseReduction": "خفض دفاع المدى البعيد للعدو",
+  "crossServer.biochemical.attack": "هجوم الزومبي الحيوي في الحرب العابرة للعوالم",
+  "crossServer.biochemical.defense": "دفاع الزومبي الحيوي في الحرب العابرة للعوالم",
+  "crossServer.biochemical.hp": "صحة الزومبي الحيوي في الحرب العابرة للعوالم",
+  "steadfastness.increase": "زيادة ضرر كل الجنود الصامدة",
+  "steadfastness.receivedReduction": "خفض الضرر الذي يتلقاه كل الجنود الصامدة",
+  "steadfastness.titanReduction": "خفض الضرر الذي يتلقاه الجنود الصامدة من العمالقة",
+  "tenacity.increase": "زيادة ضرر كل الجنود المثابرة",
+  "tenacity.receivedReduction": "خفض الضرر الذي يتلقاه كل الجنود المثابرة",
+  "tenacity.titanReduction": "خفض الضرر الذي يتلقاه الجنود المثابرة من العمالقة"
+};
+  const examples = {"split":"9+116","integer":"+235","percent":"-42.75%","ratio":"+43 (9.5%)","hourly":"300/h+67.75/h","interval":"+2/90s"};
+  const rows = Object.entries(labels).map(([id,label])=>({label,value:examples[screen.stats.find(s=>s.id===id).unit],confidence:95}));
+  const result = ocr.observation([{label:screen.title.ar,value:'',header:true,confidence:95},...rows],'ar');
+  for (const id of Object.keys(labels)) assert.ok(result?.found.some(row=>row.stat.id===id&&row.score===1&&row.entry),id);
+  const seen = new Map();
+  for (const stat of screen.stats) for (const label of [stat.labels.ar,...(screen.aliases[stat.id]?.ar||[])]) {
+    const key=ocr.normalized(label);
+    assert.ok(!seen.has(key)||seen.get(key)===stat.id, 'Ambiguous Arabic label: '+label);
+    seen.set(key,stat.id);
+  }
+}

@@ -209,6 +209,60 @@ const CityImportDetails = (() => {
     if (!stats.some(stat => stat.id === id)) throw new Error('city-details-alias');
     aliases[id] = {...aliases[id], ar: [...(aliases[id]?.ar || []), label]};
   }
+  // Additional labels verified on the Arabic Details screen; keep existing labels and IDs.
+  for (const [id, label] of Object.entries({
+    "march.count": "طابور المركبات",
+    "biochemical.trainingSpeed": "زيادة سرعة تجنيد الزومبي الحيوي",
+    "biochemical.attack": "زيادة هجوم الزومبي الحيوي",
+    "biochemical.hp": "زيادة صحة الزومبي الحيوي",
+    "biochemical.defense": "زيادة دفاع الزومبي الحيوي",
+    "biochemical.capacity": "زيادة سعة إمتلاك وحدات الزومبي الحيوية",
+    "troop.block": "صد كل الجنود",
+    "troop.jamResistance": "مقاومة التشويش لجميع الجنود",
+    "troop.ignitionResistance": "مقاومة إخفاق الرماية لجميع الجنود",
+    "biochemical.attackAgainst": "زيادة الهجوم ضد الزومبي",
+    "biochemical.defenseAgainst": "زيادة الدفاع ضد الزومبي الحيوي",
+    "biochemical.enemyAttackReduction": "خفض هجوم زومبي العدو",
+    "biochemical.enemyDefenseReduction": "خفض دفاع الزومبي الحيوي للعدو",
+    "damage.titan.receivedReduction": "خفض الضرر المتلقى من العمالقة",
+    "damage.aircraft.receivedReduction": "خفض الضرر المتلقى من الطائرة الحربية",
+    "damage.titan.increase": "زيادة الضرر ضد العمالقة",
+    "march.load": "زيادة الحمولة",
+    "hospital.capacity": "زيادة الحد الأقصى لوحدات الجرحى",
+    "crossServer.melee.attack": "هجوم المدى القريب للحرب العابرة للعوالم",
+    "crossServer.melee.defense": "دفاع المدى القريب للحرب العابرة للعوالم",
+    "crossServer.melee.hp": "صحة المدى القريب للحرب العابرة للعوالم",
+    "troop.melee.attackAgainst": "زيادة الهجوم ضد المدى القريب",
+    "troop.melee.defenseAgainst": "زيادة الدفاع ضد المدى القريب",
+    "troop.melee.enemyAttackReduction": "خفض هجوم المدى القريب للعدو",
+    "troop.melee.enemyDefenseReduction": "خفض دفاع المدى القريب للعدو",
+    "crossServer.mid.attack": "هجوم المدى المتوسط للحرب العابرة للعوالم",
+    "crossServer.mid.defense": "دفاع المدى المتوسط للحرب العابرة للعوالم",
+    "crossServer.mid.hp": "صحة المدى المتوسط للحرب العابرة للعوالم",
+    "troop.mid.attackAgainst": "زيادة الهجوم ضد المدى المتوسط",
+    "troop.mid.defenseAgainst": "زيادة الدفاع ضد المدى المتوسط",
+    "troop.mid.enemyAttackReduction": "خفض هجوم المدى المتوسط للعدو",
+    "troop.mid.enemyDefenseReduction": "خفض دفاع المدى المتوسط للعدو",
+    "crossServer.long.attack": "هجوم المدى البعيد للحرب العابرة للعوالم",
+    "crossServer.long.defense": "دفاع المدى البعيد للحرب العابرة للعوالم",
+    "crossServer.long.hp": "صحة المدى البعيد للحرب العابرة للعوالم",
+    "troop.long.attackAgainst": "زيادة الهجوم ضد المدى البعيد",
+    "troop.long.defenseAgainst": "زيادة الدفاع ضد المدى البعيد",
+    "troop.long.enemyAttackReduction": "خفض هجوم المدى البعيد للعدو",
+    "troop.long.enemyDefenseReduction": "خفض دفاع المدى البعيد للعدو",
+    "crossServer.biochemical.attack": "هجوم الزومبي الحيوي في الحرب العابرة للعوالم",
+    "crossServer.biochemical.defense": "دفاع الزومبي الحيوي في الحرب العابرة للعوالم",
+    "crossServer.biochemical.hp": "صحة الزومبي الحيوي في الحرب العابرة للعوالم",
+    "steadfastness.increase": "زيادة ضرر كل الجنود الصامدة",
+    "steadfastness.receivedReduction": "خفض الضرر الذي يتلقاه كل الجنود الصامدة",
+    "steadfastness.titanReduction": "خفض الضرر الذي يتلقاه الجنود الصامدة من العمالقة",
+    "tenacity.increase": "زيادة ضرر كل الجنود المثابرة",
+    "tenacity.receivedReduction": "خفض الضرر الذي يتلقاه كل الجنود المثابرة",
+    "tenacity.titanReduction": "خفض الضرر الذي يتلقاه الجنود المثابرة من العمالقة"
+  })) {
+    if (!stats.some(stat => stat.id === id)) throw new Error('city-details-alias');
+    aliases[id] = {...aliases[id], ar: [...new Set([...(aliases[id]?.ar || []), label])]};
+  }
   return Object.freeze({id: 'details', title, sections, stats, aliases, languages, model, profiles, profile, modelsFor, discoveryLanguages});
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CityImportDetails;
