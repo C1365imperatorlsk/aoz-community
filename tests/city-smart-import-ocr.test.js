@@ -664,3 +664,27 @@ test('separated Chinese columns recover only unique aligned complete numbers for
     {...result,found:[...result.found,{stat:{id:'troop.melee.defense'},entry:{unit:'percent',value:'99'},score:1,y:.18}]}])
     assert.equal(api.recoverSeparatedColumns(data([label,number]),frame,base),base);
 });
+
+test('exact unreadable video labels become unchecked retry anchors only on a verified screen',()=>{
+  const api=scanner([]).geometry;
+  const result={lang:'en',title:true,found:[
+    {stat:{id:'march.speed'},score:1,entry:{unit:'percent',value:'24.5'},y:.16},
+    {stat:{id:'training.speed'},score:1,entry:{unit:'percent',value:'17.6'},y:.24}
+  ]};
+  // Use the public dictionary label, not an approximate spelling.
+  const row={label:'melee defense',value:'',confidence:95,header:false,y:.4};
+  const recovered=api.retainUnreadableVideoLabels([row],result);
+  assert.equal(recovered.found.length,3);
+  assert.equal(recovered.found[2].stat.id,'troop.melee.defense');
+  assert.equal(recovered.found[2].entry,null);
+  assert.equal(recovered.found[2].uncertain,true);
+  assert.equal(recovered.found[2].videoEvidence,false);
+  assert.equal(recovered.found[2].labelOnlyRetry,true);
+  assert.equal(result.found.length,2);
+  for(const rows of [[{...row,label:'melee defens'}],[{...row,confidence:40}],
+    [{...row,y:.16}],[{...row,header:true}],[{...row,value:'+12%'}],
+    [row,{...row,y:.6}],[row,{...row,label:'mid-range attack',y:.405}]])
+    assert.equal(api.retainUnreadableVideoLabels(rows,result),result);
+  for(const base of [{...result,title:false},{...result,lang:'ar'},{...result,found:result.found.slice(0,1)}])
+    assert.equal(api.retainUnreadableVideoLabels([row],base),base);
+});

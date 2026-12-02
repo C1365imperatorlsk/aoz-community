@@ -269,6 +269,26 @@ const CityImportOCR = (() => {
     const replaced=new Set(extra.map(row=>row.stat.id));
     return {...result,found:[...result.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...extra]};
   }
+  // An exact visible label can survive a failed numeric read. Keep the
+  // position for a bounded retry, never manufacture a value or evidence.
+  function retainUnreadableVideoLabels(rows,result) {
+    if(!result?.title||CityImportDetails.profile(result.lang)?.direction!=='ltr'||
+      new Set(result.found.filter(row=>row.score===1&&CitySmartImport.completeEntry(row.entry)).map(row=>row.stat.id)).size<2)
+      return result;
+    const candidates=[];
+    for(const row of rows){
+      if(row.header||row.value!==''||!Number.isFinite(row.y)||row.y<.091||row.y>1||
+        !Number.isFinite(row.confidence)||row.confidence<65)continue;
+      const label=CitySmartImport.normalized(row.label);
+      const matches=CityImportDetails.stats.filter(stat=>CitySmartImport.normalized(stat.labels[result.lang])===label);
+      if(matches.length!==1||result.found.some(old=>old.stat.id===matches[0].id||Math.abs(old.y-row.y)<.014))continue;
+      if(rows.some(other=>other!==row&&!other.header&&Math.abs(other.y-row.y)<.014))continue;
+      candidates.push({stat:matches[0],raw:'',entry:null,score:1,y:row.y,confidence:row.confidence,
+        uncertain:true,videoEvidence:false,labelOnlyRetry:true});
+    }
+    const extra=candidates.filter(row=>candidates.filter(other=>other.stat.id===row.stat.id).length===1);
+    return extra.length?{...result,found:[...result.found,...extra]}:result;
+  }
   // Isolate neutral light labels while preserving the original coordinate system.
   // A recovery pass is not evidence for automatic confirmation of a value.
   function mirroredLabelCanvas(frame) {
@@ -717,7 +737,10 @@ const CityImportOCR = (() => {
         const {data} = await limited(() => recognitionWorker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
-        if (videoMode && !hint && !contrast) result = recoverSeparatedColumns(data,frame,result);
+        if (videoMode && !hint && !contrast) {
+          result = recoverSeparatedColumns(data,frame,result);
+          result = retainUnreadableVideoLabels(rows,result);
+        }
         if (!hint && !contrast && CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') {
           result = await retryMirrored(frame, rows, result);
           if(image.height>image.width*1.6)result=await recoverMirroredLabels(frame,rows,result,recognitionWorker);
@@ -960,6 +983,8 @@ const CityImportOCR = (() => {
                 if (current?.entry) continue;
                 const match = best.unresolved.find(y => Math.abs(row.y - y) < .014);
                 if (match === undefined) continue;
+                const labelAnchor=best.found.find(item=>item.labelOnlyRetry&&Math.abs(item.y-match)<.014);
+                if(labelAnchor&&(labelAnchor.stat.id!==row.stat.id||row.score!==1))continue;
                 if (current) Object.assign(current, {...row, uncertain: true});
                 else best.found.push({...row, uncertain: true});
                 best.unresolved = best.unresolved.filter(y => y !== match);
@@ -1027,5 +1052,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();
