@@ -509,15 +509,15 @@ const CityImportOCR = (() => {
     ctx.putImageData(pixels,0,0);
     return crop;
   }
-  // Work only on exact labels with missing or signless percent values.
+  // Work only on exact labels with missing ratios or missing/signless percent values.
   // Do not spend the optional budget on a value already corroborated by a
   // strong original or on a missing value that has a complete alternative.
-  function videoPercentTargets(observations) {
+  function videoNumericTargets(observations) {
     const all=observations.flatMap((observation,index)=>
       CityImportDetails.profile(observation?.lang)?.direction==='ltr'?
         observation.found.map(row=>({observation,index,row})):[]);
     const candidates=all.filter(({row})=>{
-      if(row.stat.unit!=='percent'||row.score!==1||!row.uncertain||row.numericRetry||
+      if(!['percent','ratio'].includes(row.stat.unit)||(row.stat.unit==='ratio'&&row.entry)||row.score!==1||!row.uncertain||row.numericRetry||
         row.bottomRetry||!Number.isFinite(row.y)||row.y<=.091||row.y>=.97||
         typeof row.raw!=='string'||(row.entry&&/^[+＋−–-]/u.test(row.raw.trim())))return false;
       const others=all.filter(other=>other.row.stat.id===row.stat.id);
@@ -527,6 +527,15 @@ const CityImportOCR = (() => {
     });
     return candidates.sort((a,b)=>Number(Boolean(a.row.entry))-Number(Boolean(b.row.entry))||
       Number(b.row.confidence||0)-Number(a.row.confidence||0)||a.index-b.index);
+  }
+  function videoRatioRecovery(row,raw,confidence,lang) {
+    if(row.stat.unit!=='ratio'||row.entry||row.score!==1||!row.uncertain||
+      typeof raw!=='string'||!Number.isFinite(confidence)||confidence<65||
+      !/^[+−-]\s*\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*%\s*\)$/u.test(raw.trim()))return null;
+    const parsed=CitySmartImport.readValue(raw.trim(),'ratio',lang);
+    if(!parsed||!CitySmartImport.completeEntry(parsed.entry))return null;
+    return {...row,originalRaw:row.raw,raw:raw.trim(),entry:parsed.entry,
+      confidence,uncertain:true,numericRetry:true,videoEvidence:false};
   }
   function limited(start, signal, waitMs = 30000) {
     checkAbort(signal);
@@ -733,10 +742,10 @@ const CityImportOCR = (() => {
       } catch { checkAbort(signal); }
       finally { if (numberWorker) await numberWorker.terminate().catch(()=>{}); }
     }
-    async function recoverVideoPercents() {
+    async function recoverVideoNumbers() {
       // At most six single-row OCR attempts per recording, one temporary
       // numeric worker. Recovery cannot manufacture automatic evidence.
-      const candidates=videoPercentTargets(observations);
+      const candidates=videoNumericTargets(observations);
       if(!candidates.length)return;
       let budget=6,numberWorker;
       const recoveredIds=new Set();
@@ -756,12 +765,13 @@ const CityImportOCR = (() => {
             if(!numberWorker){
               metrics.workerStarts++;
               numberWorker=await workerFor(modelsFor('en'),signal);
-              await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789+-.%,',user_defined_dpi:'180'}),signal);
+              await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789+-.%,()',user_defined_dpi:'180'}),signal);
             }
             metrics.recognitionPasses++;
             const {data}=await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
             if(!Number.isFinite(data.confidence)||data.confidence<65)continue;
-            const recovered=signedPercentRecovery(row,data.text,data.confidence,observation.lang);
+            const recovered=row.stat.unit==='ratio'?videoRatioRecovery(row,data.text,data.confidence,observation.lang):
+              signedPercentRecovery(row,data.text,data.confidence,observation.lang);
             if(!recovered)continue;
             Object.assign(row,recovered,{videoEvidence:false});
             recoveredIds.add(row.stat.id);
@@ -1094,7 +1104,7 @@ const CityImportOCR = (() => {
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
       if(videoMode){
-        await recoverVideoPercents();
+        await recoverVideoNumbers();
         recoverMirroredRatioConsensus(observations);
         // Opt-in only: the additional row OCR had no accuracy gain in the
         // current acceptance comparison. Keep it available for controlled tests.
@@ -1114,5 +1124,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, videoPercentTargets, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, videoNumericTargets, videoRatioRecovery, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();

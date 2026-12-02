@@ -127,11 +127,15 @@ async function main() {
           : await CityImportOCR.scan(files, {preferred, signal: controller.signal});
         const evidence = {};
         for (const image of scan.observations || []) for (const row of image?.found || []) {
-          const item = evidence[row.stat.id] ||= {labels:0,exact:0,values:0,originalStrong:0};
+          const item = evidence[row.stat.id] ||= {labels:0,exact:0,values:0,originalStrong:0,signless:0,explicitSign:0,recovered:0};
           item.labels++;
           if(row.score===1)item.exact++;
           if(row.entry)item.values++;
           if(row.videoEvidence===true)item.originalStrong++;
+          if(row.entry&&typeof row.raw==='string'){
+            if(/^[+＋−–-]/u.test(row.raw.trim()))item.explicitSign++;else item.signless++;
+          }
+          if(row.numericRetry)item.recovered++;
         }
         return {evidence, elapsedMs: Math.round(performance.now()-started), rejected: scan.rejected.length,
           video: scan.video, metrics: scan.metrics, retryError: scan.retryError, rows: scan.rows.map(row => ({

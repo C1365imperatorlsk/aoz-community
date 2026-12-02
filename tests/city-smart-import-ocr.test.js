@@ -703,8 +703,24 @@ test('video numeric crop targets exact missing and signless percent rows without
   const complete=row('already','+42.5%',value);
   const obs=[{lang:'es',found:[signless,explicit,unsafe,missing,resolved,already]},
     {lang:'es',found:[strong,complete]},{lang:'ar',found:[row('arabic','?',null)]}];
-  const targets=api.videoPercentTargets(obs);
+  const targets=api.videoNumericTargets(obs);
   assert.deepEqual(Array.from(targets,item=>item.row.stat.id),['missing','signless']);
   assert.equal(api.signedPercentRecovery(signless,'-42.5%',90,'es').entry.value,'-42.5');
   assert.equal(api.signedPercentRecovery(signless,'-43.5%',90,'es'),null);
+});
+
+test('video ratio crop accepts only complete explicitly signed exact ratios for manual review',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'steadfastness.increase',unit:'ratio'},raw:'?',entry:null,score:1,
+    uncertain:true,y:.4,confidence:90};
+  assert.equal(api.videoNumericTargets([{lang:'ru',found:[row]}]).length,1);
+  const result=api.videoRatioRecovery(row,'+42 (17.5%)',90,'ru');
+  assert.equal(result.entry.value,'42');assert.equal(result.entry.percent,'17.5');
+  assert.equal(result.videoEvidence,false);assert.equal(result.uncertain,true);
+  assert.equal(result.numericRetry,true);
+  for(const raw of ['42 (17.5%)','+42 (17.5%','+42 17.5%','+42','+42 (17.5%) +9'])
+    assert.equal(api.videoRatioRecovery(row,raw,90,'ru'),null);
+  assert.equal(api.videoRatioRecovery(row,'+42 (17.5%)',64,'ru'),null);
+  assert.equal(api.videoRatioRecovery({...row,score:.95},'+42 (17.5%)',90,'ru'),null);
+  assert.equal(api.videoRatioRecovery({...row,entry:result.entry},'+43 (17.5%)',90,'ru'),null);
 });
