@@ -126,3 +126,23 @@ test('scroll deduplication keeps distinct text even when global luminance matche
   assert.equal(picked.length,1);assert.ok(picked[0]>=12.5&&picked[0]<=13.5);
   assert.equal(api.planRetries({...args,reserveTimes:[1,3,4]}).length,1);
 });
+
+test('coverage retries prioritize multiple nearby views of the same missing interior row',()=>{
+ const mk=(id,y)=>({stat:{id},entry:{unit:'percent',value:'1'},score:1,y});
+ const left=mk('a',.19),right=mk('c',.31),next=mk('d',.37),old=mk('e',.5);
+ const rows=[left,right,next,old].map(r=>({stat:r.stat,readings:[{entry:r.entry}],review:r===old}));
+ const args={statIds:['a','gap','c','d','e'],rows,observations:[{found:[left,right,next]},{found:[old]}],times:[8,20],reserveTimes:[6.5,7.5,8.5,9.5,19,21],count:2};
+ const picked=api.planRetries(args);
+ assert.equal(picked.length,2);assert(picked.every(t=>t>=6.5&&t<=9.5));
+ assert.notEqual(picked[0],picked[1]);
+ const noGap=api.planRetries({...args,rows:[...rows,{stat:{id:'gap'},readings:[{entry:{value:'1'}}],review:false}]});
+ assert(noGap.every(t=>t>=19));
+});
+test('coverage location is estimated from two exact adjacent rows at a viewport edge',()=>{
+ const mk=(id,y)=>({stat:{id},entry:{unit:'percent',value:'1'},score:1,y});
+ const a=mk('a',.78),c=mk('c',.14),d=mk('d',.20);
+ const rows=[a,c,d].map(r=>({stat:r.stat,readings:[{entry:r.entry}],review:false}));
+ const args={statIds:['a','gap','c','d'],rows,observations:[{found:[a]},{found:[c,d]}],times:[2,8],reserveTimes:[1,3,6.5,7,9,20],count:2};
+ assert.equal(api.coverageRetries(args).length,2);
+ assert(api.coverageRetries(args).every(t=>t>=6.5&&t<=9));
+});

@@ -114,9 +114,78 @@ const CityVideoImport = (function createVideoImport(){
   }
 
 
+  // Geometry is used only to choose which reserve frame to read. A shifted
+  // row position is never evidence of a characteristic or its numeric value.
+  function coverageRetries({statIds,rows,observations,times,reserveTimes,reserveQuality={},sampleScroll={},count=2}){
+    if(count<=0)return [];
+    const rowById=new Map(rows.map(row=>[row.stat.id,row]));
+    const complete=id=>Boolean(rowById.get(id)?.readings?.[0]?.entry&&!rowById.get(id)?.incomplete);
+    const used=new Set(times);
+    const pool=[...new Set(reserveTimes)].filter(t=>Number.isFinite(t)&&!used.has(t));
+    const gaps=[];
+    for(let i=1;i<statIds.length-1;i++){
+      if(complete(statIds[i])||!complete(statIds[i-1])||!complete(statIds[i+1]))continue;
+      const anchors=[];
+      for(let f=0;f<observations.length;f++){
+        if(!Number.isFinite(times[f]))continue;
+        const exact=(observations[f]?.found||[]).filter(r=>r.score===1&&r.entry&&Number.isFinite(r.y));
+        const get=id=>{const hits=exact.filter(r=>r.stat.id===id);return hits.length===1?hits[0]:null;};
+        const before=get(statIds[i-1]),after=get(statIds[i+1]);
+        let y;
+        // Exact adjacent anchors on one frame give the strongest location hint.
+        if(before&&after&&after.y-before.y>=.024&&after.y-before.y<=.24)y=(before.y+after.y)/2;
+        // At a viewport edge, estimate one row from two adjacent visible
+        // anchors on the same side. Do not extrapolate further than one row.
+        else if(after&&i+2<statIds.length){
+          const next=get(statIds[i+2]),step=next?next.y-after.y:0;
+          if(step>=.018&&step<=.12)y=after.y-step;
+        }else if(before&&i>=2){
+          const prev=get(statIds[i-2]),step=prev?before.y-prev.y:0;
+          if(step>=.018&&step<=.12)y=before.y+step;
+        }
+        if(Number.isFinite(y)&&y>=.015&&y<=.99)anchors.push({t:times[f],y,both:Boolean(before&&after)});
+      }
+      if(anchors.length)gaps.push({id:statIds[i],anchors});
+    }
+    if(!gaps.length)return [];
+    const options=new Map();
+    for(const gap of gaps){
+      for(const t of pool){
+        let best=null;
+        for(const a of gap.anchors){
+          const dt=Math.abs(t-a.t);
+          if(dt>2.5)continue;
+          const aligned=sampleScroll[a.t]&&sampleScroll[t]?alignScroll(sampleScroll[a.t],sampleScroll[t]):null;
+          const y=aligned?a.y-aligned.shift/400:a.y;
+          // Prefer an actual shift into the body of the screen over a sharp
+          // frame at an edge. A poor alignment remains a temporal fallback.
+          if(aligned&&(y<.105||y>.94))continue;
+          const score=(aligned?4:0)+(a.both?1:0)+
+            (aligned?Math.min(y-.105,.94-y)*5:0)-dt*.45+
+            Math.min(20,Math.max(0,Number(reserveQuality[t])||0))*.015;
+          if(!best||score>best.score)best={t,score,y,aligned:Boolean(aligned)};
+        }
+        if(best){
+          if(!options.has(gap.id))options.set(gap.id,[]);
+          options.get(gap.id).push(best);
+        }
+      }
+    }
+    const chosen=[],served=new Set();
+    while(chosen.length<count){
+      const available=[...options].flatMap(([id,items])=>items
+        .filter(item=>!chosen.some(old=>old.t===item.t))
+        .map(item=>({...item,id,rank:item.score+(served.has(id)?0:10)-
+          (chosen.some(old=>old.id===id&&Math.abs(old.t-item.t)<.75)?1.5:0)})));
+      if(!available.length)break;
+      available.sort((a,b)=>b.rank-a.rank||a.t-b.t);
+      const best=available[0];chosen.push(best);served.add(best.id);
+    }
+    return chosen.map(item=>item.t).sort((a,b)=>a-b);
+  }
   // Rank alternate timestamps near uncertain rows or gaps between known dictionary rows.
   // Time is only a selection heuristic: OCR must verify labels and all values independently.
-  function planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality={},used=[],count=2}){
+  function planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality={},sampleScroll={},used=[],count=2}){
     const usedSet=new Set([...times,...used]);
     const pool=[...new Set(reserveTimes)].filter(t=>Number.isFinite(t)&&!usedSet.has(t)).sort((a,b)=>a-b);
     if(!pool.length||count<=0)return [];
@@ -163,6 +232,8 @@ const CityVideoImport = (function createVideoImport(){
       }
       if(chosen.length)return chosen.sort((a,b)=>a-b);
     }
+    const coverage=coverageRetries({statIds,rows,observations,times,reserveTimes:pool,reserveQuality,sampleScroll,count});
+    if(coverage.length)return coverage;
     const seen=statIds.map((id,i)=>hits.has(id)?i:-1).filter(i=>i>=0);
     const targets=[];
     for(let i=0;i<statIds.length;i++){
@@ -239,7 +310,7 @@ const CityVideoImport = (function createVideoImport(){
         // portions rather than repeatedly choosing from the same wrong screen.
         let chosen=first.gated&&!observations.some(Boolean)
           ?fallbackTimes(first.deferredTimes,times,count):[];
-        if(!chosen.length)chosen=planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality:first.reserveQuality,count});
+        if(!chosen.length)chosen=planRetries({statIds,rows,observations,times,reserveTimes,reserveQuality:first.reserveQuality,sampleScroll:first.sampleScroll,count});
         // Partial recordings remain allowed. Only probe a deferred region when
         // the normal targeted retries have no useful candidate and coverage is incomplete.
         if(!chosen.length&&first.gated&&rows.filter(r=>CitySmartImport.completeEntry(r.readings[0]?.entry)).length<statIds.length)
@@ -325,9 +396,10 @@ const CityVideoImport = (function createVideoImport(){
         gated:priority.gated,candidateCount:priority.candidateTimes.length,deferredTimes:priority.deferredTimes,
         frames,reserveTimes:times.filter(t=>!extracted.has(t)),
         omittedPrimaryTimes:primary.filter(s=>!extracted.has(s.time)).map(s=>s.time),
+        sampleScroll:Object.fromEntries(samples.filter(s=>s.scroll).map(s=>[s.time,s.scroll])),
         reserveQuality:Object.fromEntries(samples.filter(s=>!extracted.has(s.time)).map(s=>[s.time,s.quality]))};
     }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);small.width=full.width=0;}
   }
-  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,importDetails,chooseWorkers,detailsLike,prioritizeSamples,fallbackTimes});
+  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,coverageRetries,importDetails,chooseWorkers,detailsLike,prioritizeSamples,fallbackTimes});
 })();
 if(typeof module!=='undefined')module.exports=CityVideoImport;
