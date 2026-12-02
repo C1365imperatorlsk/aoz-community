@@ -575,6 +575,20 @@ const CityImportOCR = (() => {
           result = await retryMirrored(frame, rows, result);
           if(image.height>image.width*1.6)result=await recoverMirroredLabels(frame,rows,result,recognitionWorker);
         }
+        // The title can be legible only on the contrast rendering. Combine
+        // same-frame header evidence with exact labels from the original
+        // rendering, without treating the extra pass as original evidence.
+        if (!hint && contrast && !result && image.height>image.width*1.6 &&
+            CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') {
+          const originalFrame=prepare(image,false);
+          try {
+            result=await recoverMirroredLabels(originalFrame,rows,null,recognitionWorker);
+            if(result) for(const row of result.found) {
+              if(!CitySmartImport.completeEntry(row.entry))row.entry=null;
+              row.uncertain=true;row.numericRetry=true;
+            }
+          } finally {originalFrame.canvas.width=originalFrame.canvas.height=0;}
+        }
         if (result) {
           for (const row of result.found) row.contrast = contrast;
           result.unresolved = [

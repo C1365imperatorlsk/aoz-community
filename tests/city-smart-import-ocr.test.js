@@ -56,7 +56,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
         const word=(text,x0,x1)=>({text,confidence:95,bbox:{x0,x1}});
         const row=(y0,words)=>({words,confidence:95,bbox:{y0,y1:y0+10}});
         const labels=['سرعة المسير','سرعة التجنيد','بحث التكنولوجيا'];
-        const header=row(22,[word(fixture.title||'التفاصيل',80,139)]);
+        const header=row(22,[word(fixture.titleOnlyContrast&&!canvas.contrast||fixture.titleOnlyContrast&&canvas.labelOnly?'?':fixture.title||'التفاصيل',80,139)]);
         const values=fixture.values||['%24.5+','%8.125+','%9.4+'];
         const lines=canvas.labelOnly?[header,...labels.map((label,i)=>row(80+i*40,[word(label,91,139)]))]
           : canvas.numbersOnly&&models[0]==='eng'?values.flatMap((v,i)=>v?[row(80+i*40,[word(v,26,43)])]:[])
@@ -511,4 +511,20 @@ test('mirrored numeric agreement is limited to complete matching low-confidence 
     [{...row,stat:{unit:'ratio'}},line('+2 (3%)',50),line('+2 (3%)',90)],
     [{...row,stat:{unit:'split'}},line('2+',50),line('2+',90)]
   ])assert.equal(agree(r,a,b),null);
+});
+
+test('mirrored split recovery combines contrast-only title with exact original labels',async()=>{
+  for(const options of [{},{nextVideoFrames:()=>[]}]){
+    const result=await scanner([{splitLabels:true,titleOnlyContrast:true}],'ar')([0],options);
+    assert.equal(result.rejected.length,0);
+    assert.deepEqual(Array.from(result.rows,row=>[row.stat.id,row.readings[0].entry?.value,row.review]),
+      [['march.speed','24.5',true],['training.speed','8.125',true],['research.speed','9.4',true]]);
+  }
+});
+test('contrast-only title recovery still rejects another screen and ambiguous labels',async()=>{
+  for(const fixture of [{splitLabels:true,titleOnlyContrast:true,title:'ملف شخصي'},
+    {splitLabels:true,titleOnlyContrast:true,overlap:true}]){
+    const result=await scanner([fixture],'ar')([0]);
+    assert.equal(result.rows.length,0);
+  }
 });
