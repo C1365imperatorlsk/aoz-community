@@ -323,6 +323,61 @@ const CityImportOCR = (() => {
       best.observation.found.push({...best.row,uncertain:true,numericRetry:true,videoEvidence:false});
     }
   }
+  // A bounded single-line recovery is available only for verified mirrored
+  // video rows. Multiple renderings of one frame are correlated evidence.
+  function mirroredLineBounds(frame,row,anchors) {
+    const b=row.valueBox;
+    if(row.score!==1||row.entry||row.bottomRetry||!b||frame.bands||frame.yOffset||
+       ![b.x1,b.labelStart,b.y0,b.y1,row.y].every(Number.isFinite)||
+       Math.abs(row.y-(b.y0-frame.pad)/frame.height)>.002||
+       b.y0<frame.pad+frame.height*.091||b.y1>frame.pad+frame.height||b.y1<=b.y0)return null;
+    const others=anchors.filter(a=>a!==row&&a.valueBox&&[a.valueBox.y0,a.valueBox.y1].every(Number.isFinite));
+    if(others.some(a=>a.valueBox.y0<b.y1&&a.valueBox.y1>b.y0))return null;
+    const gap=Math.min(6,Math.ceil(frame.height*.003));
+    const top=Math.ceil(Math.max(frame.pad,b.y0-gap,...others.filter(a=>a.valueBox.y1<=b.y0).map(a=>a.valueBox.y1+1)));
+    const bottom=Math.floor(Math.min(frame.pad+frame.height,b.y1+gap,...others.filter(a=>a.valueBox.y0>=b.y1).map(a=>a.valueBox.y0-1)));
+    const left=Math.floor(frame.pad+frame.width*.025),right=Math.floor(Math.min(frame.pad+frame.width*.43,b.labelStart-frame.width*.06));
+    return bottom-top>=8&&bottom-top<=frame.height*.055&&right-left>=20?{left,top,right,bottom}:null;
+  }
+  function mirroredLineCanvas(frame,bounds,variant) {
+    const {left,top,right,bottom}=bounds,scale=2,pad=16;
+    const canvas=document.createElement('canvas');
+    canvas.width=(right-left)*scale+2*pad;canvas.height=(bottom-top)*scale+2*pad;
+    try{
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(frame.canvas,left,top,right-left,bottom-top,pad,pad,(right-left)*scale,(bottom-top)*scale);
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
+      let ink=0;
+      for(let y=pad;y<canvas.height-pad;y++){
+        const samples=[];
+        for(let x=pad;x<canvas.width-pad;x+=4){const i=(y*canvas.width+x)*4;samples.push((d[i]+d[i+1]+d[i+2])/3);}
+        samples.sort((a,b)=>a-b);const bg=samples[Math.floor(samples.length*.65)];
+        for(let x=pad;x<canvas.width-pad;x++){
+          const i=(y*canvas.width+x)*4,gray=(d[i]+d[i+1]+d[i+2])/3,green=d[i+1]-Math.max(d[i],d[i+2]);
+          const strength=Math.max(0,(bg-gray-(variant?10:15))*(variant?5:7),(green-(variant?10:18))*(variant?3.2:4));
+          const v=255-Math.min(255,strength);if(v<160)ink++;d[i]=d[i+1]=d[i+2]=v;
+        }
+      }
+      if(ink<20)throw Error('ocr-line-mask');
+      ctx.putImageData(pixels,0,0);return canvas;
+    }catch{canvas.width=canvas.height=0;return null;}
+  }
+  function mirroredLineCandidate(row,line) {
+    if(row.score!==1||row.entry||!['split','hourly','ratio','percent','integer'].includes(row.stat.unit)||
+       !line||!Number.isFinite(line.confidence)||line.confidence<35||!line.words?.length)return null;
+    const raw=leftToRight(line.words).map(w=>w.text).join(' ').trim();
+    if(!/[+＋−–-]/u.test(raw))return null;
+    const parsed=CitySmartImport.readValue(raw,row.stat.unit,'ar',true);
+    return parsed&&CitySmartImport.completeEntry(parsed.entry)?{...row,raw,entry:parsed.entry,confidence:line.confidence,uncertain:true,numericRetry:true,videoEvidence:false}:null;
+  }
+  function mirroredLineConsensus(samples) {
+    const all=samples.flatMap(sample=>sample.readings.filter(Boolean).map(row=>({row,frame:sample.frame})));
+    if(!all.length||all.some(x=>!CitySmartImport.sameValue(x.row.entry,all[0].row.entry)))return null;
+    const strong=samples.find(sample=>sample.frame&&sample.readings.length===2&&sample.readings.every(r=>r&&r.confidence>=65));
+    if(!strong||!all.some(x=>x.frame&&x.frame!==strong.frame&&x.row.confidence>=35))return null;
+    return {...strong.readings[0],uncertain:true,numericRetry:true,videoEvidence:false};
+  }
   // A second rendering can corroborate a low-confidence original numeric read.
   // This is not independent evidence and never permits automatic confirmation.
   function mirroredNumericAgreement(row, original, enhanced) {
@@ -674,6 +729,65 @@ const CityImportOCR = (() => {
       startAhead(index + 1, language);
       return recognize(picture, language, false);
     }
+    async function recoverMirroredVideoLines() {
+      // Only missing values, at most 12 row crops (24 recognition passes).
+      // Run after the normal and reserve-frame passes to avoid redundant work.
+      const present=new Set(observations.flatMap(o=>o?.found.filter(r=>r.entry).map(r=>r.stat.id)||[]));
+      const groups=new Map();
+      for(const [index,observation] of observations.entries()){
+        if(observation?.lang!=='ar'||!observation.frameFingerprint)continue;
+        for(const row of observation.found){
+          if(present.has(row.stat.id)||row.score!==1||row.entry||row.bottomRetry||!row.valueBox||
+            !['split','hourly','ratio','percent','integer'].includes(row.stat.unit))continue;
+          if(!groups.has(row.stat.id))groups.set(row.stat.id,[]);
+          const group=groups.get(row.stat.id);
+          if(!group.some(x=>x.observation.frameFingerprint===observation.frameFingerprint))group.push({index,observation,row});
+        }
+      }
+      let budget=12;
+      for(const group of groups.values()){
+        if(budget<2)break;
+        if(group.length<2)continue;
+        const samples=[];
+        for(const {index,observation,row} of group){
+          if(!budget)break;
+          let picture,frame;
+          const canvases=[];
+          try{
+            ({picture}=await limited(()=>decode(files[index],signal),signal,12000));
+            frame=prepare(picture,false);
+            const bounds=mirroredLineBounds(frame,row,observation.found);
+            if(!bounds)continue;
+            for(const variant of [0,1])canvases.push(mirroredLineCanvas(frame,bounds,variant));
+            if(canvases.some(c=>!c))continue;
+            budget--;
+            if(!videoNumberWorker){metrics.workerStarts++;videoNumberWorker=await workerFor(modelsFor('en'),signal);}
+            const numeric=videoNumberWorker;
+            await limited(()=>numeric.setParameters({tessedit_pageseg_mode:'7'}),signal);
+            const readings=[];
+            for(const canvas of canvases){
+              metrics.recognitionPasses++;
+              const {data}=await limited(()=>numeric.recognize(canvas,{}, {blocks:true,text:false}),signal,45000);
+              const lines=linesIn(data);
+              readings.push(lines.length===1?mirroredLineCandidate(row,lines[0]):null);
+            }
+            samples.push({frame:observation.frameFingerprint,readings,observation});
+          }catch{await stopVideoNumberWorker();checkAbort(signal);break;}
+          finally{
+            for(const canvas of canvases)if(canvas)canvas.width=canvas.height=0;
+            if(frame)frame.canvas.width=frame.canvas.height=0;
+            picture?.close?.();
+          }
+        }
+        // Do not infer agreement from an incomplete attempt at the group.
+        if(samples.length!==group.length)continue;
+        const value=mirroredLineConsensus(samples);
+        if(value){
+          const target=samples.find(sample=>sample.readings.some(r=>r&&CitySmartImport.sameValue(r.entry,value.entry)));
+          target.observation.found.push(value);
+        }
+      }
+    }
     async function recheckReadings() {
       const reviews = new Map(CitySmartImport.combine(observations)
         .filter(row => row.review).map(row => [row.stat.id, row]));
@@ -844,7 +958,7 @@ const CityImportOCR = (() => {
       await stopAhead();
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
-      if(videoMode)recoverMirroredRatioConsensus(observations);
+      if(videoMode){recoverMirroredRatioConsensus(observations);await recoverMirroredVideoLines();}
       const rows = videoMode ? CitySmartImport.combineVideo(observations) : CitySmartImport.combine(observations);
       const reliable = new Set(rows.filter(row => !row.review).map(row => row.stat.id));
       for (const image of observations.filter(Boolean)) {
@@ -859,5 +973,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus});
+  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();

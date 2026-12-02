@@ -566,3 +566,30 @@ test('masked ratio consensus requires two distinct frames and no conflicting com
   check([obs('a',[a]),obs('b',[b],[],'en')],0);
   check([obs('a',[a,b])],0);
 });
+
+test('individual mirrored line recovery rejects overlap, clipped and mismapped rows',()=>{
+  const {mirroredLineBounds:bounds}=scanner([]).geometry;
+  const frame={pad:18,width:850,height:1889,yOffset:0};
+  const row={score:1,entry:null,y:(420-18)/1889,valueBox:{x1:340,labelStart:560,y0:420,y1:444}};
+  assert.deepEqual({...bounds(frame,row,[row])},{left:39,top:414,right:383,bottom:450});
+  for(const r of [{...row,bottomRetry:true},{...row,y:.7},{...row,entry:{}},{...row,score:.99},
+    {...row,valueBox:{...row.valueBox,y1:5000}},{...row,valueBox:{...row.valueBox,labelStart:50}}])assert.equal(bounds(frame,r,[r]),null);
+  assert.equal(bounds(frame,row,[row,{valueBox:{y0:430,y1:449}}]),null);
+  assert.equal(bounds({...frame,yOffset:20},row,[row]),null);
+});
+test('individual mirrored lines require complete signed values and distinct corroborating frames',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'march.capacity',unit:'split'},score:1,entry:null};
+  const line=(text,confidence)=>({confidence,words:[{text,bbox:{x0:10}}]});
+  const candidate=(raw,conf)=>api.mirroredLineCandidate(row,line(raw,conf));
+  const a=candidate('10,000 25,600+',80),b=candidate('10000+25600',70),c=candidate('10000+25600',40);
+  assert(a&&b&&c);assert.equal(a.entry.base,'10000');assert.equal(a.entry.bonus,'25600');
+  assert.equal(candidate('25600+',90),null);assert.equal(candidate('10000 25600',90),null);
+  assert.equal(candidate('10000+25600',34),null);
+  const first={frame:'a',readings:[a,b]},other={frame:'b',readings:[c,null]};
+  const result=api.mirroredLineConsensus([first,other]);
+  assert(result);assert.equal(result.uncertain,true);assert.equal(result.videoEvidence,false);
+  for(const samples of [[first],[first,{...other,frame:'a'}],[first,{...other,frame:null}],
+    [{...first,readings:[a,null]},other],[first,{...other,readings:[candidate('10000+25601',40),null]}],
+    [first,other,{frame:'c',readings:[candidate('10000+25601',40),null]}]])assert.equal(api.mirroredLineConsensus(samples),null);
+});
