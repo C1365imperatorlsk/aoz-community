@@ -33,12 +33,13 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     }
   };
   let workers = 0;
+  const terminated = [];
   const window = {Tesseract: {async createWorker(models, _oem, options) {
     assert(Array.isArray(models) && models.every(code => typeof code === 'string'));
     if (failInitialization) { options.errorHandler('fixture initialization failed'); return new Promise(() => {}); }
     if (++workers > 1 && failNewWorker) throw new Error('evidence-worker-unavailable');
     const workerId=workers;
-    return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
+    return {async setParameters() {}, async terminate() { terminated.push(workerId); }, async recognize(canvas) {
       const fixture = images[canvas.image];
       if (workerId > 1 && fixture.secondaryFailure) throw new Error('fixture secondary recognition failed');
       if (fixture.invalid || (fixture.requiredModel && models[0] !== fixture.requiredModel)) {
@@ -115,6 +116,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     });
   };
   run.geometry = vm.runInContext('CityImportOCR', context);
+  run.terminated = terminated;
   return run;
 }
 
@@ -403,4 +405,34 @@ test('separate signed percent recovery is conservative and always unchecked',()=
   const recovered=recover(unreadable,'-12.3%',29,'ru');
   assert.equal(recovered.entry.value,'-12.3');
   assert.equal(recovered.uncertain,true);
+});
+
+test('Arabic video reuses one numeric worker across frames and terminates both workers', async () => {
+  const fixtures = Array.from({length:3}, () => ({mirrored:true,
+    initial:['+24.5%','broken','8+'], values:['+24.5%','+8.125%','+9.4%']}));
+  const scan = scanner(fixtures,'ar');
+  const result = await scan([0,1,2],{nextVideoFrames:()=>[]});
+  assert.equal(result.metrics.workerStarts,2);
+  assert.equal(result.observations.length,3);
+  assert.equal(result.rejected.length,0);
+  assert.equal(result.rows.find(row=>row.stat.id==='training.speed').readings[0].entry.value,'8.125');
+  assert.equal(result.rows.find(row=>row.stat.id==='training.speed').review,true);
+  assert.deepEqual(scan.terminated.slice().sort((a,b)=>a-b),[1,2]);
+});
+test('failed Arabic video numeric pass retains prior readings and recreates the worker', async () => {
+  const fixture = {mirrored:true,initial:['+24.5%','broken','8+'],values:['+24.5%','+8.125%','+9.4%']};
+  const scan = scanner([fixture,{...fixture,secondaryFailure:true},fixture],'ar');
+  const result = await scan([0,1,2],{nextVideoFrames:()=>[]});
+  assert.equal(result.metrics.workerStarts,3);
+  assert.equal(result.rejected.length,0);
+  assert.equal(result.observations[1].found.find(row=>row.stat.id==='march.speed').entry.value,'24.5');
+  assert.equal(result.observations[2].found.find(row=>row.stat.id==='training.speed').entry.value,'8.125');
+  assert.deepEqual(scan.terminated.slice().sort((a,b)=>a-b),[1,2,3]);
+});
+test('Arabic screenshot numeric retries retain their separate worker lifecycle',async()=>{
+  const fixture={mirrored:true,initial:['+24.5%','broken','8+'],values:['+24.5%','+8.125%','+9.4%']};
+  const scan=scanner([fixture,fixture],'ar');
+  const result=await scan([0,1]);
+  assert.equal(result.rejected.length,0);
+  assert.deepEqual(scan.terminated.slice().sort((a,b)=>a-b),[1,2,3]);
 });

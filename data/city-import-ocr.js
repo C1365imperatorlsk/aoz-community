@@ -308,7 +308,12 @@ const CityImportOCR = (() => {
     if (!files.length || files.length > maxFiles || bytes > limits.batchBytes) throw new Error('ocr-batch');
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
-    let worker, activeLanguage, secondary, ahead, screenshotNumericBudget = 8;
+    let worker, activeLanguage, secondary, ahead, videoNumberWorker, screenshotNumericBudget = 8;
+    async function stopVideoNumberWorker() {
+      if (!videoNumberWorker) return;
+      const saved = videoNumberWorker; videoNumberWorker = null;
+      await saved.terminate().catch(() => {});
+    }
     let parallelEnabled = videoMode && parallelWorkers === 2;
     // A screen recording is expected to use one game language. Do not initialize
     // four unrelated OCR models for every menu, transition or blurred video frame.
@@ -337,8 +342,14 @@ const CityImportOCR = (() => {
       let numberWorker;
       try {
         // Retain the label worker so its usable readings survive a failed optional numeric pass.
-        metrics.workerStarts++;
-        numberWorker = await workerFor(modelsFor('en'), signal);
+        // A recording uses one numeric model across its frames. Retain it only
+        // for this scan, so screenshots keep their existing memory lifecycle.
+        numberWorker = videoMode ? videoNumberWorker : null;
+        if (!numberWorker) {
+          metrics.workerStarts++;
+          numberWorker = await workerFor(modelsFor('en'), signal);
+          if (videoMode) videoNumberWorker = numberWorker;
+        }
         metrics.recognitionPasses++;
         const {data} = await limited(() => numberWorker.recognize(crop, {}, {blocks: true, text: false}), signal, 45000);
         const lines = linesIn(data).filter(line => line.confidence >= 65);
@@ -361,11 +372,14 @@ const CityImportOCR = (() => {
           ...base.found.filter(row => !recovered.some(found => found.stat.id === row.stat.id && found.y === row.y)), ...recovered
         ]};
       } catch {
+        // A failed optional pass must not poison the next frame or discard
+        // the original label worker's observations.
+        if (videoMode) await stopVideoNumberWorker();
         checkAbort(signal);
         return base;
       } finally {
         crop.width = crop.height = 0;
-        if (numberWorker) await numberWorker.terminate().catch(() => {});
+        if (!videoMode && numberWorker) await numberWorker.terminate().catch(() => {});
       }
     }
     async function recoverScreenshotPercents(picture, observation) {
@@ -644,6 +658,7 @@ const CityImportOCR = (() => {
       return {observations, rejected, rows, ...(videoMode ? {retryError, metrics} : {})};
     } finally {
       await stopAhead();
+      await stopVideoNumberWorker();
       if (worker) await worker.terminate();
     }
   }
