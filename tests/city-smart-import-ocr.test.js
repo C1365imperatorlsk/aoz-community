@@ -748,3 +748,13 @@ test('full row video recovery checks exact label and explicit signed suffix befo
   assert.equal(api.videoFullRowRecovery(percent,es+' -271.8%',91,'es'),null);
   assert.ok(api.videoFullRowBounds(.4,.33,.47));assert.equal(api.videoFullRowBounds(.4,.395,.405),null);
 });
+
+test('binary percent consensus requires two explicit matching complete reads and an existing conflict alternative',()=>{
+  const api=scanner([]).geometry,stat={id:'test',unit:'percent'};
+  const read=(text,confidence=90)=>({text,confidence});
+  const good=[read('-42.5%'),read('-42.5%',77)];
+  assert.equal(api.binaryPercentConsensus(good,stat,'pt').value,'-42.5');
+  assert.equal(api.binaryPercentConsensus(good,stat,'pt',[{unit:'percent',value:'42.5'}]),null);
+  assert.equal(api.binaryPercentConsensus(good,stat,'pt',[{unit:'percent',value:'-42.5'}]).value,'-42.5');
+  for(const bad of [[read('42.5%'),good[1]],[good[0],read('-42.6%')],[good[0],read('-42.5%',74)],[good[0]]])assert.equal(api.binaryPercentConsensus(bad,stat,'pt'),null);
+});

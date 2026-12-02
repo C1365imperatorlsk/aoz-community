@@ -456,3 +456,14 @@ assert.equal(ocr.readValue('-17 (2.5% ©)','ratio','ru',true),null);
   for(const r of twoB.found)r.numericRetry=true;
   assert.equal(ocr.combineVideo([repeated,twoA,twoB])[0].review,true);
 }
+
+// Binary crops only rank manual review options, not automatic corroboration.
+{
+ const a=evidence('march.speed','+411.7%','binary-a',72);
+ const b=evidence('march.speed','+41.7%','binary-b',72);
+ const c=evidence('march.speed','+41.7%','binary-c',76);
+ for(const image of [a,b,c])image.found.forEach(r=>{r.videoEvidence=false;r.uncertain=true;});
+ c.found.forEach(r=>{r.binaryReview=true;r.numericRetry=true;});
+ const row=ocr.combineVideo([a,a,a,b,c])[0];
+ assert.equal(row.readings[0].entry.value,'41.7');assert.equal(row.conflict,true);assert.equal(row.review,true);assert.equal(row.corroboratedFrames,0);assert.equal(row.readings.length,2);
+}

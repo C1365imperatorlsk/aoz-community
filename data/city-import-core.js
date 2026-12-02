@@ -312,8 +312,10 @@ const CitySmartImport = (() => {
             sameValue(r.entry, reading.entry))) evidence.get(reading).add(image.frameFingerprint);
         }
       }
+      const binaryReview=reading=>Number(observations.some(image=>image?.found.some(r=>r.stat.id===row.stat.id&&r.binaryReview===true&&r.uncertain&&sameValue(r.entry,reading.entry))));
       row.readings.sort((a,b) => Number(completeEntry(b.entry)) - Number(completeEntry(a.entry)) ||
         evidence.get(b).size - evidence.get(a).size ||
+        binaryReview(b)-binaryReview(a) ||
         reviewEvidence.get(b).size - reviewEvidence.get(a).size);
       const first = row.readings[0], full = completeEntry(first.entry);
       const conflict = row.readings.slice(1).some(reading => reading.entry &&
@@ -321,7 +323,7 @@ const CitySmartImport = (() => {
       row.conflict = conflict;
       row.corroboratedFrames = evidence.get(first).size;
       row.incomplete = !full;
-      row.review = !full || conflict || first.uncertain || row.corroboratedFrames < 2;
+      row.review = !full || conflict || first.uncertain || row.corroboratedFrames < 2 || Boolean(binaryReview(first)&&!row.corroboratedFrames);
     }
     return rows;
   }
