@@ -53,20 +53,23 @@ async function probeSyntheticFailure(dir){
         const decoded=path.join(dir,'probe-frame.png');
         execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss',String(pageIndex*2+.8),'-i',path.join(dir,'recording.webm'),'-frames:v','1',decoded]);
         for(const [source,input] of [['png',path.join(dir,pageIndex+'.png')],['video',decoded]]){
-          for(const region of (language==='zh'?['label','row']:['number','row'])){
+          for(const region of (language==='zh'?['label','number','row']:['number','row'])){
             const [x,w]=region==='number'?[430,280]:region==='label'?[10,410]:[10,700];
             const crop=path.join(dir,'probe-crop.png');
             execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',input,'-vf',
               'crop='+w+':65:'+x+':'+(y-42)+',scale=iw*3:ih*3:flags=lanczos,pad=iw+36:ih+36:18:18:white',
               '-frames:v','1',crop]);
             const worker=await getWorker(region==='number'?'eng':model);
-            for(const mode of ['7','13']){
+            // Compare a restricted numeric alphabet with the unrestricted
+            // English model. A whitelist can affect reported confidence.
+            const variants=region==='number'?[['7',true],['7',false],['8',false],['13',true]]:[['7',false],['13',false]];
+            for(const [mode,restricted] of variants){
               await worker.setParameters({tessedit_pageseg_mode:mode,
-                tessedit_char_whitelist:region==='number'?'0123456789+-.%,()':'',user_defined_dpi:'180'});
+                tessedit_char_whitelist:restricted?'0123456789+-.%,()':'',user_defined_dpi:'180'});
               const {data}=await worker.recognize(crop);
               // These strings originate exclusively from the public generated
               // fixture above, not from the private acceptance harness.
-              console.log('SYNTHETIC_PROBE '+JSON.stringify({language,id,pageIndex,source,region,mode,
+              console.log('SYNTHETIC_PROBE '+JSON.stringify({language,id,pageIndex,source,region,mode,restricted,
                 confidence:data.confidence,text:String(data.text||'').trim().slice(0,180)}));
             }
           }
