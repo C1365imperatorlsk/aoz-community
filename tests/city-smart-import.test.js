@@ -435,3 +435,24 @@ assert.equal(ocr.readValue('-17 (2.5% ©)','ratio','ru',true),null);
   const row=observation?.found.find(r=>r.stat.id==='production.oil');
   assert.ok(row?.uncertain);
 }
+
+// Secondary evidence changes the ordering for manual review, never acceptance.
+{
+  const signless=evidence('march.speed','41.7%','signless',96);
+  const exact=evidence('march.speed','-41.7%','signed',72);
+  exact.found.forEach(r=>{r.videoEvidence=false;r.uncertain=true;});
+  const row=ocr.combineVideo([signless,signless,exact])[0];
+  assert.equal(row.readings[0].entry.value,'-41.7');
+  assert.equal(row.corroboratedFrames,0);
+  assert.equal(row.conflict,true);assert.equal(row.review,true);
+  assert.equal(row.readings.length,2);
+  const repeated=evidence('march.speed','+11.2%','repeat-review',72);
+  const twoA=evidence('march.speed','+41.7%','a-review',72);
+  const twoB=evidence('march.speed','+41.7%','b-review',72);
+  for(const image of [repeated,twoA,twoB])image.found.forEach(r=>{r.videoEvidence=false;r.uncertain=true;});
+  const distinct=ocr.combineVideo([repeated,repeated,repeated,twoA,twoB])[0];
+  assert.equal(distinct.readings[0].entry.value,'41.7');
+  assert.equal(distinct.corroboratedFrames,0);assert.equal(distinct.review,true);
+  for(const r of twoB.found)r.numericRetry=true;
+  assert.equal(ocr.combineVideo([repeated,twoA,twoB])[0].review,true);
+}

@@ -294,17 +294,27 @@ const CitySmartImport = (() => {
       // Rank complete alternatives by distinct high-quality original-frame
       // corroboration. All alternatives remain visible; agreement is not proof.
       const evidence = new Map(row.readings.map(reading => [reading, new Set()]));
+      const reviewEvidence = new Map(row.readings.map(reading => [reading, new Set()]));
       for (const image of observations) {
         if (!image?.frameFingerprint) continue;
         for (const reading of row.readings) {
           if (!completeEntry(reading.entry)) continue;
+          // Secondary ranking only: exact, explicitly signed original readings
+          // may guide manual review even below the automatic confidence threshold.
+          // Recovery, contrast and repeated identical frames cannot inflate it.
+          if (image.found.some(r => r.stat.id === row.stat.id && r.score === 1 &&
+            r.confidence >= 65 && r.contrast !== true && !r.numericRetry && !r.bottomRetry &&
+            !r.labelOnlyRetry && (!['percent','ratio'].includes(r.stat.unit) ||
+              (typeof r.raw === 'string' && /^[+＋−–-]/u.test(r.raw.trim()))) &&
+            sameValue(r.entry, reading.entry))) reviewEvidence.get(reading).add(image.frameFingerprint);
           if (image.found.some(r => r.stat.id === row.stat.id && r.score === 1 &&
             r.confidence >= 80 && !r.uncertain && r.videoEvidence === true &&
             sameValue(r.entry, reading.entry))) evidence.get(reading).add(image.frameFingerprint);
         }
       }
       row.readings.sort((a,b) => Number(completeEntry(b.entry)) - Number(completeEntry(a.entry)) ||
-        evidence.get(b).size - evidence.get(a).size);
+        evidence.get(b).size - evidence.get(a).size ||
+        reviewEvidence.get(b).size - reviewEvidence.get(a).size);
       const first = row.readings[0], full = completeEntry(first.entry);
       const conflict = row.readings.slice(1).some(reading => reading.entry &&
         !sameValue(first.entry, reading.entry) && !(full && compatiblePartial(reading.entry, first.entry)));
