@@ -287,7 +287,41 @@ const CityImportOCR = (() => {
     const added=extra.filter(row=>!existing.has(row.stat.id)&&
       (row.entry||!original.found.some(old=>old.stat.id===row.stat.id)));
     const replaced=new Set(added.filter(row=>row.entry).map(row=>row.stat.id));
-    return {...original,found:[...original.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...added]};
+    return {...original,mirroredRatioCandidates:[...(original.mirroredRatioCandidates||[]),...(recovered.mirroredRatioCandidates||[])],
+      found:[...original.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...added]};
+  }
+  // A masked ratio read alone cannot populate the result. Multiple distinct
+  // frames must agree, with no competing complete read. All remain unchecked.
+  function mirroredRatioCandidate(row,line) {
+    if(row.stat.unit!=='ratio'||row.score!==1||row.entry||!line||
+      !Number.isFinite(line.confidence)||line.confidence<35)return null;
+    const raw=leftToRight(line.words).map(word=>word.text).join(' ').trim();
+    if(!/^[+＋\-−–]|[+＋\-−–]$/u.test(raw))return null;
+    const parsed=CitySmartImport.readValue(raw,'ratio','ar',true);
+    if(!parsed||!CitySmartImport.completeEntry(parsed.entry))return null;
+    return {...row,raw,entry:parsed.entry,confidence:line.confidence,uncertain:true,numericRetry:true,videoEvidence:false};
+  }
+  function recoverMirroredRatioConsensus(observations) {
+    const existing=new Set(),candidates=new Map();
+    for(const observation of observations){
+      if(observation?.lang!=='ar')continue;
+      for(const row of observation.found)if(row.entry)existing.add(row.stat.id);
+      for(const row of observation.mirroredRatioCandidates||[]){
+        if(!observation.frameFingerprint||row.score!==1||row.stat.unit!=='ratio'||
+          !CitySmartImport.completeEntry(row.entry)||!Number.isFinite(row.confidence)||row.confidence<35)continue;
+        if(!candidates.has(row.stat.id))candidates.set(row.stat.id,[]);
+        candidates.get(row.stat.id).push({observation,row});
+      }
+    }
+    for(const [id,items] of candidates){
+      if(existing.has(id))continue;
+      const first=items[0].row.entry;
+      if(items.some(item=>!CitySmartImport.sameValue(item.row.entry,first)))continue;
+      const strong=items.filter(item=>item.row.confidence>=65);
+      if(new Set(strong.map(item=>item.observation.frameFingerprint)).size<2)continue;
+      const best=strong.reduce((a,b)=>b.row.confidence>a.row.confidence?b:a);
+      best.observation.found.push({...best.row,uncertain:true,numericRetry:true,videoEvidence:false});
+    }
   }
   // A second rendering can corroborate a low-confidence original numeric read.
   // This is not independent evidence and never permits automatic confirmation.
@@ -475,12 +509,21 @@ const CityImportOCR = (() => {
           const value=CitySmartImport.readValue(leftToRight(original.words).map(w=>w.text).join(' '),row.stat.unit,'ar',true);
           return value&&CitySmartImport.completeEntry(value.entry)?[{row,original}]:[];
         });
-        if(agreementTargets.length){
+        const ratioTargets=videoMode?pending.filter(row=>row.stat.unit==='ratio'&&!recovered.some(found=>found.stat.id===row.stat.id)):[];
+        const ratioCandidates=[];
+        if(agreementTargets.length||ratioTargets.length){
           try {
             if(mirroredGreenMask(crop)){
               metrics.recognitionPasses++;
               const {data:second}=await limited(()=>numberWorker.recognize(crop,{}, {blocks:true,text:false}),signal,45000);
               const enhanced=linesIn(second);
+              for(const row of ratioTargets){
+                const candidate=mirroredRatioCandidate(row,uniqueLine(enhanced,row));
+                const original=mirroredRatioCandidate(row,uniqueLine(allLines,row));
+                if(candidate)ratioCandidates.push(candidate);
+                // A parseable conflicting original is retained as a veto, not a new primary value.
+                if(original)ratioCandidates.push({...original,confidence:Math.min(original.confidence,64)});
+              }
               for(const {row,original} of agreementTargets){
                 const value=mirroredNumericAgreement(row,original,uniqueLine(enhanced,row));
                 if(value)recovered.push(value);
@@ -488,8 +531,8 @@ const CityImportOCR = (() => {
             }
           } catch {if(videoMode)await stopVideoNumberWorker();checkAbort(signal);}
         }
-        if (!recovered.length) return base;
-        return {...base, found: [
+        if (!recovered.length&&!ratioCandidates.length) return base;
+        return {...base,mirroredRatioCandidates:[...(base.mirroredRatioCandidates||[]),...ratioCandidates], found: [
           ...base.found.filter(row => !recovered.some(found => found.stat.id === row.stat.id && found.y === row.y)), ...recovered
         ]};
       } catch {
@@ -801,6 +844,7 @@ const CityImportOCR = (() => {
       await stopAhead();
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
+      if(videoMode)recoverMirroredRatioConsensus(observations);
       const rows = videoMode ? CitySmartImport.combineVideo(observations) : CitySmartImport.combine(observations);
       const reliable = new Set(rows.filter(row => !row.review).map(row => row.stat.id));
       for (const image of observations.filter(Boolean)) {
@@ -815,5 +859,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement});
+  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus});
 })();

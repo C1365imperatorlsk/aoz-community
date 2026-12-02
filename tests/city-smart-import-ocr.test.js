@@ -528,3 +528,41 @@ test('contrast-only title recovery still rejects another screen and ambiguous la
     assert.equal(result.rows.length,0);
   }
 });
+
+test('masked ratios require a complete explicitly signed read',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'troop.block',unit:'ratio'},score:1,entry:null,y:.4};
+  const line=(text,confidence)=>({confidence,words:[{text,bbox:{x0:10}}]});
+  const candidate=(text,confidence=90)=>api.mirroredRatioCandidate(row,line(text,confidence));
+  for(const raw of ['34.5 (%12.6) +','+34.5 (12.6%)','٣٤٫٥ (٪١٢٫٦) +','۳۴٫۵ (٪۱۲٫۶) +']){
+    const r=candidate(raw);assert(r);assert.equal(r.entry.value,'34.5');assert.equal(r.entry.percent,'12.6');
+    assert.equal(r.videoEvidence,false);assert.equal(r.uncertain,true);
+  }
+  for(const raw of ['34.5 (12.6%)','34.5 +','?','+34.5 (?%)'])assert.equal(candidate(raw),null);
+  assert.equal(candidate('+34.5 (12.6%)',34),null);
+  assert.equal(candidate('+34.5 (12.6%)',NaN),null);
+  assert.equal(api.mirroredRatioCandidate({...row,score:.99},line('+34.5 (12.6%)',90)),null);
+  assert.equal(api.mirroredRatioCandidate({...row,entry:{unit:'ratio',value:'1',percent:'2'}},line('+34.5 (12.6%)',90)),null);
+});
+test('masked ratio consensus requires two distinct frames and no conflicting complete readings',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'troop.block',unit:'ratio'},score:1,entry:null,y:.4};
+  const candidate=(text,confidence=90)=>api.mirroredRatioCandidate(row,{confidence,words:[{text,bbox:{x0:10}}]});
+  const a=candidate('+34.5 (12.6%)'),b=candidate('34.5 (%12.6) +',65),bad=candidate('+34.6 (12.6%)',40);
+  const obs=(frameFingerprint,c,found=[{...row}],lang='ar')=>({lang,frameFingerprint,mirroredRatioCandidates:c,found});
+  function check(items,expected){
+    api.recoverMirroredRatioConsensus(items);
+    const rows=items.flatMap(o=>o.found).filter(r=>r.entry);
+    assert.equal(rows.length,expected);return rows;
+  }
+  const [chosen]=check([obs('a',[a]),obs('b',[b])],1);
+  assert.equal(chosen.uncertain,true);assert.equal(chosen.videoEvidence,false);
+  check([obs('a',[a]),obs('a',[b])],0);
+  check([obs('a',[a]),obs(undefined,[b])],0);
+  check([obs('a',[a]),obs('b',[{...b,confidence:64}])],0);
+  check([obs('a',[a]),obs('b',[b]),obs('c',[bad])],0);
+  const [kept]=check([obs('a',[a]),obs('b',[b]),obs('c',[],[{...row,entry:bad.entry}])],1);
+  assert.equal(kept.entry.value,'34.6');
+  check([obs('a',[a]),obs('b',[b],[],'en')],0);
+  check([obs('a',[a,b])],0);
+});
