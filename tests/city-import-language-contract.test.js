@@ -81,3 +81,24 @@ test('all languages and all stat formats use the same dictionary for screenshots
   }
   console.log('Shared dictionary and value roundtrip: '+values+' stats across '+languages.length+' languages');
 });
+
+test('Eastern Arabic and Persian written numerals roundtrip all six stat formats',()=>{
+  const cases=[
+    ['integer','+235','+٢٣٥'],
+    ['percent','-42.75%','−٤٢٫٧٥٪'],
+    ['split','9+116','٩+١١٦'],
+    ['ratio','+43 (9.5%)','+٤٣ (٩٫٥٪)'],
+    ['hourly','300/h+67.75/h','٣٠٠/ساعة+٦٧٫٧٥/ساعة'],
+    ['interval','+2/90s','+٢/٩٠ ث']
+  ];
+  const persian=s=>s.replace(/[٠-٩]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c.charCodeAt(0)-1632]);
+  for(const [unit,western,eastern] of cases){
+    const expected=plain(core.readValue(western,unit,'en').entry);
+    for(const raw of [eastern,persian(eastern)]){
+      assert.deepEqual(plain(core.readValue(raw,unit,'ar').entry),expected);
+      assert.deepEqual(plain(core.readValue(core.format(expected,'ar'),unit,'ar').entry),expected);
+    }
+  }
+  // The test covers text normalization, not pixel recognition or new Persian labels.
+  assert.equal(core.readValue('+١٬٢٣٪','percent','ar',true),null);
+});

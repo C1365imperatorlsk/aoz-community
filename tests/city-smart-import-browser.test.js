@@ -7,7 +7,10 @@ assert(['chromium', 'webkit'].includes(engine));
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 
-const langs = ['ru', 'en', 'es', 'vi', 'ar', 'zh', 'hr', 'it', 'pt'];
+// A newly added application language must automatically enter the browser matrix.
+const fs = require('node:fs'), vm = require('node:vm');
+const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const langs = vm.runInNewContext(html.match(/const hubSupportedLanguages=(\[[^\]]+\]);/)[1]);
 const storageKey = 'aozMyCity_v1';
 const videoStub = `const CityVideoImport = {limits:{bytes:150*1024*1024}, async importDetails(file,options){\n  if(file.name==='bad.mp4') throw Error('video-duration');\n  if(file.name==='cancel.mp4') { await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true})); }\n  options.onProgress({phase:'sample',done:1,total:2});\n  options.onProgress({phase:'ocr',done:1,total:2});\n  const s=CityImportDetails; const obs=CitySmartImport.observation([{label:s.title.en,value:'',header:true},{label:s.stats.find(x=>x.id==='march.speed').labels.en,value:'-32.5%',confidence:98},{label:s.stats.find(x=>x.id==='hospital.capacity').labels.en,value:'+999',confidence:98}]);\n  const rows=CitySmartImport.combineVideo([obs]);\n  return {rows,observations:[obs],rejected:[{index:0}],video:{missingIds:s.stats.filter(x=>x.id!=='march.speed').map(x=>x.id),truncated:false},retryError:false};\n}};`;
 const ocrStub = `const CityImportOCR = {
@@ -37,7 +40,7 @@ const ocrStub = `const CityImportOCR = {
   const origin = 'http://127.0.0.1:' + port;
   const browser = await ({chromium, webkit})[engine].launch();
   const errors = [];
-  let screens = 0;
+  let screens = 0, videoScreens = 0;
   try {
     await new Promise(resolve => setTimeout(resolve, 700));
     for (const lang of langs) {
@@ -61,13 +64,16 @@ const ocrStub = `const CityImportOCR = {
       await rows.nth(1).waitFor();
       assert.equal(await rows.count(), 2);
       const attrs = await page.evaluate(() => ({
+        language: lang(),
+        expectedDirection: CityImportDetails.profile(lang()).direction,
         dir: document.documentElement.dir || 'ltr',
         choose: document.querySelector('[data-city-ocr-choose]').textContent,
         skipped: document.querySelector('.cpSmartOutput .warn').textContent,
         count: document.querySelector('.cpSmartStatus').textContent,
         expected: cityImportWords[lang()]
       }));
-      assert.equal(attrs.dir, lang === 'ar' ? 'rtl' : 'ltr');
+      assert.equal(attrs.language, lang);
+      assert.equal(attrs.dir, attrs.expectedDirection);
       assert.equal(attrs.choose, attrs.expected.choose);
       assert(attrs.skipped.includes(attrs.expected.ignored.split('{n}')[0]));
       assert(attrs.count.includes(attrs.expected.counts.split('{n}')[0]));
@@ -142,6 +148,15 @@ const ocrStub = `const CityImportOCR = {
       assert.equal(await videoRow.locator('[data-city-ocr-include]').isChecked(),false);
       const partial=page.locator('[data-city-ocr-stat="hospital.capacity"]');
       await partial.waitFor();
+      for (const width of [320, 360, 390, 480, 600]) {
+        await page.setViewportSize({width,height:800});
+        const over = await page.evaluate(() => {
+          const section = document.querySelector('.cpSmart');
+          return section.scrollWidth > section.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1;
+        });
+        assert(!over, lang + ' video ' + width);
+        videoScreens++;
+      }
       await partial.locator('[data-city-ocr-include]').check();
       assert.equal(await save.isDisabled(),true);
       await partial.locator('[data-city-ocr-include]').uncheck();
@@ -157,7 +172,7 @@ const ocrStub = `const CityImportOCR = {
       await context.close();
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({engine, uiLanguages: langs.length, mobileScreens: screens, ocrInput: 'controlled'}));
+    console.log(JSON.stringify({engine, uiLanguages: langs.length, mobileScreens: screens, videoScreens, ocrInput: 'controlled'}));
   } finally {
     await browser.close();
     server.kill();
