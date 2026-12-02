@@ -52,11 +52,44 @@ const CitySmartImport = (() => {
   const numeric = "[+-]?\\s*\\d[\\d.,٬ '’]*";
   const hours = String.raw`(?:\/\s*(?:h(?:r|ora|our|od)?|ч(?:ас)?|g(?:iờ)?|س(?:اعة)?|小時|小时|sat|ora)|每小時|每小时)`;
   const seconds = String.raw`(?:s(?:ec(?:ond|ondo|undo)?)?|сек(?:унд[ыа]?)?|ث(?:انية)?|秒|giây)?\.?`;
+  // OCR may return the visual, rather than logical, order of an RTL value.
+  // Reorder only complete, explicit patterns; never invent a digit or a sign.
+  function mirroredNumericText(text, unit, lang) {
+    let m;
+    if (unit === 'percent') {
+      m = text.match(/^%\s*(\d[\d.,٬]*)\s*([+-])$/u);
+      if (m) return m[2] + m[1] + '%';
+    } else if (unit === 'integer' || unit === 'split') {
+      if (unit === 'split') {
+        m = text.match(/^(\d[\d.,٬]*)\s+(\d[\d.,٬]*)\s*([+-])$/u);
+        if (m) {
+          // Do not split an ambiguous thousands group into base and bonus.
+          if (decimal(m[1] + ' ' + m[2], lang, true) !== null) return null;
+          return m[1] + m[3] + m[2];
+        }
+      }
+      m = text.match(/^(\d[\d.,٬]*)\s*([+-])$/u);
+      if (m) return m[2] + m[1];
+    } else if (unit === 'ratio') {
+      m = text.match(/^(\d[\d.,٬]*)\s*\(\s*%\s*(\d[\d.,٬]*)\s*\)\s*([+-])$/u);
+      if (m) return m[3] + m[1] + ' (' + m[2] + '%)';
+    } else if (unit === 'hourly') {
+      m = text.match(/^(\d[\d.,٬]*)\s*\/\s*h\s+(\d[\d.,٬]*)\s*\/\s*h\s*([+-])$/iu);
+      if (m) return m[1] + '/h' + m[3] + m[2] + '/h';
+      m = text.match(/^(\d[\d.,٬]*)\s*\/\s*h\s*([+-])$/iu);
+      if (m) return m[2] + m[1] + '/h';
+    }
+    return null;
+  }
   function readValue(input, unit, lang, recognition = false) {
     if (typeof input !== 'string' || input.length > 100) return null;
     let text = digits(input).trim().replace(/\s+/g, ' ').replace(/\s+([%()])/g, '$1');
     let correction = false;
     if (recognition) {
+      if (CityImportDetails.profile(lang)?.numericAdapter === 'arabic-mirrored') {
+        const reordered = mirroredNumericText(text, unit, lang);
+        if (reordered !== null) { text = reordered; correction = true; }
+      }
       const clean = text.replace(/(?:\s*\([©®@]\)|[\s@®©|\[\]])+$/, '').trim();
       text = clean;
       if (unit === 'ratio') {

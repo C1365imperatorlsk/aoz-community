@@ -19,6 +19,144 @@ for (const malformed of ['+١٬٢٣٤٬٪', '+٬١٢٣٪', '−٬١٢٣٫٤٪', 
   assert.equal(ocr.readValue(malformed, 'percent', 'ar', true), null);
 }
 assert.equal(value('+١٢٣٬(٤٥٪)', 'ratio', 'ar'), null);
+// Visual-order RTL recognition is distinct from manual entry and remains reviewable.
+const rtlExamples = [
+  [
+    "%72.5+",
+    "percent",
+    {
+      "unit": "percent",
+      "value": "72.5"
+    }
+  ],
+  [
+    "٪٧٢٫٥−",
+    "percent",
+    {
+      "unit": "percent",
+      "value": "-72.5"
+    }
+  ],
+  [
+    "%۷۲٫۵+",
+    "percent",
+    {
+      "unit": "percent",
+      "value": "72.5"
+    }
+  ],
+  [
+    "%7٢٫۵-",
+    "percent",
+    {
+      "unit": "percent",
+      "value": "-72.5"
+    }
+  ],
+  [
+    "%١٬٢٣٤٫٥+",
+    "percent",
+    {
+      "unit": "percent",
+      "value": "1234.5"
+    }
+  ],
+  [
+    "12,345+",
+    "integer",
+    {
+      "unit": "integer",
+      "value": "12345"
+    }
+  ],
+  [
+    "٢٣٤−",
+    "integer",
+    {
+      "unit": "integer",
+      "value": "-234"
+    }
+  ],
+  [
+    "10,000 25,600+",
+    "split",
+    {
+      "unit": "split",
+      "base": "10000",
+      "bonus": "25600"
+    }
+  ],
+  [
+    "١٠ ٢٥٠٠−",
+    "split",
+    {
+      "unit": "split",
+      "base": "10",
+      "bonus": "-2500"
+    }
+  ],
+  [
+    "۲۵۰۰+",
+    "split",
+    {
+      "unit": "split",
+      "bonus": "2500"
+    }
+  ],
+  [
+    "13.2 (%4.5) -",
+    "ratio",
+    {
+      "unit": "ratio",
+      "value": "-13.2",
+      "percent": "4.5"
+    }
+  ],
+  [
+    "١٣٫٢ (٪٤٫٥) +",
+    "ratio",
+    {
+      "unit": "ratio",
+      "value": "13.2",
+      "percent": "4.5"
+    }
+  ],
+  [
+    "80/h 22.5/h+",
+    "hourly",
+    {
+      "unit": "hourly",
+      "base": "80",
+      "bonus": "22.5"
+    }
+  ],
+  [
+    "۸۰/h ۲۲٫۵/h−",
+    "hourly",
+    {
+      "unit": "hourly",
+      "base": "80",
+      "bonus": "-22.5"
+    }
+  ],
+  [
+    "٢٢٫٥/h+",
+    "hourly",
+    {
+      "unit": "hourly",
+      "bonus": "22.5"
+    }
+  ]
+];
+for (const [raw, unit, entry] of rtlExamples) {
+  const parsed = ocr.readValue(raw, unit, 'ar', true);
+  assert.deepEqual(plain(parsed?.entry), entry);
+  assert.equal(parsed.correction, true);
+  assert.equal(ocr.readValue(raw, unit, 'ar'), null);
+  for (const lang of screen.languages.filter(lang => lang !== 'ar')) assert.equal(ocr.readValue(raw, unit, lang, true), null);
+}
+for (const [raw, unit] of [["%72.5","percent"],["%72.5++","percent"],["%7.2.5+","percent"],["%١٬٢٣+","percent"],["%72.5x+","percent"],["1 234+","split"],["1 234 567+","split"],["13.2 (%4.5 -","ratio"],["80/h 22.5+","hourly"],["12.5+","integer"]]) assert.equal(ocr.readValue(raw, unit, 'ar', true), null);
+
 assert.deepEqual(value('+ 21,75%', 'percent', 'pt'), {unit: 'percent', value: '21.75'});
 assert.deepEqual(value('+1.234,75%', 'percent', 'it'), {unit: 'percent', value: '1234.75'});
 assert.deepEqual(value('+1,234.75%', 'percent'), {unit: 'percent', value: '1234.75'});
