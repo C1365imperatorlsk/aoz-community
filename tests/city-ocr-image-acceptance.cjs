@@ -28,6 +28,27 @@ const nodeModules = path.join(root, 'node_modules');
 const html = '<!doctype html><meta charset="utf-8"><script src="/data/city-import-details.js"></script><script src="/data/city-import-core.js"></script><script src="/data/city-import-ocr.js" data-local-ocr></script><script src="/data/city-video-import.js"></script><input type="file" id="fixture">';
 const mime = name => name.endsWith('.wasm') ? 'application/wasm' :
   name.endsWith('.js') ? 'application/javascript' : 'application/octet-stream';
+// Classify differences without disclosing the actual reference or OCR value.
+function differenceType(expected, actual) {
+  if (!actual) return 'missing-component';
+  if (expected === actual) return 'same';
+  if (!/^-?\d+(?:\.\d+)?$/.test(expected) || !/^-?\d+(?:\.\d+)?$/.test(actual)) return 'other';
+  if (Number(expected) === Number(actual)) return 'equivalent-number';
+  const a=expected.replace(/^-/,''),b=actual.replace(/^-/, '');
+  if(a===b&&expected.startsWith('-')!==actual.startsWith('-'))return 'sign';
+  if(a.replace('.','')===b.replace('.',''))return 'decimal-position';
+  const x=a.replace('.',''),y=b.replace('.','');
+  if(x.length===y.length&&[...x].filter((c,i)=>c!==y[i]).length===1)return 'one-digit-substitution';
+  const oneDeletion=(long,short)=>long.length===short.length+1&&
+    [...long].some((_,i)=>long.slice(0,i)+long.slice(i+1)===short);
+  if(oneDeletion(x,y))return 'one-digit-missing';
+  if(oneDeletion(y,x))return 'one-digit-extra';
+  return 'other';
+}
+for(const [expected,actual,kind] of [['-42.5','42.5','sign'],['42.5','425','decimal-position'],
+  ['42.5','43.5','one-digit-substitution'],['42.5','4.5','one-digit-missing'],
+  ['42.5','412.5','one-digit-extra'],['42.5',undefined,'missing-component'],
+  ['0','-0','equivalent-number']])assert.equal(differenceType(expected,actual),kind);
 async function main() {
   assert(allEngines[engine], 'Unsupported browser');
   assert(manifestFile, 'Pass a private screenshot manifest path');
@@ -104,7 +125,15 @@ async function main() {
         const scan = videoMode
           ? await CityVideoImport.importDetails(document.querySelector('#fixture').files[0], {preferred, signal: controller.signal, screenGate, parallelWorkers, experimentalLineRecovery})
           : await CityImportOCR.scan(files, {preferred, signal: controller.signal});
-        return {elapsedMs: Math.round(performance.now()-started), rejected: scan.rejected.length,
+        const evidence = {};
+        for (const image of scan.observations || []) for (const row of image?.found || []) {
+          const item = evidence[row.stat.id] ||= {labels:0,exact:0,values:0,originalStrong:0};
+          item.labels++;
+          if(row.score===1)item.exact++;
+          if(row.entry)item.values++;
+          if(row.videoEvidence===true)item.originalStrong++;
+        }
+        return {evidence, elapsedMs: Math.round(performance.now()-started), rejected: scan.rejected.length,
           video: scan.video, metrics: scan.metrics, retryError: scan.retryError, rows: scan.rows.map(row => ({
           id: row.stat.id, review: row.review, conflict: row.conflict,
           entries: row.readings.map(reading => reading.entry).filter(Boolean)
@@ -118,10 +147,16 @@ async function main() {
     const issues=[];
     for (const [id, value] of expected) {
       const row = rows.get(id);
-      if (!row?.entries.length) {counts.missing++;issues.push({id,kind:'missing'});}
+      if (!row?.entries.length) {counts.missing++;issues.push({id,kind:'missing',evidence:result.evidence[id]||{labels:0,exact:0,values:0,originalStrong:0}});}
       else if (!same(row.entries[0], value)) {
         counts.wrong++;
-        issues.push({id,kind:'wrong',review:row.review,matchingAlternative:row.entries.some(entry=>same(entry,value))});
+        const primary=row.entries[0];
+        const differences=Object.fromEntries(['value','base','bonus','percent','seconds']
+          .filter(key=>value[key]!==undefined&&value[key]!==primary[key])
+          .map(key=>[key,differenceType(value[key],primary[key])]));
+        issues.push({id,kind:'wrong',review:row.review,matchingAlternative:row.entries.some(entry=>same(entry,value)),
+          differences,matchingOtherReference:expected.some(([otherId,other])=>otherId!==id&&same(primary,other)),
+          evidence:result.evidence[id]});
         if (!row.review) counts.wrongAuto++;
         if (row.entries.some(entry => same(entry, value))) counts.alternatives++;
       } else {
