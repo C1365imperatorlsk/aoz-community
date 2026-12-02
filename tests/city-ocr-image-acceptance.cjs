@@ -95,14 +95,14 @@ async function main() {
     const page = await browserContext.newPage();
     await page.goto(origin);
     if (videoPath) await page.locator('#fixture').setInputFiles(videoPath);
-    const result = await page.evaluate(async ({pictures, preferred, videoMode, screenGate, parallelWorkers}) => {
+    const result = await page.evaluate(async ({pictures, preferred, videoMode, screenGate, parallelWorkers, experimentalLineRecovery}) => {
       const files = pictures.map(p => new File([Uint8Array.from(atob(p.bytes), c => c.charCodeAt(0))], p.name));
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 360000);
       try {
         const started = performance.now();
         const scan = videoMode
-          ? await CityVideoImport.importDetails(document.querySelector('#fixture').files[0], {preferred, signal: controller.signal, screenGate, parallelWorkers})
+          ? await CityVideoImport.importDetails(document.querySelector('#fixture').files[0], {preferred, signal: controller.signal, screenGate, parallelWorkers, experimentalLineRecovery})
           : await CityImportOCR.scan(files, {preferred, signal: controller.signal});
         return {elapsedMs: Math.round(performance.now()-started), rejected: scan.rejected.length,
           video: scan.video, metrics: scan.metrics, retryError: scan.retryError, rows: scan.rows.map(row => ({
@@ -110,7 +110,7 @@ async function main() {
           entries: row.readings.map(reading => reading.entry).filter(Boolean)
         }))};
       } finally { clearTimeout(timer); }
-    }, {pictures, preferred: manifest.language, videoMode, screenGate: process.env.AOZ_SCREEN_GATE !== '0', parallelWorkers: process.env.AOZ_PARALLEL_WORKERS === '2' ? 2 : 1});
+    }, {pictures, preferred: manifest.language, videoMode, screenGate: process.env.AOZ_SCREEN_GATE !== '0', parallelWorkers: process.env.AOZ_PARALLEL_WORKERS === '2' ? 2 : 1, experimentalLineRecovery: process.env.AOZ_EXPERIMENTAL_LINE_RECOVERY === '1'});
     const rows = new Map(result.rows.map(row => [row.id, row]));
     const counts = {correct: 0, reviewCorrect: 0, wrong: 0, wrongAuto: 0, missing: 0, alternatives: 0, unexpected: 0};
     for (const [id, value] of expected) {

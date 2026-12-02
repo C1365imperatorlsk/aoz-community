@@ -7,7 +7,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 // Supply OCR engine output so these cases exercise the browser scan and reconciliation deterministically.
-function scanner(images, preferred = 'en', {failNewWorker = false, bundled = true, failInitialization = false} = {}) {
+function scanner(images, preferred = 'en', {failNewWorker = false, bundled = true, failInitialization = false, instrumentLineRecovery = false} = {}) {
   const document = {
     currentScript: {src: 'https://example.test/data/city-import-ocr.js', hasAttribute: () => bundled},
     head: {append: tag => tag.onload()},
@@ -39,6 +39,7 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
       return canvas;
     }
   };
+  let lineRecoveryCalls = 0;
   let workers = 0;
   const terminated = [];
   const window = {Tesseract: {async createWorker(models, _oem, options) {
@@ -119,7 +120,12 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
   const context = vm.createContext({document, window, URL, Blob, DOMException, setTimeout, clearTimeout, crypto: webcrypto,
     createImageBitmap: async blob => {const image=new Uint8Array(await blob.arrayBuffer())[41];return {width:100,height:images[image]?.splitLabels?220:100,image};}});
   for (const file of ['city-import-details.js', 'city-import-core.js', 'city-import-ocr.js']) {
-    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'), context);
+    let source=fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8');
+    if(instrumentLineRecovery&&file==='city-import-ocr.js'){
+      source=source.replace('async function recoverMirroredVideoLines() {','async function recoverMirroredVideoLines() { recordLineRecovery(); return;');
+      context.recordLineRecovery=()=>{lineRecoveryCalls++;};
+    }
+    vm.runInContext(source, context);
   }
   const run = (indices, options = {}) => {
     const makeFile = index => {
@@ -132,11 +138,13 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     return vm.runInContext('CityImportOCR.scan', context)(indices.map(makeFile), {
       preferred, signal: options.signal || new AbortController().signal,
       parallelWorkers: options.parallelWorkers,
+      experimentalLineRecovery: options.experimentalLineRecovery,
       ...(options.nextVideoFrames ? {nextVideoFrames: state => options.nextVideoFrames(state, makeFile)} : {})
     });
   };
   run.geometry = vm.runInContext('CityImportOCR', context);
   run.terminated = terminated;
+  run.lineRecoveryCalls=()=>lineRecoveryCalls;
   return run;
 }
 
@@ -592,4 +600,19 @@ test('individual mirrored lines require complete signed values and distinct corr
   for(const samples of [[first],[first,{...other,frame:'a'}],[first,{...other,frame:null}],
     [{...first,readings:[a,null]},other],[first,{...other,readings:[candidate('10000+25601',40),null]}],
     [first,other,{frame:'c',readings:[candidate('10000+25601',40),null]}]])assert.equal(api.mirroredLineConsensus(samples),null);
+});
+
+test('experimental line recovery is opt-in, not enabled by ordinary video or screenshots',async()=>{
+  // Instrument only the dispatch seam. Recovery itself is covered by geometry
+  // and consensus tests; no real images or model initialization are required.
+  const source=fs.readFileSync(path.join(__dirname,'../data/city-import-ocr.js'),'utf8');
+  const match='async function recoverMirroredVideoLines() {';
+  assert.ok(source.includes(match));
+  const fixture={mirrored:true,initial:['+24.5%','+8.125%','+9.4%'],values:['+24.5%','+8.125%','+9.4%']};
+  for(const [video,option,expected] of [[true,undefined,0],[true,false,0],[true,'true',0],[true,true,1],[false,true,0]]){
+    const scan=scanner([fixture],'ar',{instrumentLineRecovery:true});
+    const result=await scan([0],{experimentalLineRecovery:option,...(video?{nextVideoFrames:()=>[]}: {})});
+    assert.equal(scan.lineRecoveryCalls(),expected);
+    assert.equal(result.rows.length,3);
+  }
 });

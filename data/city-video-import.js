@@ -208,7 +208,7 @@ const CityVideoImport = (function createVideoImport(){
     return Number.isFinite(memory)&&memory>=8&&Number.isFinite(cores)&&cores>=8&&
       frames>=4&&pixels>0&&pixels<=1500000&&bytes>0&&bytes<=40*1024*1024?2:1;
   }
-  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1,device=typeof navigator==='undefined'?undefined:navigator}={}){
+  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1,experimentalLineRecovery=false,device=typeof navigator==='undefined'?undefined:navigator}={}){
     // Use the same recognition worker across initial and reserve frames.
     const budget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
     // Reserve room inside the existing hard cap for coverage-driven retries.
@@ -219,7 +219,7 @@ const CityVideoImport = (function createVideoImport(){
     let reserveUsed=0,deferredUsed=0;
     const selectedWorkers=chooseWorkers({requested:parallelWorkers,device,preferred,frames:initialCount,pixels:first.width*first.height,bytes:file.size});
     const result=await CityImportOCR.scan(first.frames.map(frame=>frame.blob),{
-      signal,preferred,game,parallelWorkers:selectedWorkers,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
+      signal,preferred,game,parallelWorkers:selectedWorkers,experimentalLineRecovery:experimentalLineRecovery===true,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
       async nextVideoFrames({rows,observations,remaining}){
         if(!remainingBudget)return [];
         const count=Math.min(2,remainingBudget,remaining);

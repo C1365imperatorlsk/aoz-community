@@ -483,7 +483,7 @@ const CityImportOCR = (() => {
       throw error;
     }
   }
-  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}, nextVideoFrames, parallelWorkers = 1} = {}) {
+  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}, nextVideoFrames, parallelWorkers = 1, experimentalLineRecovery = false} = {}) {
     const videoMode = typeof nextVideoFrames === 'function';
     const maxFiles = videoMode ? 24 : limits.files;
     files = [...files];
@@ -958,7 +958,12 @@ const CityImportOCR = (() => {
       await stopAhead();
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
-      if(videoMode){recoverMirroredRatioConsensus(observations);await recoverMirroredVideoLines();}
+      if(videoMode){
+        recoverMirroredRatioConsensus(observations);
+        // Opt-in only: the additional row OCR had no accuracy gain in the
+        // current acceptance comparison. Keep it available for controlled tests.
+        if(experimentalLineRecovery===true)await recoverMirroredVideoLines();
+      }
       const rows = videoMode ? CitySmartImport.combineVideo(observations) : CitySmartImport.combine(observations);
       const reliable = new Set(rows.filter(row => !row.review).map(row => row.stat.id));
       for (const image of observations.filter(Boolean)) {
