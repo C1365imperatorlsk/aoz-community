@@ -221,6 +221,42 @@ const CityImportOCR = (() => {
     }
     return rows;
   }
+  // An explicit sign read from a separate crop can resolve a signless value,
+  // but never replace a different magnitude or an already explicit signed value.
+  function signedPercentRecovery(row, raw, confidence, lang) {
+    if (row.stat.unit !== 'percent' || row.score !== 1 || !row.uncertain ||
+        !Number.isFinite(confidence) || confidence < 20 || typeof raw !== 'string' ||
+        !/^[+−-]\s*\d+(?:[.,]\d+)?\s*%$/.test(raw.trim())) return null;
+    const parsed = CitySmartImport.readValue(raw.trim(), 'percent', lang);
+    if (!parsed) return null;
+    if (row.entry && (/^[+−-]/.test(row.raw.trim()) ||
+        row.entry.value.replace(/^-/,'') !== parsed.entry.value.replace(/^-/,'') )) return null;
+    return {...row, originalRaw: row.raw, raw: raw.trim(), entry: parsed.entry,
+      confidence, uncertain: true, numericRetry: true};
+  }
+  function percentCrop(image, y, nextY) {
+    const x = Math.floor(image.width * .63), top = Math.max(0, Math.floor(image.height * (y - .005)));
+    const end = Math.min(1, y + .022, nextY - .004), bottom = Math.ceil(image.height * end);
+    if (bottom <= top || image.width <= x || end - y < .012) return null;
+    const crop = document.createElement('canvas'), scale = Math.min(3, 1300 / (image.width - x)), pad = 18;
+    crop.width = Math.round((image.width - x) * scale) + 2 * pad;
+    crop.height = Math.round((bottom - top) * scale) + 2 * pad;
+    const ctx = crop.getContext('2d', {willReadFrequently: true});
+    if (!ctx) { crop.width = crop.height = 0; return null; }
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, crop.width, crop.height);
+    ctx.drawImage(image, x, top, image.width-x, bottom-top, pad, pad, crop.width-2*pad, crop.height-2*pad);
+    // Isolate the green numeric text; other colour schemes keep the original reading.
+    const pixels = ctx.getImageData(0,0,crop.width,crop.height), d = pixels.data;
+    let ink = 0;
+    for (let k=0;k<d.length;k+=4) {
+      const value = Math.max(0,255-Math.max(0,d[k+1]-Math.max(d[k],d[k+2])-7)*12);
+      if (value < 160) ink++;
+      d[k]=d[k+1]=d[k+2]=value;
+    }
+    if (ink < 15) { crop.width=crop.height=0; return null; }
+    ctx.putImageData(pixels,0,0);
+    return crop;
+  }
   function limited(start, signal, waitMs = 30000) {
     checkAbort(signal);
     return new Promise((resolve, reject) => {
@@ -275,7 +311,7 @@ const CityImportOCR = (() => {
     if (!files.length || files.length > maxFiles || bytes > limits.batchBytes) throw new Error('ocr-batch');
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
-    let worker, activeLanguage, secondary, ahead;
+    let worker, activeLanguage, secondary, ahead, screenshotNumericBudget = 8;
     let parallelEnabled = videoMode && parallelWorkers === 2;
     // A screen recording is expected to use one game language. Do not initialize
     // four unrelated OCR models for every menu, transition or blurred video frame.
@@ -334,6 +370,35 @@ const CityImportOCR = (() => {
         crop.width = crop.height = 0;
         if (numberWorker) await numberWorker.terminate().catch(() => {});
       }
+    }
+    async function recoverScreenshotPercents(picture, observation) {
+      if (videoMode || observation.lang !== 'ru' || !screenshotNumericBudget || picture.height <= picture.width*1.6) return;
+      const candidates = observation.found.filter(row => row.stat.unit === 'percent' && row.score === 1 &&
+        row.uncertain && Number.isFinite(row.y) && row.y > .091 && row.y < 1 &&
+        (!row.entry || !/^[+−-]/.test(row.raw.trim()))).slice(0, Math.min(4,screenshotNumericBudget));
+      if (!candidates.length) return;
+      let numberWorker;
+      try {
+        for (const row of candidates) {
+          const nextY = Math.min(1,...observation.found.filter(other => other.y > row.y+.008).map(other=>other.y));
+          const crop = percentCrop(picture,row.y,nextY);
+          if (!crop) continue;
+          try {
+            screenshotNumericBudget--;
+            if (!numberWorker) {
+              numberWorker = await workerFor(modelsFor('en'),signal);
+              await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789+-.%,',user_defined_dpi:'180'}),signal);
+            }
+            const {data} = await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
+            const recovered = signedPercentRecovery(row,data.text,data.confidence,observation.lang);
+            if (recovered) {
+              Object.assign(row,recovered);
+              observation.unresolved=observation.unresolved.filter(y=>Math.abs(y-row.y)>=.014);
+            }
+          } finally { crop.width=crop.height=0; }
+        }
+      } catch { checkAbort(signal); }
+      finally { if (numberWorker) await numberWorker.terminate().catch(()=>{}); }
     }
     async function recognize(image, language, contrast, hint) {
       if (activeLanguage !== language) {
@@ -540,18 +605,22 @@ const CityImportOCR = (() => {
                 {...best, unresolved: [.91, .98], bottomRetry: true});
               if (bottom?.screen === best.screen && bottom.lang === best.lang) {
                 for (const row of bottom.found) {
-                  if (!row.entry || row.score !== 1 || row.y < .865 || row.y > 1 ||
+                  if (row.score !== 1 || row.y < .865 || row.y > 1 ||
                       best.found.some(item => item.entry &&
                         (item.stat.id === row.stat.id || Math.abs(item.y - row.y) < .012))) continue;
+                  // Keep a verified unreadable percent label for a separate numeric crop.
+                  if (!row.entry && (videoMode || best.lang !== 'ru' || row.stat.unit !== 'percent')) continue;
                   const existing = best.found.find(item => item.stat.id === row.stat.id && !item.entry);
                   const recovered = {...row, uncertain: true, bottomRetry: true};
                   if (existing) Object.assign(existing, recovered);
                   else best.found.push(recovered);
-                  best.unresolved = best.unresolved.filter(y => Math.abs(row.y - y) >= .014);
+                  if (row.entry) best.unresolved = best.unresolved.filter(y => Math.abs(row.y - y) >= .014);
+                  else if (!best.unresolved.some(y => Math.abs(row.y-y)<.014)) best.unresolved.push(row.y);
                 }
               }
             } catch { checkAbort(signal); }
           }
+          if (best) await recoverScreenshotPercents(picture,best);
           if (!best) rejected.push({index, reason: 'screen'});
           else {
             recognitionLanguages[index] = activeLanguage;
@@ -581,5 +650,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine});
+  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery});
 })();

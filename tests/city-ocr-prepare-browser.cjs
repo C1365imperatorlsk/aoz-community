@@ -12,7 +12,7 @@ async function main(){
     await page.setContent('<html></html>');
     const instrumented=source
       .replace("const vendor = new URL('../assets/city-import-ocr/', script.src).href;","const vendor = 'https://example.invalid/';")
-      .replace('return Object.freeze({limits, scan, focusBands, mapBandLine});','return Object.freeze({prepare});');
+      .replace('return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery});','return Object.freeze({prepare});');
     assert.notEqual(instrumented,source);
     await page.addScriptTag({content:instrumented});
     const result=await page.evaluate(()=>{

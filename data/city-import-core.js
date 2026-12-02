@@ -59,6 +59,10 @@ const CitySmartImport = (() => {
     if (recognition) {
       const clean = text.replace(/(?:\s*\([©®@]\)|[\s@®©|\[\]])+$/, '').trim();
       text = clean;
+      if (unit === 'ratio') {
+        const repaired = text.replace(/(\d\s*%\))\s*[©®@]\s*\)?\s*$/u, '$1');
+        if (repaired !== text) { text = repaired; correction = true; }
+      }
       // OCR can mix Latin and Cyrillic glyphs in the Russian seconds suffix.
       // Only normalize the exact suffix after a numeric interval; never edit digits.
       if (unit === 'interval' && lang === 'ru') {

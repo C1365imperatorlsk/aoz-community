@@ -193,3 +193,11 @@ for(const raw of ['+1/170cek.','+1/170сeк.','+1/170ceк']) {
 }
 assert.equal(ocr.readValue('+1/170xyz','interval','ru',true),null);
 assert.equal(ocr.readValue('+1/170сек.','interval','ru',true).correction,false);
+
+for(const raw of ['-17 (2.5%) ©)','-17 (2.5%) ®)','-17 (2.5%) @)']) {
+  const parsed=ocr.readValue(raw,'ratio','ru',true);
+  assert.deepEqual(plain(parsed.entry),{unit:'ratio',value:'-17',percent:'2.5'});
+  assert.equal(parsed.correction,true);
+  assert.equal(ocr.readValue(raw,'ratio','ru'),null);
+}
+assert.equal(ocr.readValue('-17 (2.5% ©)','ratio','ru',true),null);

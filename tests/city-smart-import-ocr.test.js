@@ -388,3 +388,19 @@ test('parallel option does not change screenshot mode or the Arabic numeric-work
   const ar=await scanner([{mirrored:true,initial:['+24.5%','+8.125%','+9.4%'],values:['+24.5%','+8.125%','+9.4%']}],'ar')([0,0,0],{parallelWorkers:2,nextVideoFrames:()=>[]});
   assert.equal(ar.metrics.prefetchedFrames,0);
 });
+
+test('separate signed percent recovery is conservative and always unchecked',()=>{
+  const recover=scanner([]).geometry.signedPercentRecovery;
+  const row={stat:{unit:'percent'},score:1,uncertain:true,raw:'123.4%',entry:{unit:'percent',value:'123.4'}};
+  const fixed=recover(row,'-123.4%',88,'ru');
+  assert.equal(fixed.entry.value,'-123.4');
+  assert.equal(fixed.uncertain,true);
+  assert.equal(fixed.numericRetry,true);
+  assert.equal(fixed.originalRaw,row.raw);
+  for(const [input,value,confidence] of [[row,'-123.5%',88],[row,'123.4%',88],[row,'-123.4%',19],[{...row,score:.95},'-123.4%',88],[{...row,uncertain:false},'-123.4%',88],[{...row,raw:'+123.4%'},'-123.4%',88]])
+    assert.equal(recover(input,value,confidence,'ru'),null);
+  const unreadable={...row,entry:null,raw:'-12 3%'};
+  const recovered=recover(unreadable,'-12.3%',29,'ru');
+  assert.equal(recovered.entry.value,'-12.3');
+  assert.equal(recovered.uncertain,true);
+});
