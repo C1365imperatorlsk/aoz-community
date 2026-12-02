@@ -284,7 +284,7 @@ const cityImportWords = (() => {
 })();
 
 const cityVideoWords = (() => {
-  const keys = 'choose hint start extracting reading ignored missing partial conflict size failed'.split(' ');
+  const keys = 'choose hint start extracting reading ignored missing partial conflict size failed beta arabicBetaHint arabicBetaReview'.split(' ');
   const rows = {
   "ru": [
     "Выбрать видео",
@@ -297,7 +297,10 @@ const cityVideoWords = (() => {
     "Часть записи не обработана. Проверьте результат.",
     "Разные значения на кадрах",
     "Выберите видео до 60 секунд, 150 МиБ и 4 Мп.",
-    "Не удалось обработать видео. Попробуйте другой файл или скриншоты."
+    "Не удалось обработать видео. Попробуйте другой файл или скриншоты.",
+    "БЕТА",
+    "Импорт видео на арабском языке пока работает в бета-режиме: возможны пропуски и ошибки.",
+    "Распознано арабское видео (бета). Проверьте и подтвердите каждое значение вручную."
   ],
   "en": [
     "Choose video",
@@ -310,7 +313,10 @@ const cityVideoWords = (() => {
     "Part of the recording could not be processed. Review the result.",
     "Frames show different values",
     "Choose a video up to 60 seconds, 150 MiB and 4 MP.",
-    "Could not process video. Try another file or screenshots."
+    "Could not process video. Try another file or screenshots.",
+    "BETA",
+    "Arabic video import is in beta: some values may be missing or incorrect.",
+    "Arabic video detected (beta). Review and confirm every value manually."
   ],
   "es": [
     "Elegir vídeo",
@@ -323,7 +329,10 @@ const cityVideoWords = (() => {
     "No se pudo procesar parte de la grabación. Revisa el resultado.",
     "Los fotogramas muestran valores distintos",
     "Elige un vídeo de hasta 60 segundos, 150 MiB y 4 MP.",
-    "No se pudo procesar el vídeo. Prueba otro archivo o capturas."
+    "No se pudo procesar el vídeo. Prueba otro archivo o capturas.",
+    "BETA",
+    "La importación de vídeo en árabe está en beta: puede haber valores omitidos o incorrectos.",
+    "Vídeo en árabe detectado (beta). Revisa y confirma cada valor manualmente."
   ],
   "vi": [
     "Chọn video",
@@ -336,7 +345,10 @@ const cityVideoWords = (() => {
     "Không thể xử lý một phần bản ghi. Hãy kiểm tra kết quả.",
     "Các khung hình có giá trị khác nhau",
     "Chọn video tối đa 60 giây, 150 MiB và 4 MP.",
-    "Không thể xử lý video. Hãy thử tệp khác hoặc ảnh chụp màn hình."
+    "Không thể xử lý video. Hãy thử tệp khác hoặc ảnh chụp màn hình.",
+    "BETA",
+    "Nhập video tiếng Ả Rập đang ở giai đoạn thử nghiệm: có thể thiếu hoặc sai giá trị.",
+    "Đã nhận dạng video tiếng Ả Rập (thử nghiệm). Hãy kiểm tra và xác nhận từng giá trị."
   ],
   "ar": [
     "اختيار فيديو",
@@ -349,7 +361,10 @@ const cityVideoWords = (() => {
     "تعذرت معالجة جزء من التسجيل. راجع النتيجة.",
     "تعرض الإطارات قيماً مختلفة",
     "اختر فيديو حتى 60 ثانية و150 ميبيبايت و4 ميغابكسل.",
-    "تعذرت معالجة الفيديو. جرّب ملفاً آخر أو لقطات الشاشة."
+    "تعذرت معالجة الفيديو. جرّب ملفاً آخر أو لقطات الشاشة.",
+    "بيتا",
+    "استيراد الفيديو باللغة العربية في المرحلة التجريبية؛ قد تكون بعض القيم مفقودة أو غير صحيحة.",
+    "تم التعرف على فيديو باللغة العربية (بيتا). راجع كل قيمة وأكدها يدوياً."
   ],
   "zh": [
     "選擇影片",
@@ -362,7 +377,10 @@ const cityVideoWords = (() => {
     "部分錄影無法處理，請檢查結果。",
     "影格顯示不同數值",
     "請選擇不超過 60 秒、150 MiB、400 萬像素的影片。",
-    "無法處理影片，請嘗試其他檔案或螢幕截圖。"
+    "無法處理影片，請嘗試其他檔案或螢幕截圖。",
+    "測試版",
+    "阿拉伯語影片匯入仍處於測試階段，部分數值可能遺漏或不正確。",
+    "已辨識阿拉伯語影片（測試版）。請逐項檢查並手動確認數值。"
   ],
   "hr": [
     "Odaberi video",
@@ -375,7 +393,10 @@ const cityVideoWords = (() => {
     "Dio snimke nije obrađen. Provjeri rezultat.",
     "Kadrovi prikazuju različite vrijednosti",
     "Odaberi video do 60 sekundi, 150 MiB i 4 MP.",
-    "Video nije moguće obraditi. Pokušaj s drugom datotekom ili snimkama zaslona."
+    "Video nije moguće obraditi. Pokušaj s drugom datotekom ili snimkama zaslona.",
+    "BETA",
+    "Uvoz videozapisa na arapskom jeziku je u beta fazi: neke vrijednosti mogu nedostajati ili biti netočne.",
+    "Prepoznat je videozapis na arapskom (beta). Ručno provjeri i potvrdi svaku vrijednost."
   ],
   "it": [
     "Scegli video",
@@ -388,7 +409,10 @@ const cityVideoWords = (() => {
     "Una parte della registrazione non è stata elaborata. Controlla il risultato.",
     "I fotogrammi mostrano valori diversi",
     "Scegli un video fino a 60 secondi, 150 MiB e 4 MP.",
-    "Impossibile elaborare il video. Prova un altro file o schermate."
+    "Impossibile elaborare il video. Prova un altro file o schermate.",
+    "BETA",
+    "L’importazione di video in arabo è in beta: alcuni valori potrebbero mancare o essere errati.",
+    "Rilevato video in arabo (beta). Controlla e conferma manualmente ogni valore."
   ],
   "pt": [
     "Escolher vídeo",
@@ -401,7 +425,10 @@ const cityVideoWords = (() => {
     "Parte da gravação não foi processada. Revise o resultado.",
     "Os quadros mostram valores diferentes",
     "Escolha um vídeo de até 60 segundos, 150 MiB e 4 MP.",
-    "Não foi possível processar o vídeo. Tente outro arquivo ou capturas de tela."
+    "Não foi possível processar o vídeo. Tente outro arquivo ou capturas de tela.",
+    "BETA",
+    "A importação de vídeos em árabe está em beta: alguns valores podem estar ausentes ou incorretos.",
+    "Vídeo em árabe detectado (beta). Revise e confirme manualmente cada valor."
   ]
 };
   return Object.freeze(Object.fromEntries(Object.entries(rows).map(([lang,values]) => {

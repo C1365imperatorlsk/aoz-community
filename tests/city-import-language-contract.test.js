@@ -39,6 +39,7 @@ test('app languages, shared OCR profiles, dictionaries and both import interface
     assert.ok(['ltr','rtl'].includes(p.direction));
     assert.ok(p.units.length===2&&p.units.every(x=>typeof x==='string'&&x.trim()));
     assert.ok(typeof p.parallelAllowed==='boolean');
+    for(const key of ['beta','arabicBetaHint','arabicBetaReview'])assert.ok(videoWords[lang][key]?.trim(),lang+' '+key);
     for(const table of [words,videoWords]){
       assert.deepEqual(keys(table[lang]),keys(table.en));
       for(const key of keys(table.en)){

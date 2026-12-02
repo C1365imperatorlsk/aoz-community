@@ -12,7 +12,7 @@ const fs = require('node:fs'), vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const langs = vm.runInNewContext(html.match(/const hubSupportedLanguages=(\[[^\]]+\]);/)[1]);
 const storageKey = 'aozMyCity_v1';
-const videoStub = `const CityVideoImport = {limits:{bytes:150*1024*1024}, async importDetails(file,options){\n  if(file.name==='bad.mp4') throw Error('video-duration');\n  if(file.name==='cancel.mp4') { await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true})); }\n  options.onProgress({phase:'sample',done:1,total:2});\n  options.onProgress({phase:'ocr',done:1,total:2});\n  const s=CityImportDetails; const obs=CitySmartImport.observation([{label:s.title.en,value:'',header:true},{label:s.stats.find(x=>x.id==='march.speed').labels.en,value:'-32.5%',confidence:98},{label:s.stats.find(x=>x.id==='hospital.capacity').labels.en,value:'+999',confidence:98}]);\n  const rows=CitySmartImport.combineVideo([obs]);\n  return {rows,observations:[obs],rejected:[{index:0}],video:{missingIds:s.stats.filter(x=>x.id!=='march.speed').map(x=>x.id),truncated:false},retryError:false};\n}};`;
+const videoStub = `const CityVideoImport = {limits:{bytes:150*1024*1024}, async importDetails(file,options){\n  if(file.name==='bad.mp4') throw Error('video-duration');\n  if(file.name==='cancel.mp4') { await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true})); }\n  options.onProgress({phase:'sample',done:1,total:2});\n  options.onProgress({phase:'ocr',done:1,total:2});\n  const s=CityImportDetails; const code=file.name==='arabic.mp4'?'ar':'en'; const obs=CitySmartImport.observation([{label:s.title[code],value:'',header:true},{label:s.stats.find(x=>x.id==='march.speed').labels[code],value:'-32.5%',confidence:98},{label:s.stats.find(x=>x.id==='hospital.capacity').labels[code],value:'+999',confidence:98}],code);\n  const rows=CitySmartImport.combineVideo([obs]);\n  if(code==='ar')rows.forEach(row=>row.review=false);\n  return {rows,observations:[obs],rejected:[{index:0}],video:{missingIds:s.stats.filter(x=>x.id!=='march.speed').map(x=>x.id),truncated:false},retryError:false};\n}};`;
 const ocrStub = `const CityImportOCR = {
   limits: {files: 8, fileBytes: 1e7, batchBytes: 4e7},
   async scan(files) {
@@ -52,11 +52,25 @@ const ocrStub = `const CityImportOCR = {
         if (url.pathname === '/data/city-import-ocr.js') return route.fulfill({body: ocrStub, contentType: 'text/javascript'});
         return route.continue();
       });
-      await context.addInitScript(lang => localStorage.setItem('aozHubManualLang', lang), lang);
+      await context.addInitScript(lang => {localStorage.setItem('aozHubManualLang', lang);localStorage.setItem('aoz.tactical.home.v1',JSON.stringify({pins:['city']}));}, lang);
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(origin + '/index.html');
-      await page.evaluate(() => { window.aozFinishSplash?.(); hubShow('city'); });
+      await page.evaluate(() => {window.aozFinishSplash?.();hubShow('home');});
+      const beta=await page.evaluate(()=>cityVideoWords[lang()].beta);
+      const tileBadge=page.locator('.at-tile [data-city-beta="tile"]:visible').first();
+      const navBadge=page.locator('.at-nav [data-city-beta="nav"]');
+      await tileBadge.waitFor();await navBadge.waitFor();
+      assert.equal(await tileBadge.textContent(),beta);
+      assert.equal(await navBadge.textContent(),beta);
+      for(const badge of [tileBadge,navBadge]){
+        const fits=await badge.evaluate(el=>{
+          const a=el.getBoundingClientRect(),b=el.closest('button').getBoundingClientRect();
+          return a.width>0&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1;
+        });
+        assert(fits,lang+' beta badge bounds');
+      }
+      await page.evaluate(() => hubShow('city'));
       const selector = page.locator('[data-city-screenshot]');
       const screenshot = name => ({name, mimeType: 'image/png', buffer: Buffer.from(name)});
       await selector.setInputFiles([screenshot('left.png'), screenshot('right.png'), screenshot('invalid.txt')]);
@@ -145,6 +159,7 @@ const ocrStub = `const CityImportOCR = {
       await videoSelector.setInputFiles(clip('good.mp4'));
       const videoRow=page.locator('[data-city-ocr-stat="march.speed"]');
       await videoRow.waitFor();
+      assert.equal(await page.locator('[data-city-arabic-beta]').count(),0);
       assert.equal(await videoRow.locator('[data-city-ocr-include]').isChecked(),false);
       const partial=page.locator('[data-city-ocr-stat="hospital.capacity"]');
       await partial.waitFor();
@@ -169,6 +184,13 @@ const ocrStub = `const CityImportOCR = {
       assert.deepEqual(afterVideo.profiles.global.systems.details.stats['production.oil'],beforeVideo.profiles.global.systems.details.stats['production.oil']);
       assert.equal(afterVideo.profiles.global.systems.details.stats['hospital.capacity'],undefined);
       assert.deepEqual(afterVideo.profiles.v3,beforeVideo.profiles.v3);
+      await videoSelector.setInputFiles(clip('arabic.mp4'));
+      await page.locator('[data-city-arabic-beta]').waitFor();
+      assert.equal(await page.locator('[data-city-arabic-beta]').textContent(),videoWords.arabicBetaReview);
+      assert.equal(await videoRow.locator('[data-city-ocr-include]').isChecked(),false);
+      assert.equal(await partial.locator('[data-city-ocr-include]').isChecked(),false);
+      assert.equal(await save.isDisabled(),true);
+      assert.deepEqual(await saved(),afterVideo);
       await context.close();
     }
     assert.deepEqual(errors, []);

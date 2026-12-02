@@ -55,3 +55,15 @@
 #hubCity .cpCloudDiff{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.875rem}
 #hubCity .cpCloudDiff th,#hubCity .cpCloudDiff td{padding:.45rem .35rem;border-block-end:1px solid #3d5367;text-align:start;vertical-align:top;overflow-wrap:anywhere}
 #hubCity .cpCloudDiff th:first-child{width:40%}
+
+/* Compact beta marker on the city tile and its bottom-navigation icon. */
+.cityBetaBadge{display:inline-block;box-sizing:border-box;flex:none;width:max-content;max-width:100%;padding:2px 4px;border:1px solid #9e773e;border-radius:4px;background:#493820;color:#ffe0a1;font-size:9px;font-weight:750;line-height:1;white-space:nowrap;letter-spacing:0;pointer-events:none}
+.cityBetaIcon{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;width:max-content}
+.cityBetaIcon svg{flex:none}
+.hubtile.cityBetaTile{position:relative;padding-block-start:20px}
+.cityBetaTile>.cityBetaBadge{position:absolute;inset-block-start:4px;inset-inline-end:5px}
+.at-nav button.cityBetaNav{position:relative;padding-block-start:13px}
+.at-nav.at-market-nav button.cityBetaNav{padding-block-start:13px}
+.at-nav .cityBetaNav>.cityBetaBadge{position:absolute;inset-block-start:0;inset-inline-end:1px;padding:1px 2px;font-size:8px;line-height:1;z-index:1}
+#hubCity .cpVideoBetaHint{color:#e5c893;overflow-wrap:anywhere}
+#hubCity .cpVideoBetaReview{border-inline-start:3px solid #bc934e;padding-inline-start:8px;overflow-wrap:anywhere}

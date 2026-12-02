@@ -21,7 +21,7 @@ const CityImportUI = (() => {
     chooseVideo.dataset.cityVideoChoose = '';
     actions.append(choose, chooseVideo);
     section.append(node('h3', '', w.title), node('p', 'cpHint', w.hint),
-      node('p', 'cpHint', vw.hint), file, video, actions, status, output);
+      node('p', 'cpHint', vw.hint), node('p', 'cpHint cpVideoBetaHint', vw.arabicBetaHint), file, video, actions, status, output);
     function setDisabled(disabled) { choose.disabled = chooseVideo.disabled = disabled; }
     const videoText = (key, args = {}) => vw[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
     function stop() { controller?.abort(); controller = null; }
@@ -67,16 +67,22 @@ const CityImportUI = (() => {
       if (result.rows.length) { reviewing = true; output.replaceChildren(); }
       else restore();
       const isVideo = Boolean(result.video);
+      const sources = [...new Set(result.observations.filter(Boolean).map(image => image.lang))];
+      const arabicVideoBeta = isVideo && sources.includes('ar');
       const validRows = result.rows.filter(row => isVideo ? CitySmartImport.completeEntry(row.readings[0]?.entry) : row.readings.some(reading => reading.entry));
       const certainCount = validRows.length;
       say('counts', {n: fmt(certainCount)});
       if (result.rejected.length) output.append(node('p', 'warn', isVideo ? videoText('ignored', {n: fmt(result.rejected.length)}) : text('ignored', {n: fmt(result.rejected.length)})));
       if (isVideo) {
+        if (arabicVideoBeta) {
+          const warning = node('p', 'warn cpVideoBetaReview', vw.arabicBetaReview);
+          warning.dataset.cityArabicBeta = '';
+          output.append(warning);
+        }
         if (result.video.missingIds.length) output.append(node('p', 'warn', videoText('missing', {n: fmt(result.video.missingIds.length)})));
         if (result.video.truncated || result.retryError) output.append(node('p', 'warn', vw.partial));
       } else if (result.observations.some(image => image?.unmatched)) output.append(node('p', 'warn', w.partial));
       if (!result.rows.length) return;
-      const sources = [...new Set(result.observations.filter(Boolean).map(image => image.lang))];
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
       source.append(node('bdi', '', screen.title[lang] + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
@@ -109,7 +115,8 @@ const CityImportUI = (() => {
         group.open = true;
         group.append(node('summary', '', names[lang] + ' · ' + fmt(rows.length)));
         for (const row of rows) {
-          const {stat, conflict, review} = row, reading = row.readings[0];
+          const {stat, conflict} = row, reading = row.readings[0];
+          const review = row.review || arabicVideoBeta;
           const box = node('fieldset', review ? 'cpSmartRow cpSmartReviewRow' : 'cpSmartRow');
           box.dataset.cityOcrStat = stat.id;
           const legend = node('legend', '', stat.labels[lang]); box.append(legend);
