@@ -189,7 +189,8 @@ const CityImportOCR = (() => {
       if (top === null) continue;
       const header = top < pad + height * .091;
       const xRatio = word => (word.bbox.x0 - pad) / width;
-      const numeric = word => /^[+＋\-−–(%٪\p{Nd}]/u.test(word.text);
+      // OCR may include whitespace inside the first word of a numeric box.
+      const numeric = word => /^[+＋\-−–(%٪\p{Nd}]/u.test(word.text.trimStart());
       // OCR order can follow RTL reading order. Use the edge of the row and keep numeric components together.
       const ordered = leftToRight(words);
       const right = ordered.findIndex(w => xRatio(w) >= .59 && numeric(w));

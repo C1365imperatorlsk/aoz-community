@@ -616,3 +616,18 @@ test('experimental line recovery is opt-in, not enabled by ordinary video or scr
     assert.equal(result.rows.length,3);
   }
 });
+
+test('numeric column tolerates leading OCR whitespace without changing sign or digits',async()=>{
+  for(const raw of [' -24.5%','\t+24.5%','\u00a0−24.5%']){
+    const expected=raw.includes('+')?'24.5':'-24.5';
+    for(const options of [{},{nextVideoFrames:()=>[]}]){
+      const result=await scanner([{normal:raw,enhanced:raw}])([0],options);
+      assert.equal(result.rejected.length,0);
+      assert.equal(result.rows.length,1);
+      assert.equal(result.rows[0].stat.id,'march.speed');
+      assert.equal(result.rows[0].readings[0].entry.value,expected);
+    }
+  }
+  const invalid=await scanner([{normal:' X24.5%',enhanced:' X24.5%'}])([0]);
+  assert.equal(invalid.rows.length,0);
+});

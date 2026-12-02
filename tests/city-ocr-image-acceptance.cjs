@@ -113,11 +113,15 @@ async function main() {
     }, {pictures, preferred: manifest.language, videoMode, screenGate: process.env.AOZ_SCREEN_GATE !== '0', parallelWorkers: process.env.AOZ_PARALLEL_WORKERS === '2' ? 2 : 1, experimentalLineRecovery: process.env.AOZ_EXPERIMENTAL_LINE_RECOVERY === '1'});
     const rows = new Map(result.rows.map(row => [row.id, row]));
     const counts = {correct: 0, reviewCorrect: 0, wrong: 0, wrongAuto: 0, missing: 0, alternatives: 0, unexpected: 0};
+    // Only public characteristic IDs and failure categories are reported.
+    // Never log raw OCR text, expected values, or recognized player values.
+    const issues=[];
     for (const [id, value] of expected) {
       const row = rows.get(id);
-      if (!row?.entries.length) counts.missing++;
+      if (!row?.entries.length) {counts.missing++;issues.push({id,kind:'missing'});}
       else if (!same(row.entries[0], value)) {
         counts.wrong++;
+        issues.push({id,kind:'wrong',review:row.review,matchingAlternative:row.entries.some(entry=>same(entry,value))});
         if (!row.review) counts.wrongAuto++;
         if (row.entries.some(entry => same(entry, value))) counts.alternatives++;
       } else {
@@ -127,11 +131,12 @@ async function main() {
     }
     const ids = new Set(expected.map(([id]) => id));
     for (const row of result.rows) if (!ids.has(row.id) && row.entries.length) {
-      counts.unexpected++; if (!row.review) counts.wrongAuto++;
+      counts.unexpected++;issues.push({id:row.id,kind:'unexpected',review:row.review}); if (!row.review) counts.wrongAuto++;
     }
     console.log(JSON.stringify({engine, language: manifest.language, expected: expected.length,
       mode: videoMode ? 'video' : 'screenshots', screenshots: pictures.length, rejected: result.rejected,
       elapsedMs: result.elapsedMs, video: result.video, metrics: result.metrics, retryError: result.retryError, ...counts}));
+    if (issues.length) console.log('OCR_ISSUES '+JSON.stringify(issues));
     assert.equal(counts.wrongAuto, 0, 'Incorrect automatically confirmed readings');
     assert.equal(counts.wrong, 0, 'Incorrect primary OCR readings');
     assert.equal(counts.missing, 0, 'Missing OCR readings');
