@@ -647,7 +647,7 @@ const androidOldRender=iosRender;iosRender=()=>{androidOldRender();androidRender
 
 // First-party daily aggregate counters: no visitor IDs or individual event records.
 for(const [k,v] of Object.entries({"ru":["Считаем общие действия и приблизительное число уникальных посетителей без идентификаторов. Можно отключить в любой момент.","Учитывать использование функций"],"en":["We count total actions and estimated unique visitors without identifiers. You can turn this off anytime.","Count feature usage"],"es":["Contamos acciones totales y visitantes únicos estimados sin identificadores. Puedes desactivarlo en cualquier momento.","Contar el uso de funciones"],"vi":["Đếm tổng lượt thao tác và ước tính khách duy nhất, không dùng mã định danh. Có thể tắt bất cứ lúc nào.","Đếm lượt dùng tính năng"],"ar":["نحسب إجمالي الإجراءات ونقدّر الزوار الفريدين دون معرفات. يمكن الإيقاف في أي وقت.","احتساب استخدام الميزات"],"zh":["統計總操作次數及估算不重複訪客，不使用識別碼。可隨時關閉。","統計功能使用次數"],"hr":["Brojimo ukupne radnje i procijenjene jedinstvene posjetitelje bez identifikatora. Možete isključiti bilo kada.","Broji uporabu funkcija"],"it":["Contiamo azioni totali e visitatori unici stimati senza identificatori. Puoi disattivarlo in ogni momento.","Conta l'uso delle funzioni"],"pt":["Contamos ações totais e visitantes únicos estimados sem identificadores. Você pode desativar isso a qualquer momento.","Contabilizar o uso de recursos"]})){hubCopy[k].analyticsDesc=v[0];hubCopy[k].analyticsLabel=v[1]}
-const hubBuildVersion='0.8.3-rc.1';
+const hubBuildVersion='0.8.3-beta.1';
 const analyticsRelease=hubBuildVersion.split('-')[0],analyticsConsentKey='aozHubAnalyticsConsent_v2',analyticsIdKey='aozHubAnalyticsId';
 function analyticsGet(k){try{return localStorage.getItem(k)}catch{return null}}
 function analyticsSet(k,v){try{localStorage.setItem(k,v)}catch{}}
@@ -1103,7 +1103,8 @@ try{(() => {
   $('hubBuild').before(root);
   for(const [code,words] of Object.entries(cityProfileWords))hubCopy[code].city=words.title;
   const live=location.origin==='https://c1365imperatorlsk.github.io'&&location.pathname.startsWith('/aoz-community/');
-  const syncConfig=live?{endpoint:'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-city-sync'}:window.AOZ_CITY_SYNC_CONFIG;
+  // Public beta uses the existing local profile and backups. Cloud sync remains test-only until real Telegram acceptance.
+  const syncConfig=live?undefined:window.AOZ_CITY_SYNC_CONFIG;
   const cloudRequest=typeof syncConfig?.endpoint==='string'&&syncConfig.endpoint?CityProfileSync.request(syncConfig.endpoint):undefined;
   const city=CityProfileUI.install({root,meta:db.names,table:gameDB(),engines:{cityPlan,floors},lang,
     buildingName:name,resourceNames:()=>[...s().resources,s().badges],fmt,
