@@ -22,6 +22,60 @@ const expected=Object.fromEntries(Object.entries(examples).map(([id,raw])=>{
   return [id,parser.format(entry,language)];
 }));
 const rows=Object.entries(expected).map(([id,value])=>({label:details.stats.find(s=>s.id===id).labels[language],value}));
+// Isolated probe of generated public pixels only. Never accepts a player
+// manifest, arbitrary path, or external screenshot. Runs only after a failed
+// full acceptance case and must not turn that failure into a pass.
+async function probeSyntheticFailure(dir){
+  const id={ru:'steadfastness.increase',es:'troop.mid.enemyDefenseReduction',
+    pt:'troop.mid.enemyDefenseReduction',zh:'biochemical.trainingSpeed'}[language];
+  if(!id||!full)return;
+  const index=details.stats.findIndex(stat=>stat.id===id);
+  if(index<0)return;
+  const {createWorker}=require('tesseract.js');
+  const workers=new Map();
+  const getWorker=async model=>{
+    if(!workers.has(model)){
+      const langPath=path.join(root,'node_modules','@tesseract.js-data',model,'4.0.0_best_int');
+      workers.set(model,await createWorker(model,1,{langPath,cacheMethod:'none'}));
+    }
+    return workers.get(model);
+  };
+  const model=details.profile(language).model;
+  console.log('SYNTHETIC_PROBE_TARGET '+JSON.stringify({language,id,expected:expected[id]}));
+  try{
+    let pageIndex=0;
+    for(let start=0;start<rows.length;start+=8){
+      pageIndex++;
+      if(index>=start&&index<start+12){
+        const y=185+(index-start)*110;
+        // Compare the original generated PNG with a decoded video frame at
+        // the same stationary page. No reference data from a player is used.
+        const decoded=path.join(dir,'probe-frame.png');
+        execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss',String(pageIndex*2+.8),'-i',path.join(dir,'recording.webm'),'-frames:v','1',decoded]);
+        for(const [source,input] of [['png',path.join(dir,pageIndex+'.png')],['video',decoded]]){
+          for(const region of (language==='zh'?['label','row']:['number','row'])){
+            const [x,w]=region==='number'?[430,280]:region==='label'?[10,410]:[10,700];
+            const crop=path.join(dir,'probe-crop.png');
+            execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',input,'-vf',
+              'crop='+w+':65:'+x+':'+(y-42)+',scale=iw*3:ih*3:flags=lanczos,pad=iw+36:ih+36:18:18:white',
+              '-frames:v','1',crop]);
+            const worker=await getWorker(region==='number'?'eng':model);
+            for(const mode of ['7','13']){
+              await worker.setParameters({tessedit_pageseg_mode:mode,
+                tessedit_char_whitelist:region==='number'?'0123456789+-.%,()':'',user_defined_dpi:'180'});
+              const {data}=await worker.recognize(crop);
+              // These strings originate exclusively from the public generated
+              // fixture above, not from the private acceptance harness.
+              console.log('SYNTHETIC_PROBE '+JSON.stringify({language,id,pageIndex,source,region,mode,
+                confidence:data.confidence,text:String(data.text||'').trim().slice(0,180)}));
+            }
+          }
+        }
+      }
+      if(start+12>=rows.length)break;
+    }
+  }finally{for(const worker of workers.values())await worker.terminate().catch(()=>{});}
+}
 async function main(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aoz-video-synthetic-'));
   let browser;
@@ -61,7 +115,13 @@ async function main(){
     execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','concat','-safe','0','-i','concat.txt','-c:v','libvpx','-b:v','0','-crf','15','-r','10','-pix_fmt','yuv420p','recording.webm'],{cwd:dir});
     const manifest=path.join(dir,'manifest.json');
     fs.writeFileSync(manifest,JSON.stringify({language,video:'recording.webm',complete:full,expected}));
-    execFileSync(process.execPath,[path.join(__dirname,'city-ocr-image-acceptance.cjs'),manifest],{stdio:'inherit',env:{...process.env,AOZ_TEST_ENGINE:'chromium'}});
+    try{
+      execFileSync(process.execPath,[path.join(__dirname,'city-ocr-image-acceptance.cjs'),manifest],{stdio:'inherit',env:{...process.env,AOZ_TEST_ENGINE:'chromium'}});
+    }catch(error){
+      try{await probeSyntheticFailure(dir);}
+      catch(probeError){console.error('SYNTHETIC_PROBE_FAILED '+probeError.message);}
+      throw error;
+    }
   }finally{if(browser)await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
 }
 main().catch(error=>{console.error(error.message);process.exitCode=1;});
