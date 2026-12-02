@@ -5,20 +5,29 @@ const {execFileSync}=require('node:child_process');
 const {chromium}=require('playwright');
 const root=path.join(__dirname,'..');
 const context=vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(root,'data/city-import-details.js'),'utf8'),context);
+for(const file of ['city-import-details.js','city-import-core.js'])vm.runInContext(fs.readFileSync(path.join(root,'data',file),'utf8'),context);
+const parser=vm.runInContext('CitySmartImport',context);
 const details=vm.runInContext('CityImportDetails',context);
 const language=process.env.AOZ_FIXTURE_LANGUAGE||'en';
 if(!details.languages.includes(language)||details.profile(language).direction!=='ltr')throw Error('Unsupported LTR fixture language');
+const mixed=process.env.AOZ_FIXTURE_FORMATS==='mixed';
 const sampleIds=['march.speed','training.speed','troop.melee.attack','troop.melee.defense','troop.melee.hp','troop.mid.attack'];
-const expected=Object.fromEntries(sampleIds.map((id,i)=>[id,'+'+(24+i*7)+'.5%']));
-const rows=sampleIds.map(id=>({label:details.stats.find(s=>s.id===id).labels[language],value:expected[id]}));
+const examples=mixed?{'march.count':'1+7','march.crossServerCapacity':'+12345','march.speed':'-42.75%',
+  'troop.block':'+43 (9.5%)','production.oil':'300/h+67.75/h','mobility.recovery':'+2/90s'}:
+  Object.fromEntries(sampleIds.map((id,i)=>[id,'+'+(24+i*7)+'.5%']));
+const expected=Object.fromEntries(Object.entries(examples).map(([id,raw])=>{
+  const stat=details.stats.find(s=>s.id===id);
+  const entry=parser.readValue(raw,stat.unit,'en').entry;
+  return [id,parser.format(entry,language)];
+}));
+const rows=Object.entries(expected).map(([id,value])=>({label:details.stats.find(s=>s.id===id).labels[language],value}));
 async function main(){
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'aoz-video-synthetic-'));
   let browser;
   try{
     browser=await chromium.launch();
     const page=await browser.newPage();
-    const files=await page.evaluate(({rows,title})=>{
+    const files=await page.evaluate(({rows,title,mixed})=>{
       return [null,rows.slice(0,5),rows.slice(1),null].map((subset,index)=>{
         const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1600;
         const ctx=canvas.getContext('2d');ctx.fillStyle=subset?'#d7d4cb':'#233f59';ctx.fillRect(0,0,720,1600);
@@ -30,16 +39,17 @@ async function main(){
           ctx.fillStyle='#151515';
           // Keep long localized labels in the label column, without squeezing values.
           ctx.font='26px sans-serif';
-          let size=26;while(ctx.measureText(row.label).width>450&&size>16)ctx.font=(--size)+'px sans-serif';
-          ctx.fillText(row.label,28,y,450);
+          const labelWidth=mixed?360:450;
+          let size=26;while(ctx.measureText(row.label).width>labelWidth&&size>16)ctx.font=(--size)+'px sans-serif';
+          ctx.fillText(row.label,28,y,labelWidth);
           ctx.font='26px sans-serif';
-          ctx.fillStyle='#184f26';ctx.fillText(row.value,500,y);
+          ctx.fillStyle='#184f26';ctx.fillText(row.value,mixed?450:500,y,mixed?250:210);
         });else{ctx.fillStyle='#fff';ctx.fillText('Coins   987654',40,270);}
         // A tiny non-value change distinguishes two otherwise identical screenshots.
         ctx.fillStyle='#607080';ctx.fillRect(5,1550,24+index,8);
         return canvas.toDataURL('image/png').split(',')[1];
       });
-    },{rows,title:details.title[language]});
+    },{rows,title:details.title[language],mixed});
     await browser.close();browser=null;
     files.forEach((bytes,i)=>fs.writeFileSync(path.join(dir,i+'.png'),Buffer.from(bytes,'base64')));
     fs.writeFileSync(path.join(dir,'concat.txt'),files.map((_,i)=>"file '"+i+".png'\nduration 2\n").join('')+"file '3.png'\n");

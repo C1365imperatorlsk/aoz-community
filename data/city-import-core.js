@@ -100,6 +100,11 @@ const CitySmartImport = (() => {
         const repaired = text.replace(/(\d\s*%\))\s*[©®@]\s*\)?\s*$/u, '$1');
         if (repaired !== text) { text = repaired; correction = true; }
       }
+      // Chinese OCR can split the hourly unit into separate character boxes.
+      if (lang === 'zh' && unit === 'hourly') {
+        const repaired = text.replace(/(\d\s*(?:\/\s*|每\s*))小\s+([時时])/gu, '$1小$2');
+        if (repaired !== text) { text = repaired; correction = true; }
+      }
       // OCR can mix Latin and Cyrillic glyphs in the Russian seconds suffix.
       // Only normalize the exact suffix after a numeric interval; never edit digits.
       if (unit === 'interval' && CityImportDetails.profile(lang)?.repairSeconds) {

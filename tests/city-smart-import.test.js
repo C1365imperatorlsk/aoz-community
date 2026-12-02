@@ -416,3 +416,22 @@ assert.equal(ocr.readValue('-17 (2.5% ©)','ratio','ru',true),null);
     seen.set(key,stat.id);
   }
 }
+
+{
+  // OCR-only unit normalization preserves both numbers and marks the reading
+  // for review; arbitrary missing separators or malformed numbers stay invalid.
+  for (const raw of ['300/ 小 時 +67.75/ 小 時','300/小 时+67.75/小 时','300每小 時+67.75每小 時']) {
+    const result=ocr.readValue(raw,'hourly','zh',true);
+    assert.deepEqual(plain(result?.entry),{unit:'hourly',base:'300',bonus:'67.75'});
+    assert.equal(result.correction,true);
+    assert.equal(ocr.readValue(raw,'hourly','zh'),null);
+    assert.equal(ocr.readValue(raw,'hourly','en',true),null);
+  }
+  for (const raw of ['300/小 時+67..75/小 時','300小 時+67.75小 時','300/小 X 時+67.75/小 時','300/小 時+67.75'])
+    assert.equal(ocr.readValue(raw,'hourly','zh',true),null);
+  assert.equal(ocr.readValue('300/小時+67.75/小時','hourly','zh',true).correction,false);
+  const observation=ocr.observation([{label:screen.title.zh,value:'',header:true,confidence:98},
+    {label:screen.stats.find(s=>s.id==='production.oil').labels.zh,value:'300/ 小 時 +67.75/ 小 時',confidence:98}],'zh');
+  const row=observation?.found.find(r=>r.stat.id==='production.oil');
+  assert.ok(row?.uncertain);
+}
