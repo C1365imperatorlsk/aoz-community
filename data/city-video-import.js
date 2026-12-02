@@ -188,15 +188,26 @@ const CityVideoImport = (function createVideoImport(){
     }
     return out.sort((a,b)=>a-b);
   }
-  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1}={}){
+  // Browser device hints are approximate, not free-memory measurements.
+  // Unknown or constrained devices stay serial. Opt-in until device acceptance.
+  function chooseWorkers({requested=1,device,preferred='en',frames=0,pixels=0,bytes=0}={}){
+    if(preferred==='ar')return 1;
+    if(requested===2)return 2;
+    if(requested!=='auto')return 1;
+    const memory=device?.deviceMemory,cores=device?.hardwareConcurrency;
+    return Number.isFinite(memory)&&memory>=8&&Number.isFinite(cores)&&cores>=8&&
+      frames>=4&&pixels>0&&pixels<=1500000&&bytes>0&&bytes<=40*1024*1024?2:1;
+  }
+  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1,device=typeof navigator==='undefined'?undefined:navigator}={}){
     // Use the same recognition worker across initial and reserve frames.
     const first=await extract(file,{signal,mode:'scroll',screenGate,onProgress});
     const times=first.frames.map(frame=>frame.time),initialCount=times.length;
     const reserveTimes=first.reserveTimes,statIds=CityImportDetails.stats.map(stat=>stat.id);
     let remainingBudget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
     let reserveUsed=0,deferredUsed=0;
+    const selectedWorkers=chooseWorkers({requested:parallelWorkers,device,preferred,frames:initialCount,pixels:first.width*first.height,bytes:file.size});
     const result=await CityImportOCR.scan(first.frames.map(frame=>frame.blob),{
-      signal,preferred,game,parallelWorkers,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
+      signal,preferred,game,parallelWorkers:selectedWorkers,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
       async nextVideoFrames({rows,observations,remaining}){
         if(!remainingBudget)return [];
         const count=Math.min(2,remainingBudget,remaining);
@@ -219,7 +230,7 @@ const CityVideoImport = (function createVideoImport(){
     });
     const readIds=new Set(result.rows.filter(row=>CitySmartImport.completeEntry(row.readings[0]?.entry)).map(row=>row.stat.id));
     return {...result,video:{duration:first.duration,sampled:first.sampled,initialCount,reserveUsed,
-      truncated:first.truncated,gated:first.gated,candidateCount:first.candidateCount,deferredUsed,
+      truncated:first.truncated,gated:first.gated,candidateCount:first.candidateCount,deferredUsed,selectedWorkers,
       missingIds:statIds.filter(id=>!readIds.has(id)),
       reviewIds:result.rows.filter(row=>row.review).map(row=>row.stat.id),times}};
   }
@@ -286,6 +297,6 @@ const CityVideoImport = (function createVideoImport(){
         frames,reserveTimes:times.filter(t=>!extracted.has(t))};
     }finally{video.pause();video.removeAttribute('src');video.load();URL.revokeObjectURL(url);small.width=full.width=0;}
   }
-  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,importDetails,detailsLike,prioritizeSamples,fallbackTimes});
+  return Object.freeze({limits,distance,select,extract,alignScroll,selectScroll,retrySelection,planRetries,importDetails,chooseWorkers,detailsLike,prioritizeSamples,fallbackTimes});
 })();
 if(typeof module!=='undefined')module.exports=CityVideoImport;

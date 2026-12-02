@@ -67,3 +67,12 @@ test('fuzzy unreadable label is a reserve-search hint only',()=>{
   const result=api.planRetries({statIds:['a'],rows:[{stat:{id:'a'},readings:[{entry:null}],incomplete:true,review:true}],observations:[{found:[{stat:{id:'a'},entry:null,score:.89}]}],times:[10],reserveTimes:[2,9.5,10.5,18],count:2});
   assert.deepEqual(result,[9.5,10.5]);
 });
+
+test('adaptive workers require known resource hints and bounded video size',()=>{
+  const ready={requested:'auto',device:{deviceMemory:8,hardwareConcurrency:8},frames:7,pixels:1152000,bytes:25000000};
+  assert.equal(api.chooseWorkers(ready),2);
+  for(const change of [{device:undefined},{device:{deviceMemory:4,hardwareConcurrency:8}},{device:{deviceMemory:8,hardwareConcurrency:4}},{preferred:'ar'},{frames:3},{pixels:4000000},{bytes:50000000},{requested:1}])
+    assert.equal(api.chooseWorkers({...ready,...change}),1);
+  assert.equal(api.chooseWorkers({requested:2,preferred:'ar'}),1);
+  assert.equal(api.chooseWorkers({requested:2,preferred:'ru'}),2);
+});
