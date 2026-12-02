@@ -484,3 +484,31 @@ test('mirrored split pass refuses ambiguous numeric lines',async()=>{
   assert.equal(result.rows.find(row=>row.stat.id==='march.speed').readings[0].entry,null);
   assert.equal(result.rows.find(row=>row.stat.id==='training.speed').readings[0].entry.value,'8.125');
 });
+
+test('mirrored numeric agreement is limited to complete matching low-confidence reads',()=>{
+  const agree=scanner([]).geometry.mirroredNumericAgreement;
+  const line=(text,confidence)=>({confidence,words:[{text,bbox:{x0:10}}]});
+  const row={stat:{unit:'percent'},score:1,entry:null};
+  for(const [raw,other] of [['%72.5+','+72.5%'],['٪٧٢٫٥−','−۷۲٫۵٪'],['%0+','+0%']]){
+    const result=agree(row,line(raw,50),line(other,90));
+    assert.ok(result);
+    assert.equal(result.uncertain,true);
+    assert.equal(result.numericRetry,true);
+  }
+  assert.equal(agree({...row,stat:{unit:'integer'}},line('230+',40),line('+230',90)).entry.value,'230');
+  for(const [r,a,b] of [
+    [row,line('%72.5+',50),line('%72.6+',90)],
+    [row,line('%72.5+',50),line('%72.5-',90)],
+    [row,line('%72.5+',34),line('%72.5+',90)],
+    [row,line('%72.5+',65),line('%72.5+',90)],
+    [row,line('%72.5+',50),line('%72.5+',64)],
+    [row,line('%72.5+',NaN),line('%72.5+',90)],
+    [row,line('%72.5+',50),line('%72.5+',NaN)],
+    [row,line('?',50),line('%72.5+',90)],
+    [row,null,line('%72.5+',90)],
+    [{...row,score:.95},line('%72.5+',50),line('%72.5+',90)],
+    [{...row,entry:{unit:'percent',value:'19'}},line('%72.5+',50),line('%72.5+',90)],
+    [{...row,stat:{unit:'ratio'}},line('+2 (3%)',50),line('+2 (3%)',90)],
+    [{...row,stat:{unit:'split'}},line('2+',50),line('2+',90)]
+  ])assert.equal(agree(r,a,b),null);
+});

@@ -289,6 +289,32 @@ const CityImportOCR = (() => {
     const replaced=new Set(added.filter(row=>row.entry).map(row=>row.stat.id));
     return {...original,found:[...original.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...added]};
   }
+  // A second rendering can corroborate a low-confidence original numeric read.
+  // This is not independent evidence and never permits automatic confirmation.
+  function mirroredNumericAgreement(row, original, enhanced) {
+    if (!['percent','integer'].includes(row.stat.unit) || row.score !== 1 || row.entry ||
+      !original || !enhanced || !Number.isFinite(original.confidence) || !Number.isFinite(enhanced.confidence) ||
+      original.confidence < 35 || original.confidence >= 65 || enhanced.confidence < 65) return null;
+    const raw = leftToRight(original.words).map(word=>word.text).join(' ');
+    const other = leftToRight(enhanced.words).map(word=>word.text).join(' ');
+    const a=CitySmartImport.readValue(raw,row.stat.unit,'ar',true), b=CitySmartImport.readValue(other,row.stat.unit,'ar',true);
+    if(!a||!b||!CitySmartImport.completeEntry(a.entry)||!CitySmartImport.sameValue(a.entry,b.entry))return null;
+    return {...row,raw,entry:a.entry,confidence:original.confidence,numericRetry:true,uncertain:true};
+  }
+  function mirroredGreenMask(canvas) {
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    if(!context)return false;
+    const pixels=context.getImageData(0,0,canvas.width,canvas.height),d=pixels.data;
+    let ink=0;
+    for(let i=0;i<d.length;i+=4){
+      const delta=d[i+1]-Math.max(d[i],d[i+2]);
+      const v=255-Math.min(255,Math.max(0,(delta-12)*2.4));
+      if(v<160)ink++;
+      d[i]=d[i+1]=d[i+2]=v;
+    }
+    if(ink<60)return false;
+    context.putImageData(pixels,0,0);return true;
+  }
   // An explicit sign read from a separate crop can resolve a signless value,
   // but never replace a different magnitude or an already explicit signed value.
   function signedPercentRecovery(row, raw, confidence, lang) {
@@ -420,7 +446,8 @@ const CityImportOCR = (() => {
         }
         metrics.recognitionPasses++;
         const {data} = await limited(() => numberWorker.recognize(crop, {}, {blocks: true, text: false}), signal, 45000);
-        const lines = linesIn(data).filter(line => line.confidence >= 65);
+        const allLines = linesIn(data);
+        const lines = allLines.filter(line => line.confidence >= 65);
         const matches = (line, row) => {
           const {y0, y1} = row.valueBox;
           const center = (line.bbox.y0 + line.bbox.y1) / 2;
@@ -434,6 +461,32 @@ const CityImportOCR = (() => {
           const value = CitySmartImport.readValue(raw, row.stat.unit, 'ar', true);
           if (value) recovered.push({...row, raw, entry: value.entry, confidence: candidates[0].confidence,
             numericRetry: true, uncertain: true});
+        }
+        // Revisit only a complete, low-confidence original reading; the colour
+        // pass alone cannot add a number. A failed retry keeps original results.
+        const uniqueLine=(list,row)=>{
+          const candidates=list.filter(line=>matches(line,row));
+          return candidates.length===1&&anchored.found.filter(other=>matches(candidates[0],other)).length===1?candidates[0]:null;
+        };
+        const agreementTargets=pending.flatMap(row=>{
+          if(recovered.some(found=>found.stat.id===row.stat.id)||!['percent','integer'].includes(row.stat.unit))return [];
+          const original=uniqueLine(allLines,row);
+          if(!original||!Number.isFinite(original.confidence)||original.confidence<35||original.confidence>=65)return [];
+          const value=CitySmartImport.readValue(leftToRight(original.words).map(w=>w.text).join(' '),row.stat.unit,'ar',true);
+          return value&&CitySmartImport.completeEntry(value.entry)?[{row,original}]:[];
+        });
+        if(agreementTargets.length){
+          try {
+            if(mirroredGreenMask(crop)){
+              metrics.recognitionPasses++;
+              const {data:second}=await limited(()=>numberWorker.recognize(crop,{}, {blocks:true,text:false}),signal,45000);
+              const enhanced=linesIn(second);
+              for(const {row,original} of agreementTargets){
+                const value=mirroredNumericAgreement(row,original,uniqueLine(enhanced,row));
+                if(value)recovered.push(value);
+              }
+            }
+          } catch {if(videoMode)await stopVideoNumberWorker();checkAbort(signal);}
         }
         if (!recovered.length) return base;
         return {...base, found: [
@@ -748,5 +801,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery});
+  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement});
 })();
