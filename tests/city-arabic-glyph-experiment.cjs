@@ -6,8 +6,9 @@ const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const fonts=['DejaVu Sans','Noto Sans Arabic','Noto Naskh Arabic','Amiri','Noto Kufi Arabic','FreeSerif'];
 const heldOut=['DejaVu Sans Mono','Noto Sans Arabic UI','Noto Naskh Arabic UI','FreeMono'];
+const unseen=['Noto Nastaliq Urdu','Amiri Quran','DejaVu Sans Condensed','Noto Sans Arabic UI'];
 async function main(){
-  for(const font of [...fonts,...heldOut]){
+  for(const font of new Set([...fonts,...heldOut,...unseen])){
     const actual=execFileSync('fc-match',['-f','%{family}',font],{encoding:'utf8'}).split(',');
     assert(actual.includes(font),'Missing font: '+font);
   }
@@ -15,7 +16,7 @@ async function main(){
   try {
     const page=await browser.newPage();
     await page.setContent('<html></html>');
-    const cases=await page.evaluate(({fonts,heldOut})=>{
+    const cases=await page.evaluate(({fonts,heldOut,unseen})=>{
       const chars='0123456789٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹+-−.,٫٬%٪';
       const normalizeChar=c=>/[٠-٩]/.test(c)?String(c.charCodeAt(0)-1632):/[۰-۹]/.test(c)?String(c.charCodeAt(0)-1776):({'−':'-','٫':'.','٪':'%','٬':','}[c]||c);
       function raster(value,font,size=64,weight=400){
@@ -40,9 +41,9 @@ async function main(){
       }
       function build(fonts){
         const templates=[];
-        for(const font of fonts)for(const weight of [400,700]){
-          const ref=mask(raster('+٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹0123456789٫٪',font,64,weight));
-          for(const c of chars){const m=mask(raster(c,font,64,weight));if(m.r<m.l)continue;
+        for(const font of fonts)for(const weight of [400,700])for(const size of [24,36,52,64]){
+          const ref=mask(raster('+٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹0123456789٫٪',font,size,weight));
+          for(const c of chars){const m=mask(raster(c,font,size,weight));if(m.r<m.l)continue;
             const f=features({...m,t:ref.t,b:ref.b},m);templates.push({...f,raw:c,value:normalizeChar(c),font,weight});}
         }return templates;
       }
@@ -83,16 +84,28 @@ async function main(){
         const value=s.replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[+x]).replace('.','٫').replace('%','٪');
         const result=read(raster(value,font,size),templates);
         cases.push({font,size,expected:s,result,category:result?.accepted?(result.raw===s?'correct':'wrong'):'rejected'});
-      }return cases;
-    },{fonts,heldOut});
-    assert.equal(cases.length,240);
+      }
+      // Separate numbers and sizes, including font families not used for templates.
+      const validation=[];
+      for(const font of unseen)for(const size of [18,33,57])for(const s of ['+37.2%','-102.06%','+504.9%','-83.17%','+269.8%','+0.56%']){
+        const value=s.replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[+x]).replace('.','٫').replace('%','٪');
+        const result=read(raster(value,font,size),templates);
+        validation.push({font,size,expected:s,result,category:result?.accepted?(result.raw===s?'correct':'wrong'):'rejected'});
+      }
+      return {cases,validation};
+    },{fonts,heldOut,unseen});
+    const {cases:primary,validation}=cases;
+    assert.equal(primary.length,240);
+    assert.equal(validation.length,72);
     for(const font of [...fonts,...heldOut]){
-      const rows=cases.filter(x=>x.font===font),counts={correct:0,wrong:0,rejected:0};
+      const rows=primary.filter(x=>x.font===font),counts={correct:0,wrong:0,rejected:0};
       rows.forEach(x=>counts[x.category]++);
       console.log(JSON.stringify({font,heldOut:heldOut.includes(font),...counts}));
     }
-    const counts={correct:0,wrong:0,rejected:0};cases.forEach(x=>counts[x.category]++);
-    console.log(JSON.stringify({total:cases.length,...counts}));
+    for(const [set,rows] of [['primary',primary],['additional',validation]]){
+      const counts={correct:0,wrong:0,rejected:0};rows.forEach(x=>counts[x.category]++);
+      console.log(JSON.stringify({set,total:rows.length,...counts}));
+    }
     // Diagnostic only, not a release acceptance criterion. Do not train on
     // the held-out fonts or assume synthetic success transfers to gameplay.
   }finally{await browser.close();}
