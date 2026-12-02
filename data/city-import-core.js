@@ -73,6 +73,10 @@ const CitySmartImport = (() => {
     } else if (unit === 'ratio') {
       m = text.match(/^(\d[\d.,٬]*)\s*\(\s*%\s*(\d[\d.,٬]*)\s*\)\s*([+-])$/u);
       if (m) return m[3] + m[1] + ' (' + m[2] + '%)';
+    } else if (unit === 'interval') {
+      // The RTL display may place the seconds suffix before the reversed fraction.
+      m = text.match(/^([+-])\s*ث(?:انية)?\s*(\d{1,9})\s*\/\s*(\d{1,9})$/u);
+      if (m) return m[1] + m[3] + '/' + m[2] + 'ث';
     } else if (unit === 'hourly') {
       m = text.match(/^(\d[\d.,٬]*)\s*\/\s*h\s+(\d[\d.,٬]*)\s*\/\s*h\s*([+-])$/iu);
       if (m) return m[1] + '/h' + m[3] + m[2] + '/h';

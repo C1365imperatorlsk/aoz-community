@@ -178,6 +178,19 @@ assert.equal(value('9999999999999999%', 'percent'), null);
 
 const examples = {split: '9+116', integer: '+235', percent: '-42.75%', ratio: '+43 (9.5%)',
   hourly: '300/h+67.75/h', interval: '+2/90s'};
+
+// RTL seconds and alternate Arabic labels must preserve the common stat identifiers.
+for (const raw of ["+ثانية170/1","+ ثانية ١٧٠ / ١","+ث۱۷۰/۱","+ث1٧۰/1"]) {
+  const parsed = ocr.readValue(raw, 'interval', 'ar', true);
+  assert.deepEqual(plain(parsed?.entry), {unit:'interval',value:'1',seconds:'170'});
+  assert.equal(parsed.correction,true);
+  assert.equal(ocr.readValue(raw,'interval','ar'),null);
+}
+for (const raw of ["+ثانية0/1","+ثانية170/","+ثانية170/1/2","+170/1x","+ثانية170/1-","ثانية170/1"]) assert.equal(ocr.readValue(raw,'interval','ar',true),null);
+const arabicAliases = Object.entries({"march.capacity":"حد وحدات أسطول القوات","march.crossServerCapacity":"توسيع الجيش في الحرب العابرة للعوالم","march.speed":"سرعة المسيرة","training.speed":"تسريع تجنيد الجنود","biochemical.gatherSpeed":"رفع كفاءة تجميع المواد الحيوية","biochemical.gatherCapacity":"رفع الحد الأقصى لتجميع المواد الحيوية","biochemical.trainingCapacity":"زيادة سعة تجنيد وحدات الزومبي الحيوية","biochemical.marchCapacity":"زيادة سعة حملات وحدات الزومبي الحيوية","production.steel":"إنتاج الحديد","production.food":"إنتاج الغذاء","gathering.food":"زيادة جمع الغذاء","gathering.oil":"زيادة جمع النفط","gathering.steel":"زيادة جمع الحديد","gathering.mineral":"زيادة جمع المعادن","gathering.gold":"زيادة جمع الذهب","construction.speed":"زيادة سرعة البناء","research.speed":"بحث التقنيات","march.load":"الحمولة","march.zombieSpeed":"سرعة مسيرة مهاجمة الوحوش","mobility.recovery":"استعادة قوة التنقل","hospital.capacity":"زيادة الحد الأقصى للوحدات الجرحى","troop.melee.attack":"هجوم المدى القريب","troop.melee.defense":"دفاع المدى القريب","troop.melee.hp":"صحة المدى القريب","damage.melee.increase":"زيادة الضرر ضد قوات المدى القريب","damage.melee.receivedReduction":"تقليل الضرر المتلقى من قوات المدى القريب","troop.mid.attack":"هجوم المدى المتوسط","troop.mid.defense":"دفاع المدى المتوسط","troop.mid.hp":"صحة المدى المتوسط","damage.mid.increase":"زيادة الضرر ضد قوات المدى المتوسط","damage.mid.receivedReduction":"تقليل الضرر المتلقى من قوات المدى المتوسط","troop.long.attack":"هجوم المدى البعيد","troop.long.defense":"دفاع المدى البعيد","troop.long.hp":"صحة المدى البعيد","damage.long.increase":"زيادة الضرر ضد قوات المدى البعيد","damage.long.receivedReduction":"تقليل الضرر المتلقى من قوات المدى البعيد"});
+const arabicAliasRows = arabicAliases.map(([id,label]) => ({label,value:examples[screen.stats.find(s=>s.id===id).unit],confidence:95}));
+const aliasResult = ocr.observation([{label:screen.title.ar,value:'',header:true,confidence:95},...arabicAliasRows],'ar');
+for (const [id] of arabicAliases) assert.ok(aliasResult?.found.some(row=>row.stat.id===id&&row.score===1&&row.entry),id);
 const from = (id, text, lang = 'en', confidence = 95) => ({
   label: screen.stats.find(s => s.id === id).labels[lang], value: text, confidence
 });
