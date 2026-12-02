@@ -18,6 +18,8 @@ jobs:
           node-version: '22'
       - run: node --test tests/city-video-import.test.js tests/city-smart-import-ocr.test.js tests/city-smart-import.test.js
       - run: node --check tests/city-ocr-image-acceptance.cjs
+      - name: Profile storage and isolated sync regression
+        run: node --test tests/city-profile.test.js tests/city-profile-ui.test.js tests/city-profile-recovery.test.js tests/city-profile-sync.test.js tests/city-sync-edge.test.js
 
   actual-ocr:
     runs-on: ubuntu-24.04
@@ -67,4 +69,23 @@ jobs:
           AOZ_PARALLEL_WORKERS: '2'
         run: node tests/city-video-synthetic-acceptance.cjs
       - name: City import UI (nine languages, controlled OCR)
+        run: node tests/city-smart-import-browser.test.js
+
+  webkit-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned WebKit browser
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps webkit
+      - name: Verify screenshot and video UI in nine languages
+        env:
+          AOZ_TEST_ENGINE: webkit
         run: node tests/city-smart-import-browser.test.js
