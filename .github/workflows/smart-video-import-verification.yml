@@ -24,7 +24,7 @@ jobs:
 
   actual-ocr:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +73,10 @@ jobs:
         env:
           AOZ_FIXTURE_FORMATS: mixed
         run: node tests/city-video-synthetic-acceptance.cjs
+      - name: Full synthetic Details recording (all characteristics)
+        env:
+          AOZ_FIXTURE_FORMATS: full
+        run: node tests/city-video-synthetic-acceptance.cjs
       - name: City import UI (nine languages, controlled OCR)
         run: node tests/city-smart-import-browser.test.js
 
@@ -118,7 +122,7 @@ jobs:
           - language: pt
             model: por
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -153,4 +157,9 @@ jobs:
         env:
           AOZ_FIXTURE_LANGUAGE: ${{ matrix.language }}
           AOZ_FIXTURE_FORMATS: mixed
+        run: node tests/city-video-synthetic-acceptance.cjs
+      - name: Full localized synthetic Details recording
+        env:
+          AOZ_FIXTURE_LANGUAGE: ${{ matrix.language }}
+          AOZ_FIXTURE_FORMATS: full
         run: node tests/city-video-synthetic-acceptance.cjs

@@ -11,8 +11,9 @@ const details=vm.runInContext('CityImportDetails',context);
 const language=process.env.AOZ_FIXTURE_LANGUAGE||'en';
 if(!details.languages.includes(language)||details.profile(language).direction!=='ltr')throw Error('Unsupported LTR fixture language');
 const mixed=process.env.AOZ_FIXTURE_FORMATS==='mixed';
+const full=process.env.AOZ_FIXTURE_FORMATS==='full';
 const sampleIds=['march.speed','training.speed','troop.melee.attack','troop.melee.defense','troop.melee.hp','troop.mid.attack'];
-const examples=mixed?{'march.count':'1+7','march.crossServerCapacity':'+12345','march.speed':'-42.75%',
+const examples=full?Object.fromEntries(details.stats.map((s,i)=>[s.id,({split:()=>`${100+i}+${200+i}`,integer:()=>`+${1200+i*17}`,percent:()=>`${i%3===0?'-':'+'}${100+i*3}.${i%10}%`,ratio:()=>`+${20+i} (${i%40}.5%)`,hourly:()=>`${300+i}/h+${60+i}.75/h`,interval:()=>'+2/90s'})[s.unit]()])):mixed?{'march.count':'1+7','march.crossServerCapacity':'+12345','march.speed':'-42.75%',
   'troop.block':'+43 (9.5%)','production.oil':'300/h+67.75/h','mobility.recovery':'+2/90s'}:
   Object.fromEntries(sampleIds.map((id,i)=>[id,'+'+(24+i*7)+'.5%']));
 const expected=Object.fromEntries(Object.entries(examples).map(([id,raw])=>{
@@ -27,35 +28,39 @@ async function main(){
   try{
     browser=await chromium.launch();
     const page=await browser.newPage();
-    const files=await page.evaluate(({rows,title,mixed})=>{
-      return [null,rows.slice(0,5),rows.slice(1),null].map((subset,index)=>{
+    const files=await page.evaluate(({rows,title,mixed,full})=>{
+      // Overlapping stationary pages, not a claim of real scrolling acceptance.
+      const pages=[];
+      if(full){for(let i=0;i<rows.length;i+=8){pages.push(rows.slice(i,i+12));if(i+12>=rows.length)break;}}
+      else pages.push(rows.slice(0,5),rows.slice(1));
+      return [null,...pages,null].map((subset,index)=>{
         const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1600;
         const ctx=canvas.getContext('2d');ctx.fillStyle=subset?'#d7d4cb':'#233f59';ctx.fillRect(0,0,720,1600);
         ctx.fillStyle='#111';ctx.font='bold 32px sans-serif';ctx.fillText(subset?title:'Inventory',30,75);
         ctx.font='26px sans-serif';
         if(subset)subset.forEach((row,i)=>{
-          const y=180+i*170;
-          ctx.fillStyle='#c8c5ba';ctx.fillRect(0,y-42,720,80);
+          const y=full?185+i*110:180+i*170;
+          ctx.fillStyle=full&&i%2?'#d7d4cb':'#c8c5ba';ctx.fillRect(0,y-(full?40:42),720,full?85:80);
           ctx.fillStyle='#151515';
           // Keep long localized labels in the label column, without squeezing values.
           ctx.font='26px sans-serif';
-          const labelWidth=mixed?360:450;
+          const labelWidth=full?380:mixed?360:450;
           let size=26;while(ctx.measureText(row.label).width>labelWidth&&size>16)ctx.font=(--size)+'px sans-serif';
           ctx.fillText(row.label,28,y,labelWidth);
           ctx.font='26px sans-serif';
-          ctx.fillStyle='#184f26';ctx.fillText(row.value,mixed?450:500,y,mixed?250:210);
+          ctx.fillStyle='#184f26';ctx.fillText(row.value,full||mixed?450:500,y,full||mixed?250:210);
         });else{ctx.fillStyle='#fff';ctx.fillText('Coins   987654',40,270);}
         // A tiny non-value change distinguishes two otherwise identical screenshots.
         ctx.fillStyle='#607080';ctx.fillRect(5,1550,24+index,8);
         return canvas.toDataURL('image/png').split(',')[1];
       });
-    },{rows,title:details.title[language],mixed});
+    },{rows,title:details.title[language],mixed,full});
     await browser.close();browser=null;
     files.forEach((bytes,i)=>fs.writeFileSync(path.join(dir,i+'.png'),Buffer.from(bytes,'base64')));
-    fs.writeFileSync(path.join(dir,'concat.txt'),files.map((_,i)=>"file '"+i+".png'\nduration 2\n").join('')+"file '3.png'\n");
+    fs.writeFileSync(path.join(dir,'concat.txt'),files.map((_,i)=>"file '"+i+".png'\nduration 2\n").join('')+"file '"+(files.length-1)+".png'\n");
     execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','concat','-safe','0','-i','concat.txt','-c:v','libvpx','-b:v','0','-crf','15','-r','10','-pix_fmt','yuv420p','recording.webm'],{cwd:dir});
     const manifest=path.join(dir,'manifest.json');
-    fs.writeFileSync(manifest,JSON.stringify({language,video:'recording.webm',expected}));
+    fs.writeFileSync(manifest,JSON.stringify({language,video:'recording.webm',complete:full,expected}));
     execFileSync(process.execPath,[path.join(__dirname,'city-ocr-image-acceptance.cjs'),manifest],{stdio:'inherit',env:{...process.env,AOZ_TEST_ENGINE:'chromium'}});
   }finally{if(browser)await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
 }

@@ -101,3 +101,17 @@ test('an incomplete split value targets other observed frames, not just its firs
     observations:[{found:[row]},{found:[row]}],times:[2,10],reserveTimes:[0,9.5,10.5,20],count:2});
   assert.deepEqual(result,[9.5,10.5]);
 });
+
+test('scroll deduplication keeps distinct text even when global luminance matches',()=>{
+  const a={...sample(0,180),scroll:new Int16Array(13065)};
+  const b={...sample(1,180),scroll:new Int16Array(13065)};
+  // A small set of changed characters is easy to miss in the whole image.
+  for(let i=0;i<113;i++)b.scroll[100+i*3]=40;
+  assert.deepEqual(api.select([a,b]).selected.map(x=>x.time),[0,1]);
+  const repeat={...b,time:2,quality:3,scroll:b.scroll.slice()};
+  repeat.scroll[20]=13;
+  assert.deepEqual(api.select([a,b,repeat]).selected.map(x=>x.time),[0,2]);
+  const noScroll={...b,time:3,scroll:undefined};
+  assert.equal(api.select([b,noScroll]).selected.length,1);
+  assert.equal(api.select([a,b],2).selected.length,2);
+});

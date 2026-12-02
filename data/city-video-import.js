@@ -13,7 +13,11 @@ const CityVideoImport = (function createVideoImport(){
     if(!Number.isInteger(maxFrames)||maxFrames<2||maxFrames>limits.frames)throw Error('video-frame-budget');
     const unique=[];
     for(const s of samples){
-      const i=unique.findIndex(u=>same(u.signature,s.signature));
+      // A mostly unchanged light background can hide short changed labels
+      // and values. Scroll candidates also need similar local text gradients.
+      // The original non-scroll signature policy and hard frame cap stay intact.
+      const i=unique.findIndex(u=>same(u.signature,s.signature)&&
+        !(u.scroll?.length===13065&&s.scroll?.length===13065&&distance(u.scroll,s.scroll).changed>.004));
       if(i<0)unique.push(s);
       else if(s.quality>unique[i].quality)unique[i]=s;
     }
