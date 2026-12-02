@@ -539,6 +539,46 @@ const CityImportOCR = (() => {
     return {...row,originalRaw:row.raw,raw:raw.trim(),entry:parsed.entry,
       confidence,uncertain:true,numericRetry:true,videoEvidence:false};
   }
+  // Re-read one complete row with its language model. The signed suffix
+  // must belong to the exact same public dictionary label.
+  function videoFullRowRecovery(row,text,confidence,lang){
+    if(typeof text!=='string'||!Number.isFinite(confidence)||confidence<85)return null;
+    const line=text.trim();
+    if(!line||/[\r\n]/.test(line))return null;
+    const suffix=row.stat.unit==='ratio'
+      ? /([+−-]\s*\d+(?:[.,]\d+)?\s*\(\s*\d+(?:[.,]\d+)?\s*%\s*\))$/u
+      : /([+−-]\s*\d+(?:[.,]\d+)?\s*%)$/u;
+    const match=line.match(suffix);
+    if(!match)return null;
+    const key=CitySmartImport.normalized(line.slice(0,match.index));
+    const exact=CityImportDetails.stats.filter(stat=>[stat.labels[lang],...(CityImportDetails.aliases[stat.id]?.[lang]||[])]
+      .some(label=>typeof label==='string'&&CitySmartImport.normalized(label)===key));
+    if(exact.length!==1||exact[0].id!==row.stat.id)return null;
+    const recovered=row.stat.unit==='ratio'?videoRatioRecovery(row,match[1],confidence,lang):
+      signedPercentRecovery(row,match[1],confidence,lang);
+    return recovered?{...recovered,videoEvidence:false,fullRowRetry:true}:null;
+  }
+  function videoFullRowBounds(y,prevY,nextY){
+    if(![y,prevY,nextY].every(Number.isFinite)||y<=.091||y>=.97||prevY>=y||nextY<=y)return null;
+    const top=Math.max(.091,y-.018,(prevY+y)/2+.006);
+    const bottom=Math.min(1,y+.036,(y+nextY)/2+.006);
+    return bottom-top>=.025&&top<=y&&bottom>=y+.015?{top,bottom}:null;
+  }
+  function videoFullRowCrop(image,y,prevY,nextY){
+    const bounds=videoFullRowBounds(y,prevY,nextY);
+    if(!bounds)return null;
+    const x=Math.floor(image.width*.014),width=image.width-2*x;
+    const top=Math.floor(bounds.top*image.height),height=Math.ceil(bounds.bottom*image.height)-top;
+    if(width<1||height<1)return null;
+    const crop=document.createElement('canvas'),scale=Math.min(3,2400/width),pad=18;
+    crop.width=Math.round(width*scale)+2*pad;crop.height=Math.round(height*scale)+2*pad;
+    const ctx=crop.getContext('2d');
+    if(!ctx){crop.width=crop.height=0;return null;}
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,crop.width,crop.height);
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+    ctx.drawImage(image,x,top,width,height,pad,pad,crop.width-2*pad,crop.height-2*pad);
+    return crop;
+  }
   function limited(start, signal, waitMs = 30000) {
     checkAbort(signal);
     return new Promise((resolve, reject) => {
@@ -749,8 +789,8 @@ const CityImportOCR = (() => {
       // numeric worker. Recovery cannot manufacture automatic evidence.
       const candidates=videoNumericTargets(observations);
       if(!candidates.length)return;
-      let budget=6,numberWorker;
-      const stats={attempts:0,masked:0,unmasked:0,lowConfidence:0,unreadable:0,recovered:0};
+      let budget=6,numberWorker,numberModel;
+      const stats={attempts:0,fullRow:0,masked:0,unmasked:0,lowConfidence:0,unreadable:0,recovered:0};
       metrics.videoNumericRecovery=stats;
       const recoveredIds=new Set();
       try {
@@ -763,23 +803,29 @@ const CityImportOCR = (() => {
             if(picture.height<=picture.width*1.6)continue;
             const nextY=Math.min(1,...observation.found.filter(other=>other.y>row.y+.008).map(other=>other.y));
             const prevY=Math.max(0,...observation.found.filter(other=>other.y<row.y-.008).map(other=>other.y));
-            // Both variants share the same six-attempt budget. A recovery
-            // is for review only; never infer a missing sign.
-            for(const unmasked of [false,true]){
+            // All variants share the same six-attempt budget. The exact
+            // full-row reading is tried first, using its own language model.
+            for(const mode of ['fullRow','masked','unmasked']){
               if(!budget)break;
-              crop=percentCrop(picture,row.y,nextY,{video:true,prevY,unmasked});
+              const fullRow=mode==='fullRow',unmasked=mode==='unmasked';
+              crop=fullRow?videoFullRowCrop(picture,row.y,prevY,nextY):
+                percentCrop(picture,row.y,nextY,{video:true,prevY,unmasked});
               if(!crop)continue;
               try{
-                budget--;stats.attempts++;stats[unmasked?'unmasked':'masked']++;
+                budget--;stats.attempts++;stats[mode]++;
+                const model=fullRow?CityImportDetails.profile(observation.lang).model:'eng';
+                if(numberWorker&&numberModel!==model){await numberWorker.terminate();numberWorker=null;}
                 if(!numberWorker){
                   metrics.workerStarts++;
-                  numberWorker=await workerFor(modelsFor('en'),signal);
+                  numberWorker=await workerFor(model,signal);
+                  numberModel=model;
                 }
-                await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:unmasked?'13':'7',tessedit_char_whitelist:'0123456789+-.%,()',user_defined_dpi:'180'}),signal);
+                await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:unmasked?'13':'7',tessedit_char_whitelist:fullRow?'':'0123456789+-.%,()',user_defined_dpi:'180'}),signal);
                 metrics.recognitionPasses++;
                 const {data}=await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
                 if(!Number.isFinite(data.confidence)||data.confidence<65){stats.lowConfidence++;continue;}
-                const recovered=row.stat.unit==='ratio'?videoRatioRecovery(row,data.text,data.confidence,observation.lang):
+                const recovered=fullRow?videoFullRowRecovery(row,data.text,data.confidence,observation.lang):
+                  row.stat.unit==='ratio'?videoRatioRecovery(row,data.text,data.confidence,observation.lang):
                   signedPercentRecovery(row,data.text,data.confidence,observation.lang);
                 if(!recovered){stats.unreadable++;continue;}
                 Object.assign(row,recovered,{videoEvidence:false});
@@ -1136,5 +1182,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, videoNumericTargets, videoRatioRecovery, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, videoFullRowBounds, videoFullRowRecovery, videoNumericTargets, videoRatioRecovery, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();

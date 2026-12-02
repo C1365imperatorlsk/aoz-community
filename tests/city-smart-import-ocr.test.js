@@ -733,3 +733,18 @@ test('video numeric fallback retains strict recovery safeguards',()=>{
   const recovered=api.videoRatioRecovery(row,'-42 (17.5%)',90,'ru');
   assert.equal(recovered.entry.value,'-42');assert.equal(recovered.videoEvidence,false);assert.equal(recovered.uncertain,true);
 });
+
+test('full row video recovery checks exact label and explicit signed suffix before review',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'steadfastness.increase',unit:'ratio'},raw:'?',entry:null,score:1,uncertain:true,y:.4,confidence:90};
+  const label='Непоколебимость: увеличивает урон всех бойцов';
+  const valid=api.videoFullRowRecovery(row,label+' +83 (23.5%)',95,'ru');
+  assert.equal(valid.entry.value,'83');assert.equal(valid.entry.percent,'23.5');assert.equal(valid.videoEvidence,false);assert.equal(valid.uncertain,true);
+  for(const text of [label+' 83 (23.5%)',label+' +83 (23.5%',label+' +83 (23.5%)\n'+label,'Упорство: увеличивает урон всех бойцов +83 (23.5%)'])assert.equal(api.videoFullRowRecovery(row,text,95,'ru'),null);
+  assert.equal(api.videoFullRowRecovery(row,label+' +83 (23.5%)',84,'ru'),null);
+  const percent={...row,stat:{id:'troop.mid.enemyDefenseReduction',unit:'percent'},raw:'271.7%',entry:{unit:'percent',value:'271.7'}};
+  const es='Reducción de defensa enemiga de alcance medio';
+  assert.equal(api.videoFullRowRecovery(percent,es+' -271.7%',91,'es').entry.value,'-271.7');
+  assert.equal(api.videoFullRowRecovery(percent,es+' -271.8%',91,'es'),null);
+  assert.ok(api.videoFullRowBounds(.4,.33,.47));assert.equal(api.videoFullRowBounds(.4,.395,.405),null);
+});
