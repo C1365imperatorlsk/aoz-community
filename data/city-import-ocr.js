@@ -485,7 +485,7 @@ const CityImportOCR = (() => {
     return {...row, originalRaw: row.raw, raw: raw.trim(), entry: parsed.entry,
       confidence, uncertain: true, numericRetry: true};
   }
-  function percentCrop(image, y, nextY, {video=false,prevY=0}={}) {
+  function percentCrop(image, y, nextY, {video=false,prevY=0,unmasked=false}={}) {
     const x = Math.floor(image.width * (video?.59:.63));
     const top = Math.max(0, Math.floor(image.height * (video?Math.max(y-.009,prevY+.025):y-.005)));
     const end = Math.min(1, y + (video?.026:.022), nextY - .004), bottom = Math.ceil(image.height * end);
@@ -497,6 +497,8 @@ const CityImportOCR = (() => {
     if (!ctx) { crop.width = crop.height = 0; return null; }
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, crop.width, crop.height);
     ctx.drawImage(image, x, top, image.width-x, bottom-top, pad, pad, crop.width-2*pad, crop.height-2*pad);
+    // The unmasked video variant retains thin punctuation and sign strokes.
+    if(video&&unmasked)return crop;
     // Isolate the green numeric text; other colour schemes keep the original reading.
     const pixels = ctx.getImageData(0,0,crop.width,crop.height), d = pixels.data;
     let ink = 0;
@@ -748,6 +750,8 @@ const CityImportOCR = (() => {
       const candidates=videoNumericTargets(observations);
       if(!candidates.length)return;
       let budget=6,numberWorker;
+      const stats={attempts:0,masked:0,unmasked:0,lowConfidence:0,unreadable:0,recovered:0};
+      metrics.videoNumericRecovery=stats;
       const recoveredIds=new Set();
       try {
         for(const {observation,index,row} of candidates){
@@ -759,23 +763,31 @@ const CityImportOCR = (() => {
             if(picture.height<=picture.width*1.6)continue;
             const nextY=Math.min(1,...observation.found.filter(other=>other.y>row.y+.008).map(other=>other.y));
             const prevY=Math.max(0,...observation.found.filter(other=>other.y<row.y-.008).map(other=>other.y));
-            crop=percentCrop(picture,row.y,nextY,{video:true,prevY});
-            if(!crop)continue;
-            budget--;
-            if(!numberWorker){
-              metrics.workerStarts++;
-              numberWorker=await workerFor(modelsFor('en'),signal);
-              await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789+-.%,()',user_defined_dpi:'180'}),signal);
+            // Both variants share the same six-attempt budget. A recovery
+            // is for review only; never infer a missing sign.
+            for(const unmasked of [false,true]){
+              if(!budget)break;
+              crop=percentCrop(picture,row.y,nextY,{video:true,prevY,unmasked});
+              if(!crop)continue;
+              try{
+                budget--;stats.attempts++;stats[unmasked?'unmasked':'masked']++;
+                if(!numberWorker){
+                  metrics.workerStarts++;
+                  numberWorker=await workerFor(modelsFor('en'),signal);
+                }
+                await limited(()=>numberWorker.setParameters({tessedit_pageseg_mode:unmasked?'13':'7',tessedit_char_whitelist:'0123456789+-.%,()',user_defined_dpi:'180'}),signal);
+                metrics.recognitionPasses++;
+                const {data}=await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
+                if(!Number.isFinite(data.confidence)||data.confidence<65){stats.lowConfidence++;continue;}
+                const recovered=row.stat.unit==='ratio'?videoRatioRecovery(row,data.text,data.confidence,observation.lang):
+                  signedPercentRecovery(row,data.text,data.confidence,observation.lang);
+                if(!recovered){stats.unreadable++;continue;}
+                Object.assign(row,recovered,{videoEvidence:false});
+                recoveredIds.add(row.stat.id);stats.recovered++;
+                observation.unresolved=observation.unresolved.filter(y=>Math.abs(y-row.y)>=.014);
+                break;
+              }finally{crop.width=crop.height=0;crop=null;}
             }
-            metrics.recognitionPasses++;
-            const {data}=await limited(()=>numberWorker.recognize(crop,{}, {text:true}),signal,45000);
-            if(!Number.isFinite(data.confidence)||data.confidence<65)continue;
-            const recovered=row.stat.unit==='ratio'?videoRatioRecovery(row,data.text,data.confidence,observation.lang):
-              signedPercentRecovery(row,data.text,data.confidence,observation.lang);
-            if(!recovered)continue;
-            Object.assign(row,recovered,{videoEvidence:false});
-            recoveredIds.add(row.stat.id);
-            observation.unresolved=observation.unresolved.filter(y=>Math.abs(y-row.y)>=.014);
           }finally{
             if(crop)crop.width=crop.height=0;
             picture?.close?.();

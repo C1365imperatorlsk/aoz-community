@@ -724,3 +724,12 @@ test('video ratio crop accepts only complete explicitly signed exact ratios for 
   assert.equal(api.videoRatioRecovery({...row,score:.95},'+42 (17.5%)',90,'ru'),null);
   assert.equal(api.videoRatioRecovery({...row,entry:result.entry},'+43 (17.5%)',90,'ru'),null);
 });
+
+// The alternate image preparation must remain video-only and share a bounded budget.
+test('video numeric fallback retains strict recovery safeguards',()=>{
+  const api=scanner([]).geometry;
+  const row={stat:{id:'steadfastness.increase',unit:'ratio'},raw:'?',entry:null,score:1,uncertain:true,y:.4,confidence:90};
+  for(const raw of ['42 (17.5%)','+42 (17.5%','+42 17.5%'])assert.equal(api.videoRatioRecovery(row,raw,99,'ru'),null);
+  const recovered=api.videoRatioRecovery(row,'-42 (17.5%)',90,'ru');
+  assert.equal(recovered.entry.value,'-42');assert.equal(recovered.videoEvidence,false);assert.equal(recovered.uncertain,true);
+});
