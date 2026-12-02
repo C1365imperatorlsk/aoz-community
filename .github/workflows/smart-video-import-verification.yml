@@ -90,3 +90,45 @@ jobs:
         env:
           AOZ_TEST_ENGINE: webkit
         run: node tests/city-smart-import-browser.test.js
+
+  localized-video-ocr:
+    # English is covered by actual-ocr above. These public synthetic fixtures
+    # test the other seven LTR OCR models without uploading player materials.
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - language: ru
+            model: rus
+          - language: es
+            model: spa
+          - language: vi
+            model: vie
+          - language: zh
+            model: chi_tra
+          - language: hr
+            model: hrv
+          - language: it
+            model: ita
+          - language: pt
+            model: por
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned OCR dependencies
+        env:
+          OCR_MODEL: ${{ matrix.model }}
+        run: npm install --no-save --package-lock=false playwright@1.56.1 tesseract.js@6.0.1 tesseract.js-core@6.1.2 @tesseract.js-data/eng@1.0.0 "@tesseract.js-data/$OCR_MODEL@1.0.0"
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get install -y --no-install-recommends ffmpeg fonts-noto-core fonts-noto-cjk
+      - name: Recognize localized synthetic recording
+        env:
+          AOZ_FIXTURE_LANGUAGE: ${{ matrix.language }}
+        run: node tests/city-video-synthetic-acceptance.cjs

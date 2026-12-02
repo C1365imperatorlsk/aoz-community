@@ -70,6 +70,16 @@ const ocrStub = `const CityImportOCR = {
         });
         assert(fits,lang+' beta badge bounds');
       }
+      // Language switching must update both badges without a page reload.
+      const alternate=lang==='ru'?'en':'ru';
+      await page.evaluate(code=>{const select=document.getElementById('lang');select.value=code;select.dispatchEvent(new Event('change',{bubbles:true}));},alternate);
+      const changedBeta=await page.evaluate(()=>cityVideoWords[lang()].beta);
+      assert.equal(await page.evaluate(()=>lang()),alternate);
+      assert.equal(await tileBadge.textContent(),changedBeta);
+      assert.equal(await navBadge.textContent(),changedBeta);
+      await page.evaluate(code=>{const select=document.getElementById('lang');select.value=code;select.dispatchEvent(new Event('change',{bubbles:true}));},lang);
+      assert.equal(await tileBadge.textContent(),beta);
+      assert.equal(await navBadge.textContent(),beta);
       await page.evaluate(() => hubShow('city'));
       const selector = page.locator('[data-city-screenshot]');
       const screenshot = name => ({name, mimeType: 'image/png', buffer: Buffer.from(name)});
