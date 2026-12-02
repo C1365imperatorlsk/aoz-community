@@ -180,7 +180,7 @@ const CityVideoImport = (function createVideoImport(){
         for(const x of a)for(const y of b)if(Math.abs(x-y)<Math.abs(best[0]-best[1]))best=[x,y];
         anchors=[(best[0]+best[1])/2,...best];
       }else anchors=[...a,...b];
-      if(anchors.length)targets.push({anchors,weight:3,offset:.75});
+      if(anchors.length)targets.push({anchors,weight:3,offset:.75,bracketedGap:left!==undefined&&right!==undefined});
     }
     if(!targets.length&&!seen.length){
       // Initial frames can show a menu before the actual list.
@@ -192,10 +192,18 @@ const CityVideoImport = (function createVideoImport(){
     const score=(t,target)=>target.weight*Math.max(...target.anchors.map(a=>1/(1+Math.abs(Math.abs(t-a)-target.offset))));
     const remaining=targets.slice();
     while(out.length<count&&pool.length&&remaining.length){
-      const ranked=pool.map(t=>({t,score:remaining.reduce((sum,target)=>sum+score(t,target),0)/(out.some(x=>Math.abs(t-x)<.9)?2:1)}))
+      // A bracketed gap has no value to review. Spend the next reserve frame
+      // there rather than letting many complete, unchecked rows outvote it.
+      // Only prioritize candidates within 1.5 seconds of a known gap anchor.
+      const gaps=remaining.filter(target=>target.bracketedGap);
+      const nearGap=(t,target)=>target.bracketedGap&&target.anchors.some(a=>Math.abs(t-a)<=1.5);
+      const preferred=pool.filter(t=>gaps.some(target=>nearGap(t,target)));
+      const candidates=preferred.length?preferred:pool;
+      const active=preferred.length?gaps:remaining;
+      const ranked=candidates.map(t=>({t,score:active.reduce((sum,target)=>sum+score(t,target),0)/(out.some(x=>Math.abs(t-x)<.9)?2:1)}))
         .sort((a,b)=>b.score-a.score||a.t-b.t);
       const choice=ranked[0].t;out.push(choice);pool.splice(pool.indexOf(choice),1);
-      const strongest=remaining.map((target,i)=>({i,s:score(choice,target)})).sort((a,b)=>b.s-a.s)[0];
+      const strongest=remaining.map((target,i)=>({i,s:score(choice,target),priority:preferred.length&&nearGap(choice,target)?1:0})).sort((a,b)=>b.priority-a.priority||b.s-a.s)[0];
       remaining.splice(strongest.i,1);
     }
     return out.sort((a,b)=>a-b);

@@ -115,3 +115,14 @@ test('scroll deduplication keeps distinct text even when global luminance matche
   assert.equal(api.select([b,noScroll]).selected.length,1);
   assert.equal(api.select([a,b],2).selected.length,2);
 });
+
+ test('bracketed missing values take precedence over many complete review rows',()=>{
+  const ids=['a','b','c','d','e','f','g','h','gap','i'];
+  const mk=id=>({stat:{id},entry:{unit:'percent',value:'1'},score:1});
+  const earlier=ids.slice(0,7).map(mk), left=mk('h'), right=mk('i');
+  const rows=[...earlier,left,right].map(row=>({stat:row.stat,readings:[{entry:row.entry}],review:earlier.includes(row)}));
+  const args={statIds:ids,rows,observations:[{found:earlier},{found:[left]},{found:[right]}],times:[2,12,14],reserveTimes:[1,3,4,12.5,13,13.5],count:1};
+  const picked=api.planRetries(args);
+  assert.equal(picked.length,1);assert.ok(picked[0]>=12.5&&picked[0]<=13.5);
+  assert.equal(api.planRetries({...args,reserveTimes:[1,3,4]}).length,1);
+});
