@@ -222,6 +222,53 @@ const CityImportOCR = (() => {
     }
     return rows;
   }
+  // Only pair an exact, unique label and complete number on an already
+  // verified screen. A recovered reading never supplies corroborating evidence.
+  function recoverSeparatedColumns(data, frame, result) {
+    const {width,height,pad,yOffset} = frame;
+    if (!result || CityImportDetails.profile(result.lang)?.videoRowRecovery !== 'separated-columns' ||
+        frame.bands || yOffset || !result.title ||
+        new Set(result.found.filter(r => r.score === 1 && CitySmartImport.completeEntry(r.entry)).map(r => r.stat.id)).size < 2)
+      return result;
+    const lines = linesIn(data).flatMap(line => {
+      const box = line.bbox;
+      if (!box || ![box.y0,box.y1,line.confidence].every(Number.isFinite) ||
+          box.y0 < pad + height * .091 || box.y1 > pad + height ||
+          box.y1 <= box.y0 || box.y1 - box.y0 > height * .05 || !line.words?.length ||
+          !line.words.every(w => [w.bbox?.x0,w.bbox?.x1].every(Number.isFinite) && w.bbox.x1 > w.bbox.x0)) return [];
+      const words = leftToRight(line.words);
+      return [{left:Math.min(...words.map(w=>w.bbox.x0)),right:Math.max(...words.map(w=>w.bbox.x1)),
+        top:box.y0,bottom:box.y1,raw:words.map(w=>w.text).join(' '),
+        confidence:Math.min(line.confidence,...words.map(w=>Number.isFinite(w.confidence)?w.confidence:0))}];
+    });
+    const overlaps=(a,b)=>Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+    const aligned=(a,b)=>overlaps(a,b)>=.65*Math.max(a.bottom-a.top,b.bottom-b.top);
+    const existing=new Set(result.found.filter(r=>r.entry).map(r=>r.stat.id));
+    const candidates=[];
+    for (const label of lines) {
+      if(label.left<pad||label.right>pad+width*.58||label.confidence<65)continue;
+      const key=CitySmartImport.normalized(label.raw);
+      const stats=CityImportDetails.stats.filter(s=>CitySmartImport.normalized(s.labels[result.lang])===key);
+      if(stats.length!==1||existing.has(stats[0].id))continue;
+      const stat=stats[0];
+      const nearby=lines.filter(other=>other!==label&&overlaps(label,other)>0);
+      if(nearby.length!==1)continue;
+      const number=nearby[0];
+      if(number.left<pad+width*.59||number.right>pad+width+1||
+         number.left-label.right<width*.06||number.confidence<65||!aligned(label,number)||
+         lines.some(other=>other!==label&&other!==number&&overlaps(number,other)>0))continue;
+      const parsed=CitySmartImport.readValue(number.raw,stat.unit,result.lang,true);
+      if(!parsed||parsed.correction||!CitySmartImport.completeEntry(parsed.entry))continue;
+      const y=(label.top-pad)/height;
+      if(result.found.some(row=>row.entry&&Math.abs(row.y-y)<.014))continue;
+      candidates.push({stat,raw:number.raw,entry:parsed.entry,score:1,y,
+        confidence:Math.min(label.confidence,number.confidence),uncertain:true,numericRetry:true,videoEvidence:false});
+    }
+    const extra=candidates.filter(row=>candidates.filter(other=>other.stat.id===row.stat.id).length===1);
+    if(!extra.length)return result;
+    const replaced=new Set(extra.map(row=>row.stat.id));
+    return {...result,found:[...result.found.filter(row=>row.entry||!replaced.has(row.stat.id)),...extra]};
+  }
   // Isolate neutral light labels while preserving the original coordinate system.
   // A recovery pass is not evidence for automatic confirmation of a value.
   function mirroredLabelCanvas(frame) {
@@ -670,6 +717,7 @@ const CityImportOCR = (() => {
         const {data} = await limited(() => recognitionWorker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
+        if (videoMode && !hint && !contrast) result = recoverSeparatedColumns(data,frame,result);
         if (!hint && !contrast && CityImportDetails.profile(language)?.numericAdapter === 'arabic-mirrored') {
           result = await retryMirrored(frame, rows, result);
           if(image.height>image.width*1.6)result=await recoverMirroredLabels(frame,rows,result,recognitionWorker);
@@ -979,5 +1027,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();

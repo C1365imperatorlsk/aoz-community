@@ -11,7 +11,7 @@ const CityImportDetails = (() => {
     vi: {name: 'Tiếng Việt', model: 'vie', units: ['giờ', 'giây'], discovery: [3, 3]},
     ar: {name: 'العربية', model: 'ara', units: ['ساعة', 'ث'], direction: 'rtl',
       numericAdapter: 'arabic-mirrored', parallelAllowed: false, discovery: [1, 2]},
-    zh: {name: '繁體中文', model: 'chi_tra', units: ['小時', '秒'], commaGrouping: true, discovery: [2, 0]},
+    zh: {name: '繁體中文', model: 'chi_tra', units: ['小時', '秒'], commaGrouping: true, videoRowRecovery: 'separated-columns', discovery: [2, 0]},
     hr: {name: 'Hrvatski', model: 'hrv', units: ['h', 's']},
     it: {name: 'Italiano', model: 'ita', units: ['h', 's']},
     pt: {name: 'Português', model: 'por', units: ['h', 's']}

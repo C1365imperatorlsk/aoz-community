@@ -631,3 +631,36 @@ test('numeric column tolerates leading OCR whitespace without changing sign or d
   const invalid=await scanner([{normal:' X24.5%',enhanced:' X24.5%'}])([0]);
   assert.equal(invalid.rows.length,0);
 });
+
+test('separated Chinese columns recover only unique aligned complete numbers for review',()=>{
+  const api=scanner([]).geometry;
+  const frame={width:800,height:1600,pad:18,yOffset:0};
+  const word=(text,x0,x1)=>({text,confidence:95,bbox:{x0,x1}});
+  const line=(y0,words)=>({words,confidence:95,bbox:{y0,y1:y0+24}});
+  const label=line(300,[word('近程防禦',50,180)]);
+  const number=line(303,[word('+42.5%',530,650)]);
+  const data=lines=>({blocks:[{paragraphs:[{lines}]}]});
+  const result={lang:'zh',title:true,found:[
+    {stat:{id:'march.speed'},score:1,entry:{unit:'percent',value:'24.5'},y:.16},
+    {stat:{id:'training.speed'},score:1,entry:{unit:'percent',value:'17.6'},y:.24}
+  ]};
+  const recovered=api.recoverSeparatedColumns(data([label,number]),frame,result);
+  assert.equal(recovered.found.length,3);
+  const row=recovered.found[2];
+  assert.equal(row.stat.id,'troop.melee.defense');
+  assert.equal(row.entry.value,'42.5');
+  assert.equal(row.uncertain,true);
+  assert.equal(row.numericRetry,true);
+  assert.equal(row.videoEvidence,false);
+  assert.equal(result.found.length,2);
+  for(const lines of [[label],[label,line(350,number.words)],
+    [label,number,line(304,[word('+30%',540,650)])],
+    [label,number,line(299,[word('中程攻擊',50,180)])],
+    [label,line(303,[word('42.5%',530,650)])],
+    [line(300,[word('近程防',50,180)]),number]])
+    assert.equal(api.recoverSeparatedColumns(data(lines),frame,result),result);
+  for(const base of [{...result,lang:'en'},{...result,title:false},
+    {...result,found:result.found.slice(0,1)},
+    {...result,found:[...result.found,{stat:{id:'troop.melee.defense'},entry:{unit:'percent',value:'99'},score:1,y:.18}]}])
+    assert.equal(api.recoverSeparatedColumns(data([label,number]),frame,base),base);
+});
