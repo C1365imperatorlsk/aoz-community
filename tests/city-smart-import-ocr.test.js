@@ -37,8 +37,10 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
     assert(Array.isArray(models) && models.every(code => typeof code === 'string'));
     if (failInitialization) { options.errorHandler('fixture initialization failed'); return new Promise(() => {}); }
     if (++workers > 1 && failNewWorker) throw new Error('evidence-worker-unavailable');
+    const workerId=workers;
     return {async setParameters() {}, async terminate() {}, async recognize(canvas) {
       const fixture = images[canvas.image];
+      if (workerId > 1 && fixture.secondaryFailure) throw new Error('fixture secondary recognition failed');
       if (fixture.invalid || (fixture.requiredModel && models[0] !== fixture.requiredModel)) {
         return {data: {blocks: []}};
       }
@@ -107,7 +109,8 @@ function scanner(images, preferred = 'en', {failNewWorker = false, bundled = tru
       return new Blob([header]);
     };
     return vm.runInContext('CityImportOCR.scan', context)(indices.map(makeFile), {
-      preferred, signal: new AbortController().signal,
+      preferred, signal: options.signal || new AbortController().signal,
+      parallelWorkers: options.parallelWorkers,
       ...(options.nextVideoFrames ? {nextVideoFrames: state => options.nextVideoFrames(state, makeFile)} : {})
     });
   };
@@ -344,4 +347,44 @@ test('video skips corroborated leading rechecks but retains conflicting alternat
   assert.equal(row.conflict,true);assert.equal(row.review,true);
   assert.equal(row.corroboratedFrames,2);
   assert.equal(result.metrics.recognitionPasses,4);
+});
+
+test('opt-in second video worker preserves readings, conflicts and frame ordering',async()=>{
+  const fixtures=[{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.5%',enhanced:'+24.5%'},{normal:'+24.8%',enhanced:'+24.8%'},{normal:'+24.5%',enhanced:'+24.5%'}];
+  const options={nextVideoFrames:()=>[]};
+  const serial=await scanner(fixtures)([0,1,2,3],options);
+  const parallel=await scanner(fixtures)([0,1,2,3],{...options,parallelWorkers:2});
+  const summary=r=>JSON.stringify(r.rows.map(row=>({id:row.stat.id,review:row.review,conflict:row.conflict,corroboratedFrames:row.corroboratedFrames,entries:row.readings.map(reading=>reading.entry)})));
+  assert.equal(summary(parallel),summary(serial));
+  assert.equal(serial.metrics.workerStarts,1);
+  assert.equal(parallel.metrics.workerStarts,2);
+  assert(parallel.metrics.prefetchedFrames>0);
+  assert.equal(parallel.metrics.parallelFallbacks,0);
+  assert.equal(JSON.stringify(parallel.observations.map(o=>o?.frameFingerprint)),JSON.stringify(serial.observations.map(o=>o?.frameFingerprint)));
+});
+test('failed secondary initialization falls back to one worker without losing frames',async()=>{
+  const fixtures=Array.from({length:4},()=>({normal:'+24.5%',enhanced:'+24.5%'}));
+  const result=await scanner(fixtures,'en',{failNewWorker:true})([0,1,2,3],{parallelWorkers:2,nextVideoFrames:()=>[]});
+  assert.equal(result.metrics.workerStarts,2);
+  assert.equal(result.metrics.parallelFallbacks,1);
+  assert.equal(result.metrics.prefetchedFrames,0);
+  assert.equal(result.observations.length,4);
+  assert.equal(result.rows[0].readings[0].entry.value,'24.5');
+  assert.equal(result.rows[0].corroboratedFrames,4);
+  assert.equal(result.rows[0].review,false);
+});
+test('failed secondary recognition falls back to original read',async()=>{
+  const fixtures=Array.from({length:4},(_,i)=>({normal:'+24.5%',enhanced:'+24.5%',secondaryFailure:i===2}));
+  const result=await scanner(fixtures)([0,1,2,3],{parallelWorkers:2,nextVideoFrames:()=>[]});
+  assert.equal(result.metrics.parallelFallbacks,1);
+  assert.equal(result.observations.length,4);
+  assert.equal(result.rejected.length,0);
+  assert.equal(result.rows[0].corroboratedFrames,4);
+  assert.equal(result.rows[0].review,false);
+});
+test('parallel option does not change screenshot mode or the Arabic numeric-worker bound',async()=>{
+  const screenshot=await scanner([{normal:'+24.5%',enhanced:'+24.5%'}])([0],{parallelWorkers:2});
+  assert.equal(screenshot.metrics,undefined);
+  const ar=await scanner([{mirrored:true,initial:['+24.5%','+8.125%','+9.4%'],values:['+24.5%','+8.125%','+9.4%']}],'ar')([0,0,0],{parallelWorkers:2,nextVideoFrames:()=>[]});
+  assert.equal(ar.metrics.prefetchedFrames,0);
 });

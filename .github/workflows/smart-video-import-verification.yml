@@ -60,5 +60,9 @@ jobs:
           ffmpeg -version
       - name: Verify contrast crops preserve pixels and coordinates
         run: node tests/city-ocr-prepare-browser.cjs
-      - name: Synthetic mixed-screen video with actual OCR
+      - name: Synthetic mixed-screen video with actual OCR (serial)
+        run: node tests/city-video-synthetic-acceptance.cjs
+      - name: Synthetic mixed-screen video with actual OCR (parallel opt-in)
+        env:
+          AOZ_PARALLEL_WORKERS: '2'
         run: node tests/city-video-synthetic-acceptance.cjs

@@ -267,7 +267,7 @@ const CityImportOCR = (() => {
       throw error;
     }
   }
-  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}, nextVideoFrames} = {}) {
+  async function scan(files, {preferred = 'en', game, signal, onProgress = () => {}, nextVideoFrames, parallelWorkers = 1} = {}) {
     const videoMode = typeof nextVideoFrames === 'function';
     const maxFiles = videoMode ? 24 : limits.files;
     files = [...files];
@@ -275,12 +275,13 @@ const CityImportOCR = (() => {
     if (!files.length || files.length > maxFiles || bytes > limits.batchBytes) throw new Error('ocr-batch');
     const observations = [], rejected = [], recognitionLanguages = [];
     const originalByFingerprint = new Map();
-    let worker, activeLanguage;
+    let worker, activeLanguage, secondary, ahead;
+    let parallelEnabled = videoMode && parallelWorkers === 2;
     // A screen recording is expected to use one game language. Do not initialize
     // four unrelated OCR models for every menu, transition or blurred video frame.
     let videoLanguageDiscovery = false, verifiedVideoScreen = false;
     const metrics = {recognitionPasses: 0, workerStarts: 0, discoveryPasses: 0, fingerprints: 0,
-      focusedPasses: 0, focusPixels: 0, fullEquivalentPixels: 0};
+      focusedPasses: 0, focusPixels: 0, fullEquivalentPixels: 0, prefetchedFrames: 0, parallelFallbacks: 0};
     async function retryMirrored(frame, rows, result) {
       const anchored = CitySmartImport.observation(rows, 'ar', undefined, {mirrored: true});
       if (!anchored || (result && result.lang !== 'ar')) return result;
@@ -342,6 +343,9 @@ const CityImportOCR = (() => {
         worker = await workerFor(modelsFor(language), signal);
         activeLanguage = language;
       }
+      return recognizeWith(worker, image, language, contrast, hint);
+    }
+    async function recognizeWith(recognitionWorker, image, language, contrast, hint) {
       // Keep native geometry for unvalidated RTL numeric boxes.
       const frame = prepare(image, contrast, hint?.unresolved, hint?.bottomRetry,
         videoMode && language !== 'ar' && Boolean(hint));
@@ -352,7 +356,7 @@ const CityImportOCR = (() => {
           metrics.focusPixels += frame.canvas.width * frame.canvas.height;
           metrics.fullEquivalentPixels += (frame.width + 2 * frame.pad) * (frame.height + 2 * frame.pad);
         }
-        const {data} = await limited(() => worker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
+        const {data} = await limited(() => recognitionWorker.recognize(frame.canvas, {}, {blocks: true, text: false}), signal, 45000);
         const rows = readRows(data, frame);
         let result = CitySmartImport.observation(rows, language, hint);
         if (!hint && !contrast && language === 'ar') result = await retryMirrored(frame, rows, result);
@@ -365,6 +369,38 @@ const CityImportOCR = (() => {
         }
         return result;
       } finally { frame.canvas.width = frame.canvas.height = 0; }
+    }
+    // Only one speculative first-pass read can be in flight. The main worker
+    // still owns language discovery, recovery, ordering and reconciliation.
+    // RTL stays serial because it can itself use an extra numeric worker.
+    function startAhead(index, language) {
+      if (!parallelEnabled || !verifiedVideoScreen || language === 'ar' || ahead || index >= files.length) return;
+      ahead = {index, language, promise: (async () => {
+        let picture;
+        try {
+          if (!secondary) { metrics.workerStarts++; secondary = await workerFor(modelsFor(language), signal); }
+          ({picture} = await limited(() => decode(files[index], signal), signal, 12000));
+          const result = await recognizeWith(secondary, picture, language, false);
+          return {ok: true, result};
+        } catch {
+          parallelEnabled = false; metrics.parallelFallbacks++;
+          return {ok: false};
+        } finally { picture?.close?.(); }
+      })()};
+    }
+    async function stopAhead() {
+      if (ahead) { await ahead.promise; ahead = null; }
+      if (secondary) { const saved = secondary; secondary = null; await saved.terminate().catch(() => {}); }
+    }
+    async function firstRead(index, picture, language) {
+      if (ahead && ahead.index === index && ahead.language === language) {
+        const result = await ahead.promise; ahead = null;
+        checkAbort(signal);
+        if (result.ok) { metrics.prefetchedFrames++; return result.result; }
+        await stopAhead();
+      } else if (ahead) { await stopAhead(); }
+      startAhead(index + 1, language);
+      return recognize(picture, language, false);
     }
     async function recheckReadings() {
       const reviews = new Map(CitySmartImport.combine(observations)
@@ -457,7 +493,7 @@ const CityImportOCR = (() => {
         const {picture, fingerprint} = decoded;
         try {
           const initial = activeLanguage || preferred;
-          let best = await recognize(picture, initial, false);
+          let best = await firstRead(index, picture, initial);
           let fromContrast = false;
           if (!best) {
             best = await recognize(picture, initial, true);
@@ -529,6 +565,7 @@ const CityImportOCR = (() => {
           observations.push(best);
         } finally { picture.close?.(); }
       }
+      await stopAhead();
       // Wait for every initial read so the same rows are retried in either upload order.
       await recheckReadings();
       const rows = videoMode ? CitySmartImport.combineVideo(observations) : CitySmartImport.combine(observations);
@@ -539,7 +576,10 @@ const CityImportOCR = (() => {
       }
       onProgress(files.length, files.length);
       return {observations, rejected, rows, ...(videoMode ? {retryError, metrics} : {})};
-    } finally { if (worker) await worker.terminate(); }
+    } finally {
+      await stopAhead();
+      if (worker) await worker.terminate();
+    }
   }
   return Object.freeze({limits, scan, focusBands, mapBandLine});
 })();

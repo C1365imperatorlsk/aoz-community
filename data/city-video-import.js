@@ -188,7 +188,7 @@ const CityVideoImport = (function createVideoImport(){
     }
     return out.sort((a,b)=>a-b);
   }
-  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true}={}){
+  async function importDetails(file,{signal,preferred='en',game,onProgress=()=>{},retryBudget=4,screenGate=true,parallelWorkers=1}={}){
     // Use the same recognition worker across initial and reserve frames.
     const first=await extract(file,{signal,mode:'scroll',screenGate,onProgress});
     const times=first.frames.map(frame=>frame.time),initialCount=times.length;
@@ -196,7 +196,7 @@ const CityVideoImport = (function createVideoImport(){
     let remainingBudget=Math.max(0,Math.min(6,Number.isFinite(retryBudget)?Math.floor(retryBudget):4));
     let reserveUsed=0,deferredUsed=0;
     const result=await CityImportOCR.scan(first.frames.map(frame=>frame.blob),{
-      signal,preferred,game,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
+      signal,preferred,game,parallelWorkers,onProgress:(done,total)=>onProgress({phase:'ocr',done,total}),
       async nextVideoFrames({rows,observations,remaining}){
         if(!remainingBudget)return [];
         const count=Math.min(2,remainingBudget,remaining);
