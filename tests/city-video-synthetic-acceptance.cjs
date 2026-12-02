@@ -35,12 +35,20 @@ async function probeSyntheticFailure(dir){
   const workers=new Map();
   const getWorker=async model=>{
     if(!workers.has(model)){
-      const langPath=path.join(root,'node_modules','@tesseract.js-data',model,'4.0.0_best_int');
+      const langPath=model.includes('+')?combinedModels:path.join(root,'node_modules','@tesseract.js-data',model,'4.0.0_best_int');
       workers.set(model,await createWorker(model,1,{langPath,cacheMethod:'none'}));
     }
     return workers.get(model);
   };
   const model=details.profile(language).model;
+  // Both pinned language packages are available locally. No network model
+  // request is needed for the bilingual diagnostic worker.
+  const combinedModels=path.join(dir,'probe-models');
+  fs.mkdirSync(combinedModels);
+  for(const code of new Set([model,'eng'])){
+    const source=path.join(root,'node_modules','@tesseract.js-data',code,'4.0.0_best_int',code+'.traineddata.gz');
+    fs.copyFileSync(source,path.join(combinedModels,code+'.traineddata.gz'));
+  }
   console.log('SYNTHETIC_PROBE_TARGET '+JSON.stringify({language,id,expected:expected[id]}));
   try{
     let pageIndex=0;
@@ -60,6 +68,30 @@ async function probeSyntheticFailure(dir){
               'crop='+w+':65:'+x+':'+(y-42)+',scale=iw*3:ih*3:flags=lanczos,pad=iw+36:ih+36:18:18:white',
               '-frames:v','1',crop]);
             const worker=await getWorker(region==='number'?'eng':model);
+            if(source==='video'&&region==='number'){
+              // Strong luminance contrast isolates the dark foreground from
+              // the light synthetic row background. Compare without using the
+              // expected value to tune or select the production result.
+              for(const scale of [2,3]){
+                for(const threshold of [100,140,170]){
+                  const binary=path.join(dir,'probe-binary.png');
+                  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',input,'-vf',
+                    'crop='+w+':65:'+x+':'+(y-42)+',scale=iw*'+scale+':ih*'+scale+':flags=lanczos,format=gray,lut=y=if(lt(val\\,'+threshold+')\\,0\\,255),pad=iw+36:ih+36:18:18:white',
+                    '-frames:v','1',binary]);
+                  for(const mode of ['7','8']){
+                    await worker.setParameters({tessedit_pageseg_mode:mode,tessedit_char_whitelist:'',user_defined_dpi:'180'});
+                    const {data}=await worker.recognize(binary);
+                    console.log('SYNTHETIC_BINARY_PROBE '+JSON.stringify({language,id,pageIndex,scale,threshold,mode,confidence:data.confidence,text:String(data.text||'').trim().slice(0,180)}));
+                  }
+                }
+              }
+            }
+            if(source==='video'&&region==='row'&&model!=='eng'){
+              const bilingual=await getWorker(model+'+eng');
+              await bilingual.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'',user_defined_dpi:'180'});
+              const {data}=await bilingual.recognize(crop);
+              console.log('SYNTHETIC_BILINGUAL_PROBE '+JSON.stringify({language,id,pageIndex,confidence:data.confidence,text:String(data.text||'').trim().slice(0,180)}));
+            }
             // Compare a restricted numeric alphabet with the unrestricted
             // English model. A whitelist can affect reported confidence.
             const variants=region==='number'?[['7',true],['7',false],['8',false],['13',true]]:[['7',false],['13',false]];
