@@ -36,5 +36,8 @@
   "data/tactical-search-index.js": "2b6f610d5b512725b547f88b234e0ed2e12293b7ad1d8397c6cbd589909ec1e3",
   "backend/aoz-board-telegram/messages.mjs": "752fb214038867b29ae0b1929df8a85f8df1a8cfc01d3173a443130cd3c34542",
   "backend/aoz-board/index.ts": "b1670e84202029d954d9dc54643500a74558dc7f4feaeb18df9a400c2c22e912",
-  "backend/aoz-board-translator/providers.ts": "d7d8195e495601003034425b45344cc038b221eb2f249d449811447bee6379a5"
+  "backend/aoz-board-translator/providers.ts": "d7d8195e495601003034425b45344cc038b221eb2f249d449811447bee6379a5",
+  "backend/aoz-notifications/index.ts": "6e00b243a66c4d0cd9b56ba313ec6116c615eed37caa490dc3adf54e80f4cca5",
+  "backend/aoz-notification-pilot/index.ts": "d2d27a12cd3c8f1e0547e9ebafb6c765154131a83a636404e7255a36365e770c",
+  "backend/aoz-command-menu/index.ts": "943af28d9d61170164d96acc53e6ba0789c42b2d7288ad06e7c3c3af61395c7e"
 }

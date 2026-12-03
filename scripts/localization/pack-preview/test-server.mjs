@@ -17,14 +17,46 @@ const langs=['de','nl','fr'];
 const tmp=await mkdtemp(join(tmpdir(),'aoz-worker-'));
 try{
   const dictionaries={messages:{},pendingMessages:{},moderationReasons:{}};
+  const notifications={msg:{},titles:{},pilot:{},descriptions:{}};
   for(const lang of langs){
     const pack=JSON.parse(await readFile(new URL('localization/packs/'+lang+'/messages.json',base)));
+    const notice=pack['backend/aoz-notifications/index.ts'];
+    notifications.msg[lang]=Array.from({length:5},(_,i)=>notice['msg['+i+']']);
+    notifications.titles[lang]=notice.titles;
+    notifications.pilot[lang]=Array.from({length:2},(_,i)=>pack['backend/aoz-notification-pilot/index.ts']['messages['+i+']']);
+    notifications.descriptions[lang]=pack['backend/aoz-command-menu/index.ts'].descriptions;
     const fields=pack['backend/aoz-board-telegram/messages.mjs'];
     for(const [group,size] of [['messages',11],['pendingMessages',3]]){
       dictionaries[group][lang]=Array.from({length:size},(_,i)=>fields[group+'['+i+']']);
     }
     dictionaries.moderationReasons[lang]=Object.fromEntries(Object.entries(fields).filter(([key])=>key.startsWith('moderationReasons.')).map(([key,value])=>[key.split('.')[1],value]));
   }
+  const notices=await source('backend/aoz-notifications/index.ts');
+  const pilot=await source('backend/aoz-notification-pilot/index.ts');
+  const menu=await source('backend/aoz-command-menu/index.ts');
+  const declarations=notices.slice(notices.indexOf('const msg:'),notices.indexOf('Deno.serve('));
+  assert(declarations.startsWith('const msg:'));
+  const line=(code,name)=>{
+    const result=code.split('\n').filter(line=>line.trimStart().startsWith('const '+name+':'));
+    assert.equal(result.length,1);
+    return result[0];
+  };
+  await writeFile(join(tmp,'notice.json'),JSON.stringify(notifications));
+  await writeFile(join(tmp,'notice.ts'),[
+    'import copy from "./notice.json" with {type:"json"};',declarations,line(notices,'titles'),line(pilot,'messages'),line(menu,'descriptions'),
+    'Object.assign(msg,copy.msg);Object.assign(titles,copy.titles);Object.assign(messages,copy.pilot);Object.assign(descriptions,copy.descriptions);',
+    'export {template,titles,messages,descriptions};'
+  ].join('\n'));
+  const fixtures=await import(pathToFileURL(join(tmp,'notice.ts')));
+  for(const lang of langs){
+    assert(fixtures.template(lang,'v3','TEST').text.startsWith(notifications.msg[lang][0]));
+    assert.equal(fixtures.template(lang,'v3','TEST').reply_markup.inline_keyboard[0][0].text,notifications.msg[lang][3]);
+    assert.equal(fixtures.titles[lang],notifications.titles[lang]);
+    assert.deepEqual(fixtures.messages[lang],notifications.pilot[lang]);
+    assert.equal(fixtures.descriptions[lang],notifications.descriptions[lang]);
+  }
+  assert.deepEqual(fixtures.template('xx','global','TEST'),fixtures.template('en','global','TEST'));
+  assert.notEqual(fixtures.template('zh','global','TEST').text,fixtures.template('zh-hans','global','TEST').text);
   const formatter=await source('backend/aoz-board-telegram/messages.mjs');
   await writeFile(join(tmp,'copy.json'),JSON.stringify(dictionaries));
   const marker='const uuid = ';

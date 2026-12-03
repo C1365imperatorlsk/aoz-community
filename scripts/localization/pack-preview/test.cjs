@@ -173,7 +173,12 @@ const server=http.createServer((req,res)=>{
       for(const key of ['aozSearchCatalog.tech[id=83886082]','aozSearchCatalog.bio[0][3]']){
         const label=pack['data/tactical-search-index.js'][key];
         await search.fill(label);
-        assert((await page.locator('#aozTacticalResults').innerText()).includes(label));
+        const moduleLabel=pack['index.html'][key.includes('.tech')?'hubCopy.tech':'hubCopy.biolab'];
+        const result=page.locator('#aozTacticalResults .at-result-item').filter({has:page.locator('small').filter({hasText:moduleLabel}),hasText:label}).first();
+        await result.click();
+        assert.equal(await page.locator('#aozTacticalResults').isVisible(),false);
+        await page.locator(key.includes('.tech')?'#hubTech':'#hubBiolab').waitFor({state:'visible'});
+        await page.goto(origin+'/?packPreview='+lang);
       }
       await page.goto(origin+'/privacy.html?packPreview='+lang);
       assert.equal(await page.locator('#privacy').textContent(),pack['privacy.html']['script1::data[0]']);

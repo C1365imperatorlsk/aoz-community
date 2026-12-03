@@ -14,7 +14,8 @@ def bundle(pack):
     for key, size in [('destinations',10),('symbolCategories',7)]:
         extras[key] = rows(editor,key,size)
     search = pack['data/tactical-search-index.js']
-    return dict(legal=rows(index,'script3::legal',13), contact=rows(index,'script3::contactCopy',4),
+    return dict(bdWords=rows(index,'script3::bdWords',44),marketCopy=rows(index,'script3::marketCopy',3),
+                analyticsPrivacyWords=rows(index,'script3::analyticsPrivacyWords',3),legal=rows(index,'script3::legal',13), contact=rows(index,'script3::contactCopy',4),
                 editor=rows(pack['data/message-editor.js'],'installMessageEditor.locale',67), extras=extras,
                 board={k.removeprefix('messages.'):v for k,v in pack['data/board09-locales.js'].items()},
                 tech={m[1]:v for k,v in search.items() if (m:=re.fullmatch(r'aozSearchCatalog\.tech\[id=(\d+)\]',k))},
@@ -24,9 +25,11 @@ def bundle(pack):
 def hub(code, one):
     marker='const previewPage='
     code=one(code,marker,'globalThis.aozSurfacePreview=previewCopy?.surfaces;\n'+marker)
-    for field,base in [('legal','legal'),('contact','contactCopy')]:
+    for field,base in [('legal','legal'),('contact','contactCopy'),('bdWords','bdWords'),
+                       ('marketCopy','marketCopy'),('analyticsPrivacyWords','analyticsPrivacyWords')]:
         old=f'{base}[lang()]||{base}.en'
         code=one(code,old,'globalThis.aozSurfacePreview?.'+field+'||'+old)
+    code=one(code,'a.title.localeCompare(b.title,lang())','a.title.localeCompare(b.title,globalThis.aozSurfacePreview?new URL(location.href).searchParams.get("packPreview"):lang())')
     code=one(code,'for(const [pet,tab,branchId,names] of aozSearchCatalog.bio)',
              'for(const [row,[pet,tab,branchId,names]] of aozSearchCatalog.bio.entries())')
     for kind,index in [('tech','id'),('biolab','row')]:
