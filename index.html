@@ -1094,6 +1094,21 @@ const style=document.createElement('link');style.rel='stylesheet';style.href='da
 const previousShow=hubShow;hubShow=(key,scroll=true)=>{previousShow(key,scroll);if(key==='tech')load()};
 const previousLabels=hubLabels;hubLabels=()=>{previousLabels();if(api)api.render();else if(hubActive==='tech')status()};
 })()}catch(e){console.warn('Technology section initialization',e)}
+// Artifacts form an independent catalog route.
+try{(()=>{
+ const names={ru:'Артефакты',en:'Artifacts',es:'Artefactos',vi:'Cổ vật',ar:'القطع الأثرية',zh:'神器',hr:'Artefakti',it:'Artefatti',pt:'Artefatos'};
+ for(const [l,t] of Object.entries(names))hubCopy[l].artifacts=t;
+ hubIcons.artifacts='<path d="M8 3h8l1 5 3 4v6l-3 3H7l-3-3v-6l3-4zM7 8h10"/>';
+ const root=document.createElement('div');root.className='hubscreen';root.id='hub-artifacts';root.hidden=true;$('hubBuild').before(root);hubScreens.artifacts=root.id;
+ const frame=document.createElement('iframe');frame.title=names[lang()]||names.en;frame.setAttribute('sandbox','allow-same-origin allow-scripts');frame.style.cssText='border:0;width:100%;height:620px;display:block;border-radius:14px';root.append(frame);
+ let loaded='';
+ function mount(){const l=lang();if(loaded===l)return;loaded=l;frame.title=names[l]||names.en;frame.src='collections/artifacts.html?lang='+encodeURIComponent(l)}
+ let resizeObserver;const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.ceil(body.getBoundingClientRect().height)+'px'};
+ frame.addEventListener('load',()=>{resizeObserver?.disconnect();const body=frame.contentDocument?.body;if(body){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(body);resize()}});
+ new MutationObserver(resize).observe(root,{attributes:true,attributeFilter:['hidden']});
+ const show=hubShow;hubShow=(key,scroll=true)=>{show(key,scroll);if(key==='artifacts')mount()};
+ const labels=hubLabels;hubLabels=()=>{labels();if(hubActive==='artifacts')mount()};
+})()}catch(e){console.warn('Artifacts initialization',e)}
 // Only deliberate parameter changes, never field contents or page rendering.
 function analyticsParameterChange(ev,section){const el=ev.target;if(!el?.matches?.('select,input[type="number"],input[type="range"],input[type="radio"]'))return;if(el.closest?.('.is-catalog-toolbar,.is-filters'))return;analyticsCount('interact_'+section)}
 for(const [id,section] of [['hubPlane','plane'],['hubOfficer','officer'],['hubIsland','island']]){document.getElementById(id)?.addEventListener('change',ev=>analyticsParameterChange(ev,section))}
@@ -1220,7 +1235,7 @@ const codeReady=()=>!!$('ntOpen')&&!$('notifyPanel')?.hidden;
 const boardEntry=()=>{const next=$('board09Open');return next&&!next.hidden?next:$('boardOpen')};
 const boardReady=()=>!!boardEntry()&&!boardEntry().hidden;
 const marketReady=()=>!!$('board09Open')&&!$('board09Open').hidden;
-const routeKeys=['build','city','titan','plane','officer','biolab','island','tech','editor','download','install','codes','board','feedback','troops','equip'];
+const routeKeys=['build','city','titan','plane','officer','biolab','island','tech','editor','download','install','codes','board','feedback','troops','equip','artifacts'];
 const valid=k=>routeKeys.includes(k)&&(k==='codes'?codeReady():k==='board'?boardReady():available(k));
 const keys=()=>routeKeys.filter(valid);
 const overrides={codes:14,board:15,feedback:16,city:17,install:24};

@@ -1,0 +1,83 @@
+import {plan,formatStage} from './artifacts-core.mjs';
+import {words,ruEffects} from './artifacts-locales.mjs';
+const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
+const [{artifacts,sets},progress]=pack, panel=document.querySelector('#art-panel'),nav=document.querySelector('nav'),lookup=new Map(artifacts.map(x=>[x.id,x]));
+let lang=new URL(location.href).searchParams.get('lang')||navigator.language.split('-')[0];
+if(!words[lang])lang='en';const t=words[lang],nf=new Intl.NumberFormat(lang,{maximumFractionDigits:1});
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=t.title+' · AOZ Hub';document.querySelector('h1').textContent=t.title;document.querySelector('header p').textContent=t.sub;
+const tabNames={5:t.legendary,4:t.epic,3:t.rare}, title=a=>(lang==='ru'&&a.ru)||a.name;
+let view='all', search='', filter='', selected=570425388, from=-1,to=1,hold='';
+function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
+function resetPlan(id){selected=id;from=-1;to=1;hold=''}
+function card(a,clickable=true){
+ const box=el(clickable?'button':'div',null,'artifact-card');if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('select')?.focus()}}
+ if(a.image){const img=el('img');img.alt='';img.src='./art/'+a.image;img.loading='lazy';if(a.imageStyle==='scene')img.className='artifact-scene';box.append(img)}else{const icon=el('span','◇','tile');icon.ariaHidden='true';box.append(icon)}
+ box.append(el('strong',title(a)),el('small',t.stars+' '+nf.format(a.maxStars)+' ★'));return box;
+}
+function effectRows(raw){
+ const dl=el('dl',null,'art-effects');
+ for(const [id,value] of raw){
+  const [name,unit]=progress.effects[id]??['—','unknown'];
+  if(unit==='unknown'){dl.append(el('dt',name),el('dd',t.blocked));continue}
+  const display=unit==='ratio'?nf.format(value/10)+'%':nf.format(value);
+  dl.append(el('dt',(lang==='ru'&&ruEffects[id])||name),el('dd','+'+display));
+ }
+ return dl;
+}
+function options(list,val,fn,caption){
+ const label=el('label',caption),sel=el('select');
+ for(const [id,txt] of list){const o=el('option',txt);o.value=id;sel.append(o)}
+ sel.value=val;sel.onchange=()=>fn(Number(sel.value));label.append(sel);return label;
+}
+function render(){
+ panel.replaceChildren();
+ for(const b of nav.querySelectorAll('button')){b.textContent=t[b.dataset.mode];b.setAttribute('aria-pressed',String(b.dataset.mode===view));}
+ if(view==='sets'){
+  const stack=el('div',null,'stack');panel.append(stack);
+  for(const s of sets){
+   const box=el('details',null,'artset'),grid=el('div',null,'artifact-grid');
+   for(const id of s.items)grid.append(card(lookup.get(id)));
+   box.append(el('summary',title(s)+' · '+s.items.length),grid,el('p',t.threshold+' · '+s.stars.join(' · ')+' ★','tier'));
+   for(const [star,effects] of progress.sets[s.id]??[]){
+    const details=el('details');details.append(el('summary',star+' ★'),effectRows(effects));box.append(details)
+   }
+   stack.append(box)
+  }
+  return;
+ }
+ if(view==='upgrade'){
+  const a=lookup.get(selected),rows=progress.rows[a.id],form=el('div',null,'art-plan'),pair=el('div',null,'art-plan-pair'),result=el('div',null,'detail art-result');
+  const stages=rows.map((_,i)=>[i,formatStage(rows,i)]),holdLabel=el('label',t.held),holdInput=el('input');
+  holdInput.type='number';holdInput.min=0;holdInput.step=1;holdInput.inputMode='numeric';holdInput.value=hold;holdInput.dataset.input='inventory';holdLabel.append(holdInput);
+  form.append(options(artifacts.map(x=>[x.id,title(x)]),selected,id=>{resetPlan(id);render()},t.choose),card(a,false),pair);
+  pair.append(options([[-1,t.unowned],...stages],from,i=>{from=i;to=Math.max(i,to);render()},t.from),options(stages.filter(([i])=>i>=from),to,i=>{to=i;render()},t.target));
+  function paint(){
+   result.replaceChildren();const decoded=hold===''?0:Number(hold);
+   if(!Number.isSafeInteger(decoded)||decoded<0){holdInput.setAttribute('aria-invalid','true');return}
+   holdInput.removeAttribute('aria-invalid');const p=plan(rows,from,to,decoded),dl=el('dl');
+   for(const [label,value] of [[t.total,p.total],[t.missing,p.left],...(p.unlock?[[t.opened,p.unlock]]:[]),[t.power,p.gain]])dl.append(el('dt',label),el('dd',nf.format(value)));
+   result.append(dl,el('h3',t.buffs,'stats'),effectRows(rows[to][4]));
+   if(p.steps.length){const details=el('details'),list=el('ol');
+    p.steps.forEach((s,i)=>list.append(el('li',formatStage(rows,from+1+i)+' · '+nf.format(s[2]))));
+    details.append(el('summary',t.progress),list);result.append(details)
+   }
+  }
+  holdInput.oninput=()=>{hold=holdInput.value;paint()};form.append(holdLabel,result);panel.append(form);paint();return;
+ }
+ const tools=el('div',null,'tools'),input=el('input'),sel=el('select'),groups=el('div',null,'stack');input.type='search';input.value=search;input.placeholder=t.search;input.setAttribute('aria-label',t.search);sel.setAttribute('aria-label',t.every);
+ for(const [k,v] of [['',t.every],...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
+ function paint(){
+  const q=search.toLocaleLowerCase(lang).trim();groups.replaceChildren();
+  for(const quality of [5,4,3]){
+   if(filter&&quality!==+filter)continue;
+   const list=artifacts.filter(a=>a.quality===quality&&(!q||(a.name+' '+title(a)).toLocaleLowerCase(lang).includes(q)));
+   if(!list.length)continue;
+   const section=el('section',null,'artifact-section'),grid=el('div',null,'artifact-grid');section.dataset.quality=quality;
+   section.append(el('h2',tabNames[quality]+' · '+list.length),grid);for(const a of list)grid.append(card(a));groups.append(section)
+  }
+  if(!groups.childElementCount)groups.append(el('p',t.noResults,'note'))
+ }
+ input.oninput=()=>{search=input.value;paint()};sel.onchange=()=>{filter=sel.value;paint()};tools.append(input,sel);panel.append(tools,groups);paint();
+}
+for(const b of nav.querySelectorAll('button'))b.onclick=()=>{view=b.dataset.mode;render()};
+render();

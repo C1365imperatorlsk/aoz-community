@@ -1,0 +1,678 @@
+{
+  "artifacts": [
+    {
+      "id": 570425346,
+      "name": "Diamond Phone",
+      "ru": "Алмазный телефон",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425346.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425347,
+      "name": "Ark Map",
+      "ru": "Карта ковчега",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425347.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425348,
+      "name": "Black Gold Member's Card",
+      "ru": "Карта «Чёрное золото»",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425348.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425349,
+      "name": "Toxic Bone Spur",
+      "ru": "Ядовитый костяной шип",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425349.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425350,
+      "name": "Red Coral",
+      "ru": "Красный коралл",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425350.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425351,
+      "name": "Totem Wood Sculpture",
+      "ru": "Деревянный тотем",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425351.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425352,
+      "name": "Brass Compass",
+      "ru": "Латунный компас",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425352.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425353,
+      "name": "Viking Helmet",
+      "ru": "Шлем викинга",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425353.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425354,
+      "name": "Treasured Violin",
+      "ru": "Драгоценная скрипка",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425354.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425355,
+      "name": "Data Hard Drive",
+      "ru": "Жёсткий диск",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425355.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425356,
+      "name": "Golden Rabbit Doll",
+      "ru": "Золотой кролик",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425356.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425357,
+      "name": "Olympic Laurel",
+      "ru": "Олимпийский лавр",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425357.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425358,
+      "name": "Fine Porcelain",
+      "ru": "Тонкий фарфор",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425358.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425359,
+      "name": "Crystal Skull",
+      "ru": "Хрустальный череп",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425359.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425360,
+      "name": "Autographed Football",
+      "ru": "Футбольный мяч с автографом",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425360.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425361,
+      "name": "Hound Statue",
+      "ru": "Статуэтка гончей",
+      "quality": 3,
+      "maxStars": 21,
+      "image": "preview-570425361.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425362,
+      "name": "Venus Statue",
+      "ru": "Статуя Венеры",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425362.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425363,
+      "name": "Dinosaur Egg Fossil",
+      "ru": "Окаменелое яйцо динозавра",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425363.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425364,
+      "name": "Goddess Torch",
+      "ru": "Факел богини",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425364.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425365,
+      "name": "Ocean Teardrop",
+      "ru": "Слеза океана",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425365.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425366,
+      "name": "Hope Emblem",
+      "ru": "Эмблема надежды",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425366.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425367,
+      "name": "Crown",
+      "ru": "Корона",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425367.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425368,
+      "name": "Basalt Tablet",
+      "ru": "Базальтовая табличка",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425368.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425369,
+      "name": "Gem Egg",
+      "ru": "Драгоценное яйцо",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425369.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425370,
+      "name": "Scarab Amulet",
+      "ru": "Амулет скарабея",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425370.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425371,
+      "name": "Gold Mask",
+      "ru": "Золотая маска",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425371.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425372,
+      "name": "Zombie Heart",
+      "ru": "Сердце зомби",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425372.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425373,
+      "name": "Bronze Vase",
+      "ru": "Бронзовая ваза",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425373.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425374,
+      "name": "Imperial Seal",
+      "ru": "Императорская печать",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425374.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425375,
+      "name": "Gold Candleholder",
+      "ru": "Золотой подсвечник",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425375.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425376,
+      "name": "Warning Bell",
+      "ru": "Сигнальный колокол",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425376.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425377,
+      "name": "Mystery Grail",
+      "ru": "Таинственный Грааль",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "preview-570425377.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425378,
+      "name": "Heavy Sword",
+      "ru": "Меч зомби",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425378.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425379,
+      "name": "Bone Axe",
+      "ru": "Костяной топор",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425379.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425380,
+      "name": "Scarlet Mantis Knife",
+      "ru": "Клинок богомола",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425380.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425381,
+      "name": "Titan Energy Cannon",
+      "ru": "Энергопушка титана",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425381.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425382,
+      "name": "Empress Exoskeleton",
+      "ru": "Экзоскелет императрицы",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425382.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425383,
+      "name": "Warp Drive",
+      "ru": "Варп-двигатель",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425383.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425384,
+      "name": "Gold: Tank",
+      "ru": "Золотой: танк",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425384.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425385,
+      "name": "Gold: Shredder",
+      "ru": "Золотой: шредер",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425385.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425386,
+      "name": "Gold: Cannon",
+      "ru": "Золотой: миномёт",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425386.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425387,
+      "name": "Gold: Raider",
+      "ru": "Золотой: атакующий",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425387.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425388,
+      "name": "Gold: Infantry",
+      "ru": "Золотой пехотинец",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425388.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425389,
+      "name": "Gold: Rocket",
+      "ru": "Золотой ракетчик",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425389.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425390,
+      "name": "Gold: Sniper",
+      "ru": "Золотой снайпер",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425390.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425391,
+      "name": "Gold: Gunner",
+      "ru": "Золотой пулемётчик",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425391.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425392,
+      "name": "Gold: Armored Soldier",
+      "ru": "Золотой бронепехотинец",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425392.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425393,
+      "name": "Gold: EMP Cannon",
+      "ru": "Золотая ЭМИ-пушка",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425393.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425394,
+      "name": "Gold: Storm Trooper",
+      "ru": "Золотой штурмовик",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425394.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425395,
+      "name": "Gold: Shielder",
+      "ru": "Золотой щитоносец",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425395.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425396,
+      "name": "Gold: Biochemical Troop",
+      "ru": "Золотой боец биохимии",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425396.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425397,
+      "name": "Magnetic Pulse Core",
+      "ru": "Магнитное импульсное ядро",
+      "quality": 5,
+      "maxStars": 15,
+      "image": "preview-570425397.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425408,
+      "name": "Colorful Top",
+      "ru": "Разноцветная юла",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "570425408-0-d_collection2-0.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425409,
+      "name": "Golden Building Block",
+      "ru": "Золотой кубик",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "570425409-0-d_collection2-0.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425410,
+      "name": "Toy Soldier",
+      "ru": "Игрушечный солдатик",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "570425410-0-d_collection2-0.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425411,
+      "name": "Kaleidoscope",
+      "ru": "Калейдоскоп",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "570425411-0-d_collection2-0.webp",
+      "imageStyle": "scene"
+    },
+    {
+      "id": 570425412,
+      "name": "Music Box",
+      "ru": "Музыкальная шкатулка",
+      "quality": 4,
+      "maxStars": 18,
+      "image": "570425412-0-d_collection2-0.webp",
+      "imageStyle": "scene"
+    }
+  ],
+  "sets": [
+    {
+      "id": 101711874,
+      "name": "Brilliant Things",
+      "items": [
+        570425365,
+        570425366,
+        570425368,
+        570425346
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Сверкающие вещи"
+    },
+    {
+      "id": 101711875,
+      "name": "Strong Will",
+      "items": [
+        570425388,
+        570425389,
+        570425390,
+        570425391
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Сильная воля"
+    },
+    {
+      "id": 101711876,
+      "name": "Rocket Turret",
+      "items": [
+        570425384,
+        570425385,
+        570425386,
+        570425387
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Ракетная турель"
+    },
+    {
+      "id": 101711877,
+      "name": "Nano Swarm",
+      "items": [
+        570425392,
+        570425393,
+        570425394,
+        570425395
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Нанорой"
+    },
+    {
+      "id": 101711878,
+      "name": "Giant Weapons",
+      "items": [
+        570425381,
+        570425382,
+        570425383,
+        570425397
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Гигантское оружие"
+    },
+    {
+      "id": 101711879,
+      "name": "Biochemical Charge",
+      "items": [
+        570425396,
+        570425378,
+        570425370,
+        570425376
+      ],
+      "stars": [
+        4,
+        6,
+        8,
+        10,
+        12,
+        13,
+        14,
+        15
+      ],
+      "ru": "Биохимический заряд"
+    },
+    {
+      "id": 101711881,
+      "name": "Childhood Treasure",
+      "items": [
+        570425408,
+        570425409,
+        570425410,
+        570425411,
+        570425412
+      ],
+      "stars": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "ru": "Детские сокровища"
+    }
+  ]
+}
