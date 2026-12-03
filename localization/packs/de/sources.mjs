@@ -18,7 +18,8 @@ export function sources(){
   const evaluate=(code,expr)=>vm.runInNewContext(code+'\n;('+expr+')',{}, {timeout:2000});
   for(const {file,id,values} of inventory(root).rows){
     if(file==='data/city-import-details.js'||file.endsWith('providers.ts'))continue;
-    add(file,id.slice(file.length+2),values.en);
+    const anchor=id.slice(file.length+2).replace(/(AOZEditorExtrasWords|iosGuide|tx|titanCopy|empressCopy)(destinations|templates|symbolCategories|captions|focus|head|other|resources|colors|phaseNames|skills)(?=\[)/,'$1.$2');
+    add(file,anchor,values.en);
   }
   let f='index.html';
   const html=read(f);
@@ -85,6 +86,28 @@ export function sources(){
     const source=html.slice(start,start+expression.end-1);
     const obj=evaluate('','('+source+')');
     flatten(f,'script3::'+name,obj.en);
+  }
+  const hub=rows['index.html'];
+  const links={shareApp:'script3::(inline)#5.shareApp',shareHint:'script3::(inline)#5.shareHint',shareText:'script3::(inline)#5.shareText',installHelp:'script3::iosGuide.button',installBack:'script3::iosGuide.back',analyticsDesc:'script3::(inline)#7[0]',analyticsLabel:'script3::(inline)#7[1]',editorNav:'script3::(inline)#8'};
+  for(const [key,anchor] of Object.entries(links))add('index.html','hubCopy.'+key,hub[anchor]);
+  add('index.html','hubCopy.editor',rows['data/message-editor.js']['installMessageEditor.locale[0]']);
+  add('index.html','hubCopy.biolab',rows['biolab-preview.html']['D.ui.title']);
+  add('index.html','hubCopy.island',rows['data/island-ui.js']['IslandUI.words.title']);
+  add('index.html','hubCopy.artifacts',words.en.title);
+  add('index.html','hubCopy.decorations',labels.en.title);
+  for(const [page,id] of [['biolab-preview.html','lang'],['island-preview.html','locale'],['privacy.html','language'],['technology-preview.html','language']]){
+    const match=read(page).match(new RegExp('<select id="'+id+'" aria-label="([^"]+)"'));
+    add(page,'#'+id+'@aria-label',match[1]);
+  }
+  if(!read('decorations/index.html').includes('<nav id="tabs" aria-label="Разделы">'))throw Error('decorations navigation changed');
+  add('decorations/index.html','#tabs@aria-label','Sections');
+  f='decorations/decorations.json';
+  const partNames={'Детали «рок-звезда»':'Rock Star parts','Детали «Владыка катастроф»':'Disaster Emperor parts','Детали «королева холода»':'Winter Queen parts'};
+  for(const item of decorations.items)for(const level of item.levels??[])for(const m of level.materials){
+    const name=partNames[m.name]??((m.name.startsWith('Фрагменты:')?'Fragments: ':'Item: ')+item.en);
+    const anchor='items[*].levels[*].materials[name='+JSON.stringify(m.name)+'].name';
+    if(rows[f][anchor] && rows[f][anchor]!==name)throw Error('Ambiguous material '+m.name);
+    add(f,anchor,name);
   }
   return rows;
 }
