@@ -4,7 +4,15 @@ import vm from 'node:vm';
 const html = fs.readFileSync('index.html','utf8');
 const shell = vm.runInNewContext('({' + html.match(/^en:\{home:'Home',(.+)\}$/m)[0] + '}).en');
 const sync = fs.readFileSync('data/city-profile-sync-locales.js','utf8');
+const privacy = fs.readFileSync('privacy.html','utf8');
+const policy = JSON.parse(privacy.match(/const data=(\{.*?\});/s)[1]).en;
+const cityPrivacy = JSON.parse(privacy.match(/const cityPrivacy = (\{.*?\});/s)[1]).en;
+const privacyFields = Object.fromEntries(policy.map((v,i)=>['data.'+i,v]));
+privacyFields.cityPrivacy = cityPrivacy;
+privacyFields['#language[aria-label]'] = privacy.match(/id="language" aria-label="([^"]+)"/)[1];
+privacyFields['document.title'] = privacy.match(/<title>([^<]+)<\/title>/)[1];
 const sources = {
+ 'privacy.html': ['',privacyFields],
  'index.html': ['hubCopy',shell],
  'data/city-profile-sync-locales.js': ['citySyncWords',vm.runInNewContext(sync+'\ncitySyncWords.en')],
 };
@@ -14,9 +22,9 @@ for (const lang of ['ja','ko','th']) {
  assert.deepEqual(Object.keys(pack).sort(),Object.keys(sources).sort());
  for (const [path,[anchor,en]] of Object.entries(sources)){
   const entries=pack[path];
-  assert.deepEqual(Object.keys(entries).sort(),Object.keys(en).map(k=>anchor+'.'+k).sort());
+  assert.deepEqual(Object.keys(entries).sort(),Object.keys(en).map(k=>(anchor ? anchor+'.' : '')+k).sort());
   for(const [key,value] of Object.entries(en)){
-   const target=entries[anchor+'.'+key];
+   const target=entries[(anchor ? anchor+'.' : '')+key];
    assert.match(target,{ja:/[ぁ-ヿ一-龯]/,ko:/[가-힣]/,th:/[ก-๙]/}[lang]);
    const normalized=key==='linkDate'?value.replace('Nov','11'):value;
    assert.deepEqual(tokens(target.replace('พฤศจิกายน','11')),tokens(normalized),key);
