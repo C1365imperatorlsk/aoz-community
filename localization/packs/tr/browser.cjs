@@ -74,6 +74,15 @@ async function check(browser, lang) {
     }, shell);
     assert.equal(await page.locator('#hubHome [data-ui=hero]').textContent(), shell.hero);
     assert.equal(await page.locator('[data-ui=downloadWarning]').textContent(), shell.downloadWarning);
+    const cityWords = Object.fromEntries(Object.entries(pack['data/city-profile-locales.js'])
+      .filter(([key]) => key.startsWith('cityProfileWords.'))
+      .map(([key, text]) => [key.slice('cityProfileWords.'.length), text]));
+    await page.evaluate(words => {
+      Object.assign(cityProfileWords[lang()] || cityProfileWords.en, words);
+      hubLabels();
+    }, cityWords);
+    assert.equal(await page.locator('#hubCity .cpHint').allTextContents()
+      .then(hints => hints.includes(cityWords.stockHint)), true);
     const broadcast = Array.from({length: 44}, (_, i) => pack['index.html']['script3::ntWords[' + i + ']']);
     await page.evaluate(words => {
       ntWords[lang()] = words;
