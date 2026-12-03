@@ -1,6 +1,7 @@
 """Build a new local-only Hub tree with opt-in previews of three embedded pages."""
 import argparse
 import calculators
+import surfaces
 import hashlib
 import html
 import json
@@ -176,7 +177,7 @@ def hub(source, sources):
         sync={k.removeprefix('citySyncWords.'):v for k,v in full['data/city-profile-sync-locales.js'].items()}
         bundles[lang]={'labels':labels,'words':words,'city':profile,'screenshots':screenshot,'video':video,'sync':sync,
                        'languageLabel':full['data/language-picker.js']['HubLanguagePicker.words.change'],
-                       'tables':calculators.other_tables(full),'build':calculators.construction(full),'technology':calculators.technology(full)}
+                       'surfaces':surfaces.bundle(full),'tables':calculators.other_tables(full),'build':calculators.construction(full),'technology':calculators.technology(full)}
     payload=serialize(bundles).replace('<',r'\u003c')
     source=one(source,'</head>','<script type="application/json" id="localPreviewCopy">'+payload+'</script></head>')
     guard="""const previewCandidate=new URL(location.href).searchParams.get('packPreview');
@@ -195,6 +196,7 @@ const previewPage=(stem)=>stem+(previewLang?'.'+previewLang:'')+'.html';
       document.querySelector('header').append(select);
     }
     const previewPage=""")
+    source=surfaces.hub(source,one)
     source=calculators.other_root(calculators.install(source,one),one)
     source=one(source,'const w=()=>words[lang()]||words.en,L=i=>w()[i]', 'const w=()=>previewCopy?.words||words[lang()]||words.en,L=i=>w()[i]')
     source=one(source,'(hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)', '(previewCopy?.labels[k]||hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)')
@@ -252,6 +254,8 @@ def build(output):
         packs={lang:load_pack(lang) for lang in LANGUAGES}
         for file in ['technology-preview.html','island-preview.html']:
             (stage/file).write_text(calculators.standalone(file,sources[file],packs,one))
+        surfaces.modules(stage,sources,one)
+        (stage/'privacy.html').write_text(surfaces.privacy(sources['privacy.html'],packs,one,serialize))
         stage.rename(output)
 
 

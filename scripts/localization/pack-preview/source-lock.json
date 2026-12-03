@@ -27,5 +27,14 @@
   "data/island-source.js": "f196fdd2ab4b0eb89e162a1159512feacbaca33eb55b623b9f02eeafe38e5979",
   "data/island-locales.js": "49bca153ea3c6e53cfaa74fe99e9b7876c82e4eac1a467205627af10ea8259ba",
   "technology-preview.html": "c47cd287b7fe7f4b715ef96cf823c77e939fad562e791371f8ae73a089fc8db6",
-  "island-preview.html": "d491e3dbb9c3b196ddae4f3e05f8a927ca290a0ee786242fc71b2e0d00722149"
+  "island-preview.html": "d491e3dbb9c3b196ddae4f3e05f8a927ca290a0ee786242fc71b2e0d00722149",
+  "data/message-editor.js": "2e0ed0ec210c890ae89790c9170a686b0434eb19d9544c746ff21bdea685e305",
+  "data/message-editor-locales.js": "d48a3a56ce7d8f01535692501fc1aac36810e1911b72f46d38e52cbb3c76251e",
+  "data/message-editor-tools.js": "9f3de50dd06582ae72218d68be4c2fb9a755b70e228c2bdefefad13a936e2f9c",
+  "privacy.html": "3256be5bde9699ac602f58c11ebcdf65f4263bf23c520ba3b87504cfe651e60d",
+  "data/board09-locales.js": "e4b04e3c71409b774857dffe26d235b2c4410359173e9673a82c86bfb93c31c1",
+  "data/tactical-search-index.js": "2b6f610d5b512725b547f88b234e0ed2e12293b7ad1d8397c6cbd589909ec1e3",
+  "backend/aoz-board-telegram/messages.mjs": "752fb214038867b29ae0b1929df8a85f8df1a8cfc01d3173a443130cd3c34542",
+  "backend/aoz-board/index.ts": "b1670e84202029d954d9dc54643500a74558dc7f4feaeb18df9a400c2c22e912",
+  "backend/aoz-board-translator/providers.ts": "d7d8195e495601003034425b45344cc038b221eb2f249d449811447bee6379a5"
 }

@@ -147,6 +147,38 @@ const server=http.createServer((req,res)=>{
       }
       await page.evaluate(()=>localStorage.clear());
     }
+    for(const lang of ['de','nl','fr']){
+      const pack=JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json')));
+      await page.goto(origin+'/?packPreview='+lang);
+      assert.equal(await page.locator('#legal0 h2').textContent(),pack['index.html']['script3::legal[0]']);
+      assert.equal(await page.locator('#hubEditor [data-ed="2"]').first().textContent(),pack['data/message-editor.js']['installMessageEditor.locale[2]']);
+      await page.addScriptTag({url:origin+'/data/board09-locales.js'});
+      await page.addScriptTag({url:origin+'/data/board09.js'});
+      let packet;
+      await page.route('**/offline-board',async route=>{
+        packet=route.request().postDataJSON();
+        await route.fulfill({json:{api:9,ok:true,allowed:true,role:'tester',rules_version:1,rules_accepted:false,categories:[]}});
+      });
+      const gate=await page.evaluate(async lang=>{
+        const root=document.createElement('section');
+        const board=AOZBoard09.install({root,language:()=>lang,config:{endpoint:location.origin+'/offline-board'},telegram:()=>({initData:'offline-fixture'}),onAvailable(){},onBackState(){}});
+        if(!await board.init())throw Error('Board fixture access');
+        return root.textContent;
+      },lang);
+      assert(gate.includes(pack['data/board09-locales.js']['messages.marketRules']));
+      assert.deepEqual([packet.action,packet.lang,packet.api],['access',lang,9]);
+      const board=await page.evaluate(lang=>[AOZBoard09Locales.t(lang,'role_owner'),AOZBoard09Locales.bcp47(lang),AOZBoard09Locales.t('unknown','role_owner'),AOZBoard09Locales.t('en','role_owner')],lang);
+      assert.deepEqual(board,[pack['data/board09-locales.js']['messages.role_owner'],lang,board[3],board[3]]);
+      const search=page.locator('[aria-controls="aozTacticalResults"]');
+      for(const key of ['aozSearchCatalog.tech[id=83886082]','aozSearchCatalog.bio[0][3]']){
+        const label=pack['data/tactical-search-index.js'][key];
+        await search.fill(label);
+        assert((await page.locator('#aozTacticalResults').innerText()).includes(label));
+      }
+      await page.goto(origin+'/privacy.html?packPreview='+lang);
+      assert.equal(await page.locator('#privacy').textContent(),pack['privacy.html']['script1::data[0]']);
+      assert.equal(await page.locator('#language').getAttribute('aria-label'),pack['privacy.html']['#language@aria-label']);
+    }
     await page.goto(origin+'/?packPreview=unknown');
     const toggle=page.locator('#hubLanguageToggle');
     for(const lang of ['ru','es','vi','ar','zh','hr','it','pt','en']){
