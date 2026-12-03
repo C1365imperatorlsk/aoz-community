@@ -7,7 +7,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-WEST = "f7e642cadd2f4a0fca533d8020788733184863c0"
+WEST = "43bd0d59e44e3cfa9713e6d54e700aa7648d3ea1"
 
 
 def project(lang):

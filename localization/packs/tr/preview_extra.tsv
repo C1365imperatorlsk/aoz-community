@@ -1,0 +1,17 @@
+Alliance Blitz	İttifak taarruzu	Szturm sojuszu	Serbuan perikatan	Serbuan aliansi
+Alliance Cannon	İttifak topu	Działo sojuszu	Meriam perikatan	Meriam aliansi
+Alliance Gather	İttifakın kaynak toplaması	Zbieranie zasobów przez sojusz	Pengumpulan sumber perikatan	Pengumpulan sumber daya aliansi
+Emergency Room	Acil servis	Oddział ratunkowy	Unit kecemasan	Unit gawat darurat
+Fortify Attack	Saldırıyı güçlendir	Wzmocnienie ataku	Penguatan serangan	Penguatan serangan
+Fortify Defense	Savunmayı güçlendir	Wzmocnienie obrony	Penguatan pertahanan	Penguatan pertahanan
+Fortify HP	Can puanını artır	Wzmocnienie punktów życia	Peningkatan mata kesihatan	Peningkatan poin kesehatan
+Health Care	Sağlık hizmetleri	Opieka zdrowotna	Penjagaan kesihatan	Layanan kesehatan
+Mine Reset	Madeni sıfırla	Reset kopalni	Tetapkan semula lombong	Atur ulang tambang
+National Recruitment	Ülke çapında asker alımı	Rekrutacja krajowa	Pengambilan tentera seluruh negara	Perekrutan tentara nasional
+Search and Rescue	Arama kurtarma	Poszukiwanie i ratownictwo	Mencari dan menyelamat	Misi pencarian dan penyelamatan
+Shield All	Herkesi kalkanla koru	Osłona dla wszystkich	Perisai untuk semua	Perisai untuk semua
+techWords.allianceWar	Savaş	Wojna	Perang	Perang
+techWords.planRemainingXp	Planda kalan deneyim	Doświadczenie pozostałe w planie	Baki pengalaman dalam pelan	Sisa pengalaman dalam rencana
+techWords.fleetNote	Oyunda 1. filo ve VIP filosu da görünür. Açılma koşulları doğrulanmadığı için araştırma hesabına dahil edilmezler.	Gra pokazuje również flotę 1 i flotę VIP. Ich warunki odblokowania są niepotwierdzone, więc pominięto je w obliczeniach badań.	Armada 1 dan armada VIP turut dipaparkan dalam permainan. Kedua-duanya dikecualikan daripada pengiraan penyelidikan kerana syarat untuk membukanya belum disahkan.	Armada 1 dan armada VIP juga ditampilkan dalam game. Keduanya dikecualikan dari perhitungan riset karena syarat untuk membukanya belum terkonfirmasi.
+techWords.observedHp	20. seviyede gözlenen bağış: 3 400 demir → 17 deneyim ve 17 katkı puanı; 42 altın → 21 deneyim ve 21 puan.	Zaobserwowana darowizna na poziomie 20: 3 400 żelaza → 17 PD i 17 punktów wkładu; 42 złota → 21 PD i 21 punktów.	Derma yang diperhatikan pada tahap 20: 3 400 besi → 17 XP dan 17 mata sumbangan; 42 emas → 21 XP dan 21 mata.	Donasi yang diamati pada level 20: 3 400 besi → 17 XP dan 17 poin kontribusi; 42 emas → 21 XP dan 21 poin.
+techWords.observedShield	0. seviyede gözlenen bağış: 8 eşya → 8 deneyim ve 40 katkı puanı.	Zaobserwowana darowizna na poziomie 0: 8 przedmiotów → 8 PD i 40 punktów wkładu.	Derma yang diperhatikan pada tahap 0: 8 item → 8 XP dan 40 mata sumbangan.	Donasi yang diamati pada level 0: 8 item → 8 XP dan 40 poin kontribusi.
