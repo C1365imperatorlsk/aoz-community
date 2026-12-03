@@ -39,3 +39,20 @@ for (const lang of ['ja','ko','th']) {
  }
  console.log(lang,Object.values(pack).reduce((n,g)=>n+Object.keys(g).length,0));
 }
+
+// Exercise the policy page's own renderer with draft data in memory.
+const script = privacy.split('<main>')[1].match(/<script>([\s\S]*?)<\/script>/)[1];
+for (const lang of ['ja','ko','th']) {
+ const messages=JSON.parse(fs.readFileSync('localization/packs/'+lang+'/messages.json','utf8'))['privacy.html'];
+ const content={children:[],replaceChildren(){this.children=[];},append(node){this.children.push(node);}};
+ const select={setAttribute(){}};
+ const document={documentElement:{},getElementById:id=>id==='language'?select:content,createElement:()=>({})};
+ const array=policy.map((_,i)=>messages['data.'+i]);
+ const inject='data[draftLang]=draftPolicy; cityPrivacy[draftLang]=draftCity; ';
+ const modified=script.replace('const rawLang=',inject+'const rawLang=');
+ vm.runInNewContext(modified,{document,location:{search:'?lang='+lang,hash:''},URLSearchParams,draftLang:lang,draftPolicy:array,draftCity:messages.cityPrivacy});
+ assert.equal(document.documentElement.lang,lang);
+ assert.equal(content.children.find(n=>n.id==='privacy').textContent,array[0]);
+ assert.ok(content.children.some(n=>n.textContent===messages.cityPrivacy));
+ assert.equal(content.children.find(n=>n.id==='terms').textContent,array[1]);
+}
