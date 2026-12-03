@@ -12,7 +12,7 @@ function installMessageEditorTools(api) {
   const splitButton=btn('',()=>splitNow(),'edSmall edxSplitAction'),singleNote=node('p','edWarn'),partsBox=node('div','edxParts');
   splitButton.id='edSplit';singleNote.id='edSingleWarning';partsBox.id='edParts';E('Copy').after(splitButton,singleNote,partsBox);
   const simplifyBox=node('details','edxSimplify'),simplifyTitle=node('summary'),simplifyHint=node('p','edNote');
-  simplifyBox.append(simplifyTitle,simplifyHint,btn('↘',simplify));E('Optimized').after(simplifyBox);simplifyBox.lastChild?.setAttribute('aria-label',w().simplify);
+  simplifyBox.append(simplifyTitle,simplifyHint,btn('↘',simplify));E('Optimized').after(simplifyBox);
   const originalNote=root.querySelector('[data-ed="29"]');originalNote.removeAttribute('data-ed');originalNote.hidden=true;
   E('Over').removeAttribute('data-ed');
   let lastCode='',cached=null,shown=0,requestCode='';
@@ -84,7 +84,7 @@ function installMessageEditorTools(api) {
     splitButton.hidden=!over||!m.split;splitButton.textContent=words.split;
     singleNote.hidden=true;
     simplifyBox.hidden=!over||getState().text.length>m.limit;simplifyTitle.textContent=words.simplify;simplifyHint.textContent=words.simplifyHint;
-    simplifyBox.lastChild.textContent=words.simplify;
+    simplifyBox.lastChild.textContent=words.simplify;simplifyBox.lastChild.setAttribute('aria-label',words.simplify);
     renderDestination();if(cached)renderParts();
   }
   function localize() {

@@ -263,6 +263,8 @@ const cityProfileWords = {
   }
 };
 
+if (typeof CityProfileSimplifiedCopy !== 'undefined') cityProfileWords['zh-hans'] = CityProfileSimplifiedCopy.cityProfileWords;
+
 const cityImportWords = (() => {
   const keys = 'title choose hint working cancel ready counts ignored partial review conflict check current value apply saved unchanged undo undone updated stored failed size changed unavailable newer confirmUndo alternatives noValue'.split(' ');
   const locales = {
@@ -276,6 +278,9 @@ const cityImportWords = (() => {
     it: 'Importa attributi|Scegli schermate|Seleziona fino a 8 immagini della schermata Dettagli in PNG, JPG o WebP. L’elaborazione avviene sul tuo dispositivo.|Elaborazione della schermata {done} di {total}…|Annulla|Controlla le modifiche|Attributi riconosciuti: {n}|Immagini ignorate: {n}. Controlla il formato e la schermata di gioco.|Alcune righe non sono state riconosciute. Aggiungi un’immagine più leggibile se necessario.|Da controllare|Le schermate mostrano valori diversi|Conferma questo valore|Attuale|Nuovo valore|Salva selezione|Attributi salvati|I valori selezionati sono già salvati|Annulla l’ultima importazione|Ultima importazione annullata|Aggiornato: {date}|Attributi salvati|Impossibile elaborare le schermate. Riprova.|Scegli fino a 8 file per un totale massimo di 48 MB. Massimo 12 MB per file.|Il profilo è cambiato in un’altra scheda o non è stato possibile salvarlo. Ricarica e riprova.|Prima ripristina il salvataggio del profilo.|Gli attributi sono stati salvati in una versione più recente dell’app.|Ripristinare i valori precedenti degli attributi?|Valori rilevati|Impossibile leggere il valore',
     pt: 'Importar atributos|Escolher capturas de tela|Escolha até 8 capturas da tela Detalhes em PNG, JPG ou WebP. O processamento é feito no seu dispositivo.|Processando captura {done} de {total}…|Cancelar|Revise as alterações|Atributos reconhecidos: {n}|Imagens ignoradas: {n}. Verifique o formato e a tela do jogo.|Algumas linhas não puderam ser reconhecidas. Adicione uma captura mais nítida se necessário.|Precisa de revisão|As capturas mostram valores diferentes|Confirmar este valor|Atual|Novo valor|Salvar selecionados|Atributos salvos|Os valores selecionados já estão salvos|Desfazer última importação|Última importação desfeita|Atualizado: {date}|Atributos salvos|Não foi possível processar as capturas. Tente novamente.|Escolha até 8 arquivos, somando no máximo 48 MB. Limite de 12 MB por arquivo.|O perfil mudou em outra aba ou não pôde ser salvo. Recarregue a página e tente novamente.|Primeiro, restaure a opção de salvar o perfil.|Os atributos foram salvos em uma versão mais recente do aplicativo.|Restaurar os valores anteriores dos atributos?|Valores detectados|Não foi possível ler o valor'
   };
+  if (typeof CityProfileSimplifiedCopy !== 'undefined') {
+    locales['zh-hans'] = keys.map(key=>CityProfileSimplifiedCopy.cityImportWords[key]).join('|');
+  }
   return Object.freeze(Object.fromEntries(Object.entries(locales).map(([lang, row]) => {
     const values = row.split('|');
     if (values.length !== keys.length) throw new Error('city-import-locale');
@@ -431,6 +436,9 @@ const cityVideoWords = (() => {
     "Vídeo em árabe detectado (beta). Revise e confirme manualmente cada valor."
   ]
 };
+  if (typeof CityProfileSimplifiedCopy !== 'undefined') {
+    rows['zh-hans'] = keys.map(key=>CityProfileSimplifiedCopy.cityVideoWords[key]);
+  }
   return Object.freeze(Object.fromEntries(Object.entries(rows).map(([lang,values]) => {
     if(values.length !== keys.length || values.some(value => !value)) throw Error('city-video-locale');
     return [lang,Object.freeze(Object.fromEntries(keys.map((key,i)=>[key,values[i]])))];

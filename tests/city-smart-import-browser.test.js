@@ -7,10 +7,9 @@ assert(['chromium', 'webkit'].includes(engine));
 const {spawn} = require('node:child_process');
 const path = require('node:path');
 
-// A newly added application language must automatically enter the browser matrix.
+// Exercise each verified OCR source language, independently of UI-only locales.
 const fs = require('node:fs'), vm = require('node:vm');
-const html = fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
-const langs = vm.runInNewContext(html.match(/const hubSupportedLanguages=(\[[^\]]+\]);/)[1]);
+const langs = vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data/city-import-details.js'),'utf8') + '\nArray.from(CityImportDetails.languages)');
 const storageKey = 'aozMyCity_v1';
 const videoStub = `const CityVideoImport = {limits:{bytes:150*1024*1024}, async importDetails(file,options){\n  if(file.name==='bad.mp4') throw Error('video-duration');\n  if(file.name==='cancel.mp4') { await new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError')),{once:true})); }\n  options.onProgress({phase:'sample',done:1,total:2});\n  options.onProgress({phase:'ocr',done:1,total:2});\n  const s=CityImportDetails; const code=file.name==='arabic.mp4'?'ar':'en'; const obs=CitySmartImport.observation([{label:s.title[code],value:'',header:true},{label:s.stats.find(x=>x.id==='march.speed').labels[code],value:'-32.5%',confidence:98},{label:s.stats.find(x=>x.id==='hospital.capacity').labels[code],value:'+999',confidence:98}],code);\n  const rows=CitySmartImport.combineVideo([obs]);\n  if(code==='ar')rows.forEach(row=>row.review=false);\n  return {rows,observations:[obs],rejected:[{index:0}],video:{missingIds:s.stats.filter(x=>x.id!=='march.speed').map(x=>x.id),truncated:false},retryError:false};\n}};`;
 const ocrStub = `const CityImportOCR = {

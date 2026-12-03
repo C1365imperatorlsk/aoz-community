@@ -196,5 +196,91 @@ const AOZEditorExtrasWords = {
     insert:'Inserisci',favorite:'Aggiungi ai preferiti',unfavorite:'Rimuovi dai preferiti',emptyRecent:'Qui appariranno i simboli inseriti di recente.',emptyFavorite:'Usa ☆ per aggiungere simboli ai preferiti.',
     ready:'Modelli modificabili',simplify:'Semplifica gradiente',simplifyHint:'La semplificazione riduce il numero di sfumature. La versione precedente resta nella cronologia di annullamento.',simplified:'Gradiente semplificato su richiesta.',
     templates:[['Annuncio alleanza',null],['Reclutamento giocatori',null],['Ordine di battaglia','⚔ ORDINE DI BATTAGLIA ⚔\nObiettivo: [inserisci obiettivo]\nRaduno: [ora del server]\nMuovetevi al comando!'],['Regole alleanza',null],['Preparazione evento','★ PREPARAZIONE EVENTO ★\nInizio: [ora del server]\nPreparate truppe e risorse.\nControllate le istruzioni alleanza.'],['Congratulazioni','✦ CONGRATULAZIONI! ✦\nGrande risultato e squadra forte!\nGrazie a tutti per il contributo!'],['Titoli decorativi','╔══ ✦ ALLEANZA ✦ ══╗\n★ Messaggio importante ★\n╚════════════╝'],['Cornici e separatori','╔════════════╗\n  Il tuo testo\n╚════════════╝\n✦ ━━━━━━━━━━ ✦']]
+  },
+  // Authored copy alone does not expose this locale in the Hub.
+  'zh-hans': {
+    "destination": "消息发送位置",
+    "main": "常用",
+    "special": "特殊",
+    "destinations": [
+      "私聊",
+      "联盟聊天",
+      "国家聊天",
+      "群聊",
+      "回复世界帖子",
+      "联盟留言板",
+      "创建联盟公告",
+      "联盟战聊天",
+      "联盟战快捷聊天",
+      "世界通知"
+    ],
+    "visible": "显示文本",
+    "used": "游戏格式代码",
+    "left": "剩余",
+    "budget": "上限（按 UTF-16 代码单元计）",
+    "limitsNote": "有玩家验证了私聊和联盟留言板的限制。其他发送位置的全部服务器限制仍未经过实际验证。",
+    "unknownLimits": "游戏邮件和礼物的限制尚未确认。",
+    "split": "无损拆分",
+    "splitTitle": "消息分段",
+    "splitHint": "每一段都包含自己的格式。段落编号单独显示，不会复制。",
+    "single": "此发送位置只接受一条文本。请缩短内容或简化格式。将多个分段粘贴到同一个输入框时，原有内容可能会被替换。",
+    "splitError": "单个字符或无法拆分的格式块超出限制。请简化其格式。",
+    "part": "第 {n} 段，共 {total} 段",
+    "copyPart": "复制本段",
+    "more": "显示更多",
+    "symbols": "符号和装饰",
+    "symbolCategories": [
+      "最近使用",
+      "收藏",
+      "战斗",
+      "装饰",
+      "箭头",
+      "边框和分隔线",
+      "表情符号"
+    ],
+    "symbolNote": "这 50 个符号已分组在游戏私聊中测试。在其他频道中，显示效果和兼容性可能不同。",
+    "insert": "插入",
+    "favorite": "添加到收藏",
+    "unfavorite": "取消收藏",
+    "emptyRecent": "最近插入的符号会显示在这里。",
+    "emptyFavorite": "点击 ☆ 收藏符号。",
+    "ready": "可编辑模板",
+    "simplify": "简化渐变",
+    "simplifyHint": "简化会减少色阶。上一个版本仍可通过撤销恢复。",
+    "simplified": "已按请求简化渐变。",
+    "templates": [
+      [
+        "联盟公告",
+        null
+      ],
+      [
+        "招募玩家",
+        null
+      ],
+      [
+        "作战指令",
+        "⚔ 作战指令 ⚔\n目标：[输入目标]\n集结：[服务器时间]\n按指令行动！"
+      ],
+      [
+        "联盟规则",
+        null
+      ],
+      [
+        "活动准备",
+        "★ 活动准备 ★\n开始时间：[服务器时间]\n请准备部队和资源。\n查看联盟指示。"
+      ],
+      [
+        "祝贺",
+        "✦ 恭喜！ ✦\n成绩出色，团队给力！\n感谢大家的付出！"
+      ],
+      [
+        "装饰标题",
+        "╔══ ✦ 联盟 ✦ ══╗\n★ 重要消息 ★\n╚════════════╝"
+      ],
+      [
+        "边框和分隔线",
+        "╔════════════╗\n  在此输入内容\n╚════════════╝\n✦ ━━━━━━━━━━ ✦"
+      ]
+    ]
   }
 };
