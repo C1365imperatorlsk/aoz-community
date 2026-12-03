@@ -1103,8 +1103,10 @@ try{(() => {
   $('hubBuild').before(root);
   for(const [code,words] of Object.entries(cityProfileWords))hubCopy[code].city=words.title;
   const live=location.origin==='https://c1365imperatorlsk.github.io'&&location.pathname.startsWith('/aoz-community/');
-  // Public beta uses the existing local profile and backups. Cloud sync remains test-only until real Telegram acceptance.
-  const syncConfig=live?undefined:window.AOZ_CITY_SYNC_CONFIG;
+  // The public app stays local-only. A marked Telegram launch uses the
+  // separate owner-only pilot endpoint; it checks the signed account server-side.
+  const cityPilotLaunch=new URLSearchParams(window.Telegram?.WebApp?.initData||'').get('start_param')==='citypilot';
+  const syncConfig=live?(cityPilotLaunch?{endpoint:'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-city-sync-owner-pilot'}:undefined):window.AOZ_CITY_SYNC_CONFIG;
   const cloudRequest=typeof syncConfig?.endpoint==='string'&&syncConfig.endpoint?CityProfileSync.request(syncConfig.endpoint):undefined;
   const city=CityProfileUI.install({root,meta:db.names,table:gameDB(),engines:{cityPlan,floors},lang,
     buildingName:name,resourceNames:()=>[...s().resources,s().badges],fmt,
