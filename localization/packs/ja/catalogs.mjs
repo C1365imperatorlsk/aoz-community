@@ -83,3 +83,8 @@ const editor='data/message-editor.js', editorExtras='data/message-editor-locales
 add(editor,'locale',literal(read(editor),'locale').en);
 const {templates,...editorLabels}=literal(read(editorExtras),"AOZEditorExtrasWords").en;
 add(editorExtras,"AOZEditorExtrasWords",editorLabels);
+import {words as artifactWords} from '../../../collections/artifacts-locales.mjs';
+import {labels as decorationLabels} from '../../../decorations/locales.mjs';
+add('collections/artifacts-locales.mjs','words',artifactWords.en);
+add('decorations/locales.mjs','labels',decorationLabels.en);
+for(const [i,row] of templates.entries())for(const [j,s] of row.entries())if(s!==null)add(editorExtras,'AOZEditorExtrasWords.templates.'+i+'.'+j,s);
