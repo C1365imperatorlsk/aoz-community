@@ -12,6 +12,7 @@ zh:['依名稱或加成搜尋','排序','預設','名稱','最大戰力','最大
 hr:['Traži po nazivu ili bonusu','Sortiraj','Zadano','Naziv','Maks. snaga','Maks. raskoš','Rijetkost','Rezultati'],
 it:['Cerca per nome o bonus','Ordina','Predefinito','Nome','Potenza max','Lusso max','Rarità','Risultati'],
 pt:['Buscar por nome ou bônus','Ordenar','Padrão','Nome','Poder máx.','Luxo máx.','Raridade','Resultados']};
+if(typeof HubLocales==='object'&&HubLocales.normalize('zh-hans')==='zh-hans'){catalogWords['zh-hans']=["按名称或加成搜索","排序","缺省","名称","最大战力","最大豪华度","稀有度","搜索结果"];}
 for(const [l,a] of Object.entries(catalogWords))Object.assign(words[l],Object.fromEntries(['search','sort','sortDefault','sortName','sortPower','sortLuxury','sortRarity','results'].map((k,i)=>[k,a[i]])));
 const D=islandSource,C=IslandCore,A=islandArt;
 const ids=new Map([...A.ids.map((id,i)=>[id,{atlas:A,i}]),...(A.extra?.ids||[]).map((id,i)=>[id,{atlas:A.extra,i}])]);
@@ -19,6 +20,7 @@ const ids=new Map([...A.ids.map((id,i)=>[id,{atlas:A,i}]),...(A.extra?.ids||[]).
 // verified exchange relations with artwork already present in the atlas.
 const fragmentArt=new Map(D.patch.filter(x=>!ids.has(x.gid)&&ids.has(x.p_gid)).map(x=>[x.gid,x.p_gid]));
 const fragmentArtWords={ru:'Изображение игрового фрагмента',en:'In-game fragment illustration',es:'Ilustración del fragmento del juego',vi:'Hình ảnh mảnh vật phẩm trong trò chơi',ar:'صورة جزء العنصر داخل اللعبة',zh:'遊戲內碎片圖示',hr:'Ilustracija ulomka iz igre',it:'Illustrazione del frammento di gioco',pt:'Ilustração do fragmento no jogo'};
+if(typeof HubLocales==='object'&&HubLocales.normalize('zh-hans')==='zh-hans'){fragmentArtWords['zh-hans']="游戏内碎片图标";}
 for(const [l,word] of Object.entries(fragmentArtWords))words[l].fragmentArt=word;
 function install(root,language){
 const N=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
