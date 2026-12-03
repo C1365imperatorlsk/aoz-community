@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
       await tools.click();
       await page.locator('.at-open:visible').filter({hasText:name}).click();
     };
-    let reference;
+    let reference,buildingReference,technologyReference;
     for(const lang of ['en','de','nl','fr']){
       const draft=lang!=='en';
       const pack=draft?JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json'))):{};
@@ -37,6 +37,26 @@ const server=http.createServer((req,res)=>{
       await page.goto(origin+(draft?'/?packPreview='+lang:'/'));
       assert.equal(await tools.textContent(),draft?shell['script3::words#3[21]']:'Catalog');
       assert.deepEqual(await page.evaluate(()=>Array.from(HubLocales.supported)),['ru','en','es','vi','ar','zh','hr','it','pt']);
+      await open(draft?shell['hubCopy.build']:'Buildings');
+      assert.equal(await page.locator('#heading').textContent(),draft?shell['script3::words[0]']:'City development center');
+      await page.locator('#calc').click();
+      const building=await page.locator('#result .line strong').allTextContents();
+      const digits=values=>values.map(s=>s.match(/\d+/g)?.join('')||'').filter(Boolean);
+      assert(digits(building).length>2);
+      if(draft)assert.deepEqual(digits(building),buildingReference);else buildingReference=digits(building);
+      await open(draft?shell['hubCopy.tech']:'Technology');
+      const tech=page.locator('#hubTech');
+      await tech.locator('.tech-card').first().click();
+      const target=tech.locator('.tech-fields select').nth(1);
+      await target.selectOption('2');
+      const cost=await tech.locator('.tech-fields + div .tech-line strong').allTextContents();
+      const locale=lang;
+      const format=new Intl.NumberFormat(locale);
+      const groupSep=format.formatToParts(12345).find(p=>p.type==='group')?.value;
+      const numberOnly=cost.filter(v=>/^[\d.,\s]+$/.test(v)).map(v=>Number(v.split(groupSep).join('').replace(',','.')));
+      assert(numberOnly.length>=2);
+      if(draft)assert.deepEqual(numberOnly,technologyReference);else technologyReference=numberOnly;
+      assert.equal(await tech.locator('.tech-hero h2').textContent(),draft?pack['data/technology-locales.js']['techWords.title']:'Technologies');
       if(draft){
         await page.locator('.at-navbtn').nth(3).click();
         const labels=pack['data/city-profile-locales.js'];

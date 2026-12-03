@@ -13,5 +13,9 @@
   "data/city-profile-ui.js": "e470a3fc9b431fcc8207ae05863cf5b1e9e2d0f4d99858d1c33a4623b025159c",
   "data/city-import-ui.js": "cd1df9d97d19c7351f186e93550877d35a71e41a2410d306b227520cbfaf9560",
   "data/city-profile-locales.js": "209b016a6706e3f80057c6c6c3fb239393420bc6115a32010179f8fc5824db43",
-  "data/city-profile-sync-locales.js": "50d2698747f35b6ca5b99ea06054308b7bb77b69a9bfb28162941ec0e7b2dc94"
+  "data/city-profile-sync-locales.js": "50d2698747f35b6ca5b99ea06054308b7bb77b69a9bfb28162941ec0e7b2dc94",
+  "data/technology-data.js": "c70d13ee1d64f53a5b7dfac8b9ab13e85fa56be02df8be16e5733542b113a668",
+  "data/technology-core.js": "a88ceb665fd2c769a4e0d6ac0dfb5b1dc8834fdbcc5bc4cc4ca3b441a2ab7fea",
+  "data/technology-locales.js": "8f8303c09267fbd9c9944e91ec95a6af345de876deae77c04a4435e486c4ba4b",
+  "data/technology-ui.js": "46485a5e30a19de36cf33db395aa1bed22f362f9536d0007360bfbbce4256744"
 }

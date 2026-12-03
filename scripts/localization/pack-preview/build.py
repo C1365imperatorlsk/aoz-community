@@ -1,5 +1,6 @@
 """Build a new local-only Hub tree with opt-in previews of three embedded pages."""
 import argparse
+import calculators
 import hashlib
 import html
 import json
@@ -173,7 +174,8 @@ def hub(source, sources):
         if len(profile)+len(screenshot)+len(video)!=len(city):
             raise ValueError('Unbound city-profile fields')
         sync={k.removeprefix('citySyncWords.'):v for k,v in full['data/city-profile-sync-locales.js'].items()}
-        bundles[lang]={'labels':labels,'words':words,'city':profile,'screenshots':screenshot,'video':video,'sync':sync}
+        bundles[lang]={'labels':labels,'words':words,'city':profile,'screenshots':screenshot,'video':video,'sync':sync,
+                       'build':calculators.construction(full),'technology':calculators.technology(full)}
     payload=serialize(bundles).replace('<',r'\u003c')
     source=one(source,'</head>','<script type="application/json" id="localPreviewCopy">'+payload+'</script></head>')
     guard="""const previewCandidate=new URL(location.href).searchParams.get('packPreview');
@@ -181,7 +183,8 @@ const previewLang=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&
 const previewCopy=previewLang?JSON.parse(document.getElementById('localPreviewCopy').textContent)[previewLang]:null;
 const previewPage=(stem)=>stem+(previewLang?'.'+previewLang:'')+'.html';
 """
-    source=one(source,'const hubCopy=',guard+'const hubCopy=')
+    source=one(source,'const lang=()=>',guard+'const lang=()=>')
+    source=calculators.install(source,one)
     source=one(source,'const w=()=>words[lang()]||words.en,L=i=>w()[i]', 'const w=()=>previewCopy?.words||words[lang()]||words.en,L=i=>w()[i]')
     source=one(source,'(hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)', '(previewCopy?.labels[k]||hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)')
     source=one(source,'function hubLabels(){const l=hubCopy[lang()]','function hubLabels(){const l=previewCopy?.labels||hubCopy[lang()]')
