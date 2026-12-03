@@ -30,11 +30,14 @@ const server=http.createServer((req,res)=>{
       await page.locator('.at-open:visible').filter({hasText:name}).click();
     };
     let reference,buildingReference,technologyReference;
+    const calculatorNumbers={};
     for(const lang of ['en','de','nl','fr']){
       const draft=lang!=='en';
       const pack=draft?JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json'))):{};
       const shell=pack['index.html']||{};
-      await page.goto(origin+(draft?'/?packPreview='+lang:'/'));
+      if(lang==='nl'||lang==='fr'){
+        await Promise.all([page.waitForURL('**/?packPreview='+lang),page.locator('#localPackPreviewLanguage').selectOption(lang)]);
+      }else await page.goto(origin+(draft?'/?packPreview='+lang:'/'));
       assert.equal(await tools.textContent(),draft?shell['script3::words#3[21]']:'Catalog');
       assert.deepEqual(await page.evaluate(()=>Array.from(HubLocales.supported)),['ru','en','es','vi','ar','zh','hr','it','pt']);
       await open(draft?shell['hubCopy.build']:'Buildings');
@@ -57,6 +60,45 @@ const server=http.createServer((req,res)=>{
       assert(numberOnly.length>=2);
       if(draft)assert.deepEqual(numberOnly,technologyReference);else technologyReference=numberOnly;
       assert.equal(await tech.locator('.tech-hero h2').textContent(),draft?pack['data/technology-locales.js']['techWords.title']:'Technologies');
+      const compare=async(key,selector)=>{
+        const values=digits(await page.locator(selector).allTextContents());
+        assert(values.length,key+' must render numeric results');
+        if(draft)assert.deepEqual(values,calculatorNumbers[key],key);
+        else calculatorNumbers[key]=values;
+      };
+      await open(draft?shell['hubCopy.plane']:'Warplanes');
+      const plane=page.locator('#hubPlane');
+      await plane.locator('.epAction').first().click();
+      await plane.locator('select').nth(1).selectOption('4');
+      await compare('plane','#hubPlane .line strong');
+      if(draft)assert.equal(await plane.locator('.epAction').first().textContent(),shell['script3::words#2[0]']);
+      for(let i=1;i<6;i++)await plane.locator('.epAction').nth(i).click();
+
+      await open(draft?shell['hubCopy.officer']:'Officers');
+      const officer=page.locator('#hubOfficer');
+      if(draft)assert.equal(await officer.locator('.oh-head h2').textContent(),pack['data/officer-planner.js']['officerWords[0]']);
+      await officer.locator('.oh-card').first().click();
+      await officer.locator('.oh-tile').first().click();
+      await compare('officer','#hubOfficer .line strong');
+
+      await open(draft?shell['hubCopy.island']:'Island');
+      const island=page.locator('#hubIsland');
+      if(draft)assert.equal(await island.locator('.is-hero h2').textContent(),pack['data/island-ui.js']['IslandUI.words.title']);
+      await island.locator('.is-tile').first().click();
+      await island.locator('.is-card').first().click();
+      await island.locator('.is-field select').nth(1).selectOption('2');
+      await compare('island','#hubIsland .is-line strong');
+
+      await open(draft?shell['hubCopy.titan']:'Titans');
+      await page.locator('#tModeTabs .tModeTab').first().click();
+      await page.locator('#tTo').selectOption('4',{force:true});
+      await page.locator('#tCalc').click();
+      await compare('titan','#tResult .line strong');
+      if(draft)assert.equal(await page.locator('#tvHero h2').textContent(),shell['script3::tvWords[0]']);
+      for(let i=1;i<6;i++){
+        await page.locator('#tModeTabs .tModeTab').nth(i).click();
+        const display=await page.locator('#hubTitan').innerText();assert(!display.includes('undefined'),lang+' '+i+' '+display.slice(Math.max(0,display.indexOf('undefined')-100),display.indexOf('undefined')+70));
+      }
       if(draft){
         await page.locator('.at-navbtn').nth(3).click();
         const labels=pack['data/city-profile-locales.js'];
@@ -95,6 +137,7 @@ const server=http.createServer((req,res)=>{
           else assert.deepEqual(values,reference);
         }
       }
+      await page.evaluate(()=>localStorage.clear());
     }
     await page.goto(origin+'/?packPreview=unknown');
     const toggle=page.locator('#hubLanguageToggle');

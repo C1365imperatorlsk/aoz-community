@@ -17,5 +17,13 @@
   "data/technology-data.js": "c70d13ee1d64f53a5b7dfac8b9ab13e85fa56be02df8be16e5733542b113a668",
   "data/technology-core.js": "a88ceb665fd2c769a4e0d6ac0dfb5b1dc8834fdbcc5bc4cc4ca3b441a2ab7fea",
   "data/technology-locales.js": "8f8303c09267fbd9c9944e91ec95a6af345de876deae77c04a4435e486c4ba4b",
-  "data/technology-ui.js": "46485a5e30a19de36cf33db395aa1bed22f362f9536d0007360bfbbce4256744"
+  "data/technology-ui.js": "46485a5e30a19de36cf33db395aa1bed22f362f9536d0007360bfbbce4256744",
+  "data/plane-ui.js": "7bb2c53767537e29e9185ac8e294974a0bca973b354d5920cca37dd65bfa0623",
+  "data/officer-planner.js": "cd17f911a0e70c2883c932e4bb8a2c9c0e4a9a0feecbd4c037b3e00d8bd3bab2",
+  "data/officer-learnable.js": "ff359d670296223bbf98ccfd9cb348b1e906fb330549ed17d35835f469e2b69b",
+  "data/officer-equipment-ui.js": "508a9e2ca9ad7ff8a976c3a9aa7c71660990b7fcb7b7f79a27add36663314ef2",
+  "data/titan-talents/empress-planner.js": "831c794e52cc8e4441d35f8dc451f7a7a98c3507a7b5b7edb3a2b2ecffe7a415",
+  "data/island-ui.js": "5125c81340c99cf1a2a774cbea6e199c5f68107f662d916e45f0248315f0dea7",
+  "data/island-source.js": "f196fdd2ab4b0eb89e162a1159512feacbaca33eb55b623b9f02eeafe38e5979",
+  "data/island-locales.js": "49bca153ea3c6e53cfaa74fe99e9b7876c82e4eac1a467205627af10ea8259ba"
 }

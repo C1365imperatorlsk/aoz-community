@@ -175,7 +175,8 @@ def hub(source, sources):
             raise ValueError('Unbound city-profile fields')
         sync={k.removeprefix('citySyncWords.'):v for k,v in full['data/city-profile-sync-locales.js'].items()}
         bundles[lang]={'labels':labels,'words':words,'city':profile,'screenshots':screenshot,'video':video,'sync':sync,
-                       'build':calculators.construction(full),'technology':calculators.technology(full)}
+                       'languageLabel':full['data/language-picker.js']['HubLanguagePicker.words.change'],
+                       'tables':calculators.other_tables(full),'build':calculators.construction(full),'technology':calculators.technology(full)}
     payload=serialize(bundles).replace('<',r'\u003c')
     source=one(source,'</head>','<script type="application/json" id="localPreviewCopy">'+payload+'</script></head>')
     guard="""const previewCandidate=new URL(location.href).searchParams.get('packPreview');
@@ -184,7 +185,17 @@ const previewCopy=previewLang?JSON.parse(document.getElementById('localPreviewCo
 const previewPage=(stem)=>stem+(previewLang?'.'+previewLang:'')+'.html';
 """
     source=one(source,'const lang=()=>',guard+'const lang=()=>')
-    source=calculators.install(source,one)
+    source=one(source,'const previewPage=',"""if(previewCopy){
+      const select=document.createElement('select');
+      select.id='localPackPreviewLanguage';
+      select.setAttribute('aria-label',previewCopy.languageLabel);
+      for(const id of ['de','nl','fr'])select.add(new Option(HubLocales.all.find(item=>item.id===id).label,id));
+      select.value=previewLang;
+      select.onchange=()=>{const url=new URL(location.href);url.searchParams.set('packPreview',select.value);location.assign(url)};
+      document.querySelector('header').append(select);
+    }
+    const previewPage=""")
+    source=calculators.other_root(calculators.install(source,one),one)
     source=one(source,'const w=()=>words[lang()]||words.en,L=i=>w()[i]', 'const w=()=>previewCopy?.words||words[lang()]||words.en,L=i=>w()[i]')
     source=one(source,'(hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)', '(previewCopy?.labels[k]||hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)')
     source=one(source,'function hubLabels(){const l=hubCopy[lang()]','function hubLabels(){const l=previewCopy?.labels||hubCopy[lang()]')
@@ -230,6 +241,13 @@ def build(output):
         file='data/city-import-ui.js'
         code=one(sources[file],'const w = cityImportWords[lang]','const w = previewCopy?.screenshots || cityImportWords[lang]')
         code=one(code,'const vw = cityVideoWords[lang]','const vw = previewCopy?.video || cityVideoWords[lang]')
+        (stage/file).write_text(code)
+        for file in calculators.MODULES:
+            (stage/file).write_text(calculators.render_module(file,sources[file]))
+        file='data/island-ui.js'
+        code=one(sources[file],'T=()=>words[L()]','T=()=>globalThis.aozPreviewTables?.islandWords||words[L()]')
+        code=one(code,"name=id=>L()==='ru'?", "name=id=>globalThis.aozPreviewTables?.islandNames['n'+id]||(L()==='ru'?")
+        code=one(code,'islandExtraNames[L()][id],setName', 'islandExtraNames[L()][id]),setName')
         (stage/file).write_text(code)
         stage.rename(output)
 

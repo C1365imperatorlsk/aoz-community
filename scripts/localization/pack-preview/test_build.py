@@ -42,7 +42,7 @@ class BuildTest(unittest.TestCase):
                 for source in (build.ROOT/folder).rglob('*'):
                     if source.is_file() and source.suffix in {'.json','.js','.mjs'}:
                         relative=source.relative_to(build.ROOT)
-                        if str(relative) in {'data/city-profile-ui.js','data/city-import-ui.js'}:
+                        if str(relative) in {*build.calculators.MODULES,'data/island-ui.js','data/city-profile-ui.js','data/city-import-ui.js'}:
                             continue
                         self.assertEqual((site/relative).read_bytes(),source.read_bytes(),str(relative))
 

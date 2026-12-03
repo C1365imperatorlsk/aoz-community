@@ -44,7 +44,7 @@ def technology(pack):
 
 def install(source, one):
     for old,new in [
-        ('s=()=>tx[lang()]','s=()=>previewCopy?.build.tx||tx[lang()]'),
+        ('s=()=>tx[lang()]','s=()=>previewCopy?{...tx[lang()],...previewCopy.build.tx}:tx[lang()]'),
         ('name=k=>db.names[k][lang()]','name=k=>previewCopy?.build.names[k]||db.names[k][lang()]'),
         ('pt=()=>plannerText[lang()]','pt=()=>previewCopy?.build.plan||plannerText[lang()]'),
         ("const w=()=>words[lang()]||words.en, root=$('hubBuild')","const w=()=>previewCopy?.build.words||words[lang()]||words.en, root=$('hubBuild')"),
@@ -68,3 +68,100 @@ def install(source, one):
       techLanguages.push(previewLang);
     }"""
     return one(source,'api=TechnologyUI.install(root,lang,',init+'api=TechnologyUI.install(root,()=>previewLang||lang(),')
+
+
+MODULES = {
+    'data/plane-ui.js': 'planeWords planeNames planeHelp planeNavigationCopy planeEffectSpecificLabels planeActiveDescriptions planeActiveLabels planeAttributes',
+    'data/officer-planner.js': 'officerActiveMechanics officerAuditData.words officerEquipmentNames officerEquipmentSkillNames officerEquipmentWords officerExtraWords officerHubWords officerLearnableData.words officerLocalizedNames officerMechanicWords officerPowerSkillWords officerPowerWords officerRules1724 officerRulesExtra officerVerifiedWords officerWords',
+    'data/officer-learnable.js': 'officerAuditData.words officerFortifyWords officerRulesExtra officerVerifiedWords officerWords',
+    'data/officer-equipment-ui.js': 'officerEquipmentNames officerEquipmentSkillNames officerEquipmentWords officerFortifyWords officerMechanicWords',
+    'data/titan-talents/empress-planner.js': 'edAwakeDesc edWords epBattleText epDescriptions epExtra epWords etCopy etNames msEffectText msNames msSkinText msWords teCopy teCrownCopy teGateCopy teLegCopy teTailCopy teWeaponCopy titanAuditCopy titanEffectAuditText ttCopy ttVerifiedCopy',
+}
+
+
+def slots(group, name):
+    entries = {}
+    for k,v in group.items():
+        if k == name:
+            return v
+        if k.startswith(name+'['):
+            tail=k[len(name):]
+            if not re.fullmatch(r'(?:\[\d+\])+',tail):
+                raise ValueError('Unsupported calculator anchor '+k)
+            entries[tuple(map(int,re.findall(r'\d+',tail)))]=v
+    if not entries:
+        raise ValueError('Missing calculator dictionary '+name)
+    def nest(data):
+        if () in data:
+            if len(data)!=1:
+                raise ValueError('Conflicting table depth '+name)
+            return data[()]
+        return [nest({k[1:]:v for k,v in data.items() if k[0]==i})
+                if any(k[0]==i for k in data) else '' for i in range(max(k[0] for k in data)+1)]
+    return nest(entries)
+
+
+def other_tables(pack):
+    tables={}
+    for file,names in MODULES.items():
+        group=pack[file]
+        for name in names.split():
+            if name not in tables and any(k==name or k.startswith(name+'[') for k in group):
+                tables[name]=slots(group,name)
+    group=pack['data/officer-learnable.js']
+    for name in ['officerLearnableData.labels','officerLearnableData.words']:
+        tables[name]=slots(group,name)
+    for name in ['officerActiveMechanics','officerMechanicWords']:
+        tables[name]=slots(group,name)
+    talents=pack['data/titan-talents/empress-planner.js']
+    tables['edWords'].append(talents['(inline)'])
+    tables['etNames'].extend(slots(talents,'epRedNames'))
+    tables['epDescriptions'].extend(slots(talents,'epMoreDescriptions'))
+    tables['epWords'][10]=tables['epExtra'][9]
+    tables['epWords'][21]=tables['edWords'][46]
+    group=pack['index.html']
+    for name in ['tvWords','tvEvoCopy','tArtworkCopy']:
+        tables[name]=slots(group,'script3::'+name)
+    tables['warplaneBase']=slots(group,'script3::words#2')
+    t={}
+    for name in ['titanCopy','empressCopy']:
+        for key,v in fields(group,'script3::'+name+'.').items():
+            if '[' not in key:
+                t[key]=v
+            else:
+                field=key.split('[')[0]
+                t[field]=slots(group,'script3::'+name+'.'+field)
+    if any('<' in v or '>' in v for k,v in group.items() if k.startswith(('script3::titanCopy.','script3::empressCopy.'))):
+        raise ValueError('Markup in titan report')
+    t.update(fields(group,'script3::(inline)#6.'))
+    tables['titanCopy']=t
+    iw=fields(pack['data/island-ui.js'],'IslandUI.words.')
+    port=slots(pack['data/island-locales.js'],'islandPortPlanWords')
+    iw.update(zip(['portPlan','portPlanTip','electroChance','electroDamage','needLevel','electroDesc'],port,strict=True))
+    catalog=slots(pack['data/island-ui.js'],'IslandUI.catalogWords')
+    iw.update(zip(['search','sort','sortDefault','sortName','sortPower','sortLuxury','sortRarity','results'],catalog,strict=True))
+    iw['fragmentArt']=pack['data/island-ui.js']['IslandUI.fragmentArtWords']
+    tables['islandWords']=iw
+    tables['islandNames']=fields(pack['data/island-source.js'],'islandSource.names.')
+    return tables
+
+
+def render_module(file, source):
+    names={name:name for name in MODULES[file].split()}
+    if 'officer' in file:
+        names.update({'A.labels':'officerLearnableData.labels','A.words':'officerLearnableData.words'})
+    for name,key in names.items():
+        # Only named runtime language lookups. Declarations, literals and numbers stay intact.
+        regex=r'(?<![\w.])'+re.escape(name)+r'\[(?:lang\(\)|locale|L)\]'
+        source=re.sub(regex,lambda m:"(globalThis.aozPreviewTables?.["+json.dumps(key)+"]??"+m[0]+")",source)
+    return source
+
+
+def other_root(source, one):
+    source=one(source,'const previewPage=', 'globalThis.aozPreviewTables=previewCopy?.tables;\nif(previewCopy){for(const [key,index] of Object.entries(edStatKeys))previewCopy.tables.etCopy[epKeys[key]]=previewCopy.tables.edWords[index]}\nconst previewPage=')
+    for name in ['tvWords','tvEvoCopy','tArtworkCopy']:
+        source=one(source,name+'[lang()]||'+name+'.en','previewCopy?.tables.'+name+'||'+name+'[lang()]||'+name+'.en')
+    source=one(source,'const tText=()=>titanCopy[lang()]','const tText=()=>previewCopy?{...titanCopy[lang()],...previewCopy.tables.titanCopy}:titanCopy[lang()]')
+    source=one(source,'const l=()=>words[lang()]||words.en,save=', 'const l=()=>previewCopy?.tables.warplaneBase||words[lang()]||words.en,save=')
+    source=one(source,"node('h2','',hubCopy[lang()].plane)","node('h2','',previewCopy?.labels.plane||hubCopy[lang()].plane)")
+    return source
