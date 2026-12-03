@@ -52,3 +52,4 @@ add(island,'catalogWords',literal(read(island),'catalogWords').en);
 add(island,'fragmentArtWords',literal(read(island),'fragmentArtWords').en);
 const islandLocales='data/island-locales.js';
 add(islandLocales,'islandPortPlanWords',literal(read(islandLocales),'islandPortPlanWords').en);
+for(const [i,q] of biolab.quiz.entries()) add(bio,'D.quiz.'+i+'.loc',q.loc.en);
