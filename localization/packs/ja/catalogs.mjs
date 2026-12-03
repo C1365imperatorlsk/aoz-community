@@ -42,3 +42,13 @@ for(const n of ['officerWords','officerExtraWords','officerRules1724','officerVe
 add(island,'words',literal(read(island),'words').en);
 const biolab=JSON.parse(read(bio).match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 add(bio,'D.ui',biolab.ui.en);
+const searchPath='data/tactical-search-index.js';
+const catalog=JSON.parse(read(searchPath).split('const aozSearchCatalog=')[1].trim().replace(/;$/,''));
+for(const group of ['tech','bio']){
+ const rows=catalog[group];
+ for(const [i,row] of rows.entries())add(searchPath,'aozSearchCatalog.'+group+'.'+i+'.'+(row.length-1),row.at(-1)[catalog.langs.indexOf('en')]);
+}
+add(island,'catalogWords',literal(read(island),'catalogWords').en);
+add(island,'fragmentArtWords',literal(read(island),'fragmentArtWords').en);
+const islandLocales='data/island-locales.js';
+add(islandLocales,'islandPortPlanWords',literal(read(islandLocales),'islandPortPlanWords').en);
