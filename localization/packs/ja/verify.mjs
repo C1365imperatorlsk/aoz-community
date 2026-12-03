@@ -14,7 +14,7 @@ privacyFields['document.title'] = privacy.match(/<title>([^<]+)<\/title>/)[1];
 const cityFile = 'data/city-profile-locales.js';
 const citySource = fs.readFileSync(cityFile,'utf8');
 const cityFields = {};
-for (const name of ['cityImportWords','cityVideoWords']) {
+for (const name of ['cityProfileWords','cityImportWords','cityVideoWords']) {
  for (const [key,value] of Object.entries(vm.runInNewContext(citySource+'\n'+name+'.en'))) cityFields[name+'.'+key]=value;
 }
 const sources = {
