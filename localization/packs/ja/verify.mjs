@@ -62,3 +62,26 @@ for (const lang of ['ja','ko','th']) {
  assert.ok(content.children.some(n=>n.textContent===messages.cityPrivacy));
  assert.equal(content.children.find(n=>n.id==='terms').textContent,array[1]);
 }
+
+for(const lang of ['ja','ko','th']){
+ const pack=JSON.parse(fs.readFileSync('localization/packs/'+lang+'/messages.json','utf8'));
+ const extract=(path,group)=>Object.fromEntries(Object.entries(pack[path])
+   .filter(([k])=>k.startsWith(group+'.')).map(([k,v])=>[k.slice(group.length+1),v]));
+ const boardPath='data/board09-locales.js';
+ const dict=extract(boardPath,'messages');
+ const registry={supported:[lang],normalize:()=>lang,languageTag:()=>lang};
+ const src=fs.readFileSync(boardPath,'utf8').replace('const messages = Object.freeze({','const messages = Object.freeze({[lang]:dict,');
+ const api=vm.runInNewContext(src+'\nAOZBoard09Locales',{lang,dict,HubLocales:registry});
+ for(const key of api.keys) assert.ok(api.has(lang,key),key);
+ assert.equal(api.t(lang,'adminApprove'),dict.approve);
+ assert.equal(api.t(lang,'photoCounter',{count:3}),dict.photoCounter.replace('{count}','3'));
+ const telegram='backend/aoz-board-telegram/messages.mjs';
+ const template=fs.readFileSync(telegram,'utf8').replaceAll('export function','function');
+ const build=vm.runInNewContext(template+'\nObject.assign(messages,{[lang]:m}); Object.assign(moderationReasons,{[lang]:r}); Object.assign(pendingMessages,{[lang]:p}); buildMessage',
+ {lang,m:Object.values(extract(telegram,'messages')),r:extract(telegram,'moderationReasons'),p:Object.values(extract(telegram,'pendingMessages'))});
+ for(const [kind,heading] of Object.entries({approved:'messages.0',rejected:'messages.2',expired:'messages.4',hidden:'messages.6',moderation_pending:'pendingMessages.0'})){
+  const msg=build({lang,kind,listing:'12345678-1234-1234-1234-123456789abc',recipient:'1234',reason:'mod_duplicate'});
+  assert.ok(msg.text.startsWith(pack[telegram][heading]),kind);
+  if(kind==='rejected') assert.ok(msg.text.includes(pack[telegram]['moderationReasons.mod_duplicate']));
+ }
+}
