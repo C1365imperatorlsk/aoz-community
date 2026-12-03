@@ -98,6 +98,7 @@ def verify(pack):
         for anchor, source in sources.items():
             translation = words[anchor]
             assert isinstance(translation, str) and translation.strip(), (file, anchor)
+            assert not re.search(r"[<>\x00-\x08\x0b\x0c\x0e-\x1f]", translation), (file, anchor)
             assert sorted(PROTECTED.findall(source)) == sorted(
                 PROTECTED.findall(translation)
             ), (file, anchor)

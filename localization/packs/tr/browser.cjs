@@ -74,6 +74,23 @@ async function check(browser, lang) {
     }, shell);
     assert.equal(await page.locator('#hubHome [data-ui=hero]').textContent(), shell.hero);
     assert.equal(await page.locator('[data-ui=downloadWarning]').textContent(), shell.downloadWarning);
+    const broadcast = Array.from({length: 44}, (_, i) => pack['index.html']['script3::ntWords[' + i + ']']);
+    await page.evaluate(words => {
+      ntWords[lang()] = words;
+      ntHistory = [{id: 'fixture', category: 'global', promo_code: 'TEST', status: 'queued',
+        total: 2, sent: 0, pending: 1, failed: 0, skipped: 0, uncertain: 1, sending: 0}];
+      ntLabels();
+      ntRenderAdmin();
+    }, broadcast);
+    assert.equal(await page.locator('#ntBatchHint').textContent(), broadcast[22]);
+    assert.equal(await page.locator('#ntHistory button').textContent(), broadcast[23]);
+    const confirmation = page.waitForEvent('dialog').then(async dialog => {
+      const text = dialog.message();
+      await dialog.dismiss();
+      return text;
+    });
+    await page.locator('#ntHistory button').evaluate(button => button.click());
+    assert.equal(await confirmation, broadcast[25]);
     await page.goto(origin + '/test-picker');
     const toggle = page.locator('#hubLanguageToggle');
     await toggle.click();
