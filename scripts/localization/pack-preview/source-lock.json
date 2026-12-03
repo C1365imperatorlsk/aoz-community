@@ -1,0 +1,17 @@
+{
+  "index.html": "40fb4f3c12c6b61c3c90af449a70401d7713f55da8cbfa1dfd17fcf6ef9550e3",
+  "biolab-preview.html": "01af9111f0eacd3ff495eb708d4d4646cd8602fe18672d6c285126cdc5af1f27",
+  "collections/artifacts.html": "1e865ef60510e21f6c52de5338542959edb78707f84e3ed81d16d7df3875861b",
+  "collections/artifacts.mjs": "f20bf4b13ad51751760cbbc2ccccef787ae96f74c2a596475c4dc8cba3d463be",
+  "collections/artifacts-locales.mjs": "b12f37f83b448cd2684164d07e7a47cd9063d91e22c1cfa53c2260574dee7d29",
+  "collections/artifacts.json": "9bf8afca417096b878e8ba358530f6e6f728eec0adc128aae3eb4c7baf04e71a",
+  "collections/artifact-progression.json": "778fec28b83d85d15ba3da18c203e3964e6bab334b6a62757c561b35cff339bb",
+  "decorations/index.html": "26c2da8390358bacce449df742f2b6487ceb6359da4eb03195b1cc982c91ad65",
+  "decorations/ui.mjs": "fb4634fe351859cf0b2cad227ea3c753c73f50fa668cc482dbe8633595bacd5c",
+  "decorations/locales.mjs": "fb2faeeb2f711a151f45abdebfe62a8a97b35fa0e6556e3b78dabed6667238d4",
+  "decorations/decorations.json": "257146a439156a67bb861056c33d4074031090d4222686df1b2e8e00f328d243",
+  "data/city-profile-ui.js": "e470a3fc9b431fcc8207ae05863cf5b1e9e2d0f4d99858d1c33a4623b025159c",
+  "data/city-import-ui.js": "cd1df9d97d19c7351f186e93550877d35a71e41a2410d306b227520cbfaf9560",
+  "data/city-profile-locales.js": "209b016a6706e3f80057c6c6c3fb239393420bc6115a32010179f8fc5824db43",
+  "data/city-profile-sync-locales.js": "50d2698747f35b6ca5b99ea06054308b7bb77b69a9bfb28162941ec0e7b2dc94"
+}

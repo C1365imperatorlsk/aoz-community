@@ -1,0 +1,91 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const http=require('node:http');
+const {chromium}=require('playwright-core');
+
+const root=path.resolve(__dirname,'../../..');
+const site=fs.realpathSync(process.argv[2]);
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.webp':'image/webp','.svg':'image/svg+xml'};
+const server=http.createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost');
+  const file=path.resolve(site,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+  if(!file.startsWith(site+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return}
+  res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');
+  fs.createReadStream(file).pipe(res);
+});
+
+(async()=>{
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.AOZ_CHROMIUM,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
+    await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const tools=page.locator('.at-navbtn').nth(1);
+    const open=async name=>{
+      await tools.click();
+      await page.locator('.at-open:visible').filter({hasText:name}).click();
+    };
+    let reference;
+    for(const lang of ['en','de','nl','fr']){
+      const draft=lang!=='en';
+      const pack=draft?JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json'))):{};
+      const shell=pack['index.html']||{};
+      await page.goto(origin+(draft?'/?packPreview='+lang:'/'));
+      assert.equal(await tools.textContent(),draft?shell['script3::words#3[21]']:'Catalog');
+      assert.deepEqual(await page.evaluate(()=>Array.from(HubLocales.supported)),['ru','en','es','vi','ar','zh','hr','it','pt']);
+      if(draft){
+        await page.locator('.at-navbtn').nth(3).click();
+        const labels=pack['data/city-profile-locales.js'];
+        await page.locator('#hubCity').getByText(labels['cityProfileWords.title'],{exact:true}).first().waitFor();
+        await page.locator('#hubCity').getByText(labels['cityImportWords.locales[1]'],{exact:true}).first().waitFor();
+      }
+      for(const [key,en,selector,file] of [
+        ['biolab','Biochemical Lab','#hubBiolab','biolab-preview.html'],
+        ['artifacts','Artifacts','#hub-artifacts','collections/artifacts-locales.mjs'],
+        ['decorations','City decorations','#hub-decorations','decorations/locales.mjs']
+      ]){
+        await open(draft?shell['hubCopy.'+key]:en);
+        const iframe=page.frameLocator(selector+' iframe');
+        const heading=iframe.locator(key==='biolab'?'#title':'h1');
+        const titleKey={biolab:'D.ui.title',artifacts:'words.title',decorations:'labels.title'}[key];
+        const expected=draft?pack[file][titleKey]:en;
+        await heading.getByText(expected,{exact:true}).waitFor({state:'attached'});
+        assert.equal(await iframe.locator('html').getAttribute('lang'),lang);
+        if(key==='biolab'){
+          const buttons=iframe.locator('#tabs button');
+          assert.equal(await buttons.count(),9);
+          for(let i=0;i<9;i++)await buttons.nth(i).click();
+        }else if(key==='artifacts'){
+          await iframe.locator('[data-mode="sets"]').click();
+          assert(await iframe.locator('.artset').count()>0);
+          await iframe.locator('[data-mode="upgrade"]').click();
+          await iframe.locator('.art-picker-trigger').click();
+          assert(await iframe.locator('.art-picker-option').count()>20);
+        }else{
+          await iframe.locator('#to').fill('2');
+          const amounts=await iframe.locator('.result .money dd').allTextContents();
+          assert(amounts.length>=2);
+          const values=amounts.map(s=>Number(s.replace(/\s/g,'').replace('%','').replace(',','.')));
+          assert(values.every(Number.isFinite));
+          if(!draft)reference=values;
+          else assert.deepEqual(values,reference);
+        }
+      }
+    }
+    await page.goto(origin+'/?packPreview=unknown');
+    const toggle=page.locator('#hubLanguageToggle');
+    for(const lang of ['ru','es','vi','ar','zh','hr','it','pt','en']){
+      await toggle.click();
+      const choice=page.locator('.hlpOption[data-language="'+lang+'"]');
+      await choice.click();
+      assert.equal(await page.evaluate(()=>localStorage.getItem('aozHubManualLang')),lang);
+      assert.equal(await page.locator('#lang').inputValue(),lang);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Passed real Hub navigation: English control and 3 preview locales, city import copy, 9 lab tabs, both catalogs and calculator parity.');
+  }finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);server.close();process.exitCode=1});
