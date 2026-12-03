@@ -79,3 +79,7 @@ add(learnable,'officerLearnableData.names',learnData.names);
 add(learnable,'officerAuditData.words',literal(learnSource,'officerAuditData').words.en);
 const titanPlanner='data/titan-talents/empress-planner.js';
 for(const name of ['etCopy','etNames','epWords','epDescriptions','epExtra','epRedNames','epMoreDescriptions','ttCopy','ttVerifiedCopy','edWords','epBattleText','titanAuditCopy','titanEffectAuditText','edAwakeDesc','teCopy','teCrownCopy','teLegCopy','teTailCopy','teWeaponCopy','teGateCopy','msNames','msWords','msEffectText','msSkinText'])add(titanPlanner,name,literal(read(titanPlanner),name).en);
+const editor='data/message-editor.js', editorExtras='data/message-editor-locales.js';
+add(editor,'locale',literal(read(editor),'locale').en);
+const {templates,...editorLabels}=literal(read(editorExtras),"AOZEditorExtrasWords").en;
+add(editorExtras,"AOZEditorExtrasWords",editorLabels);

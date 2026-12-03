@@ -8,7 +8,7 @@ const {chromium} = require('playwright');
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
   const server = http.createServer((req,res) => {
     const file=req.url.split('?')[0].slice(1);
-    if(file!=='technology-preview.html' && !/^data\/[a-z-]+\.(js|css)$/.test(file)) {
+    if(!['technology-preview.html','biolab-preview.html'].includes(file) && !/^data\/[a-z-]+\.(js|css)$/.test(file)) {
       res.writeHead(404).end();
       return;
     }
@@ -48,6 +48,42 @@ const {chromium} = require('playwright');
       assert.ok(result.first.includes(dict['techWords.academy']),lang+' catalog');
       assert.ok(result.detail.includes(dict['techWords.current']),lang+' detail');
     }
+    await page.goto('http://127.0.0.1:'+server.address().port+'/biolab-preview.html');
+    for (const lang of ['ja','ko','th']) {
+      const fields=JSON.parse(fs.readFileSync('localization/packs/'+lang+'/messages.json'))['biolab-preview.html'];
+      const questions=await page.evaluate(({lang,fields})=>{
+        D.ui[lang]={};
+        for(const [key,text] of Object.entries(fields)){
+          if(key.startsWith('D.ui.')) D.ui[lang][key.slice(5)]=text;
+          else {
+            const [, ,row, ,slot]=key.split('.');
+            (D.quiz[row].loc[lang]??=[])[slot]=text;
+          }
+        }
+        L.add(new Option(lang,lang));
+        window.setHubLanguage(lang);
+        if(document.documentElement.lang!==lang || $('title').textContent!==fields['D.ui.title']) throw Error('Biolab language');
+        for(const key of tabs){
+          document.querySelector('[data-tab="'+key+'"]').click();
+          if(tab!==key || !$('panel').textContent.trim())throw Error('Biolab tab '+key);
+        }
+        let count=0;
+        for(const pet of Object.keys(D.pets)){
+          if(!window.aozSearchOpen(Number(pet),'quiz',null))throw Error('Biolab search navigation');
+          const rows=D.quiz.filter(q=>q.pet===Number(pet));
+          const details=[...document.querySelectorAll('[data-question]')];
+          if(rows.length!==details.length)throw Error('Quiz length');
+          rows.forEach((q,i)=>{
+            if(details[i].querySelector('summary').textContent!==q.loc[lang][0] ||
+               details[i].querySelector('li.correct').textContent!==q.loc[lang][q.correct])throw Error('Quiz answer '+i);
+          });
+          count+=rows.length;
+        }
+        return count;
+      },{lang,fields});
+      assert.equal(questions,39);
+    }
+    console.log('Biolab preview: tabs and 39 quiz answers rendered in ja, ko and th.');
     assert.deepEqual(errors,[]);
     console.log('Technology preview: catalog and detail rendered in ja, ko and th.');
   } finally {
