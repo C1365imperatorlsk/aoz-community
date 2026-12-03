@@ -39,3 +39,6 @@ add(index,'#hubPlane.words',literal(planeBlock,'words').en);
 const officers='data/officer-planner.js',plane='data/plane-ui.js',island='data/island-ui.js',bio='biolab-preview.html';
 for(const n of ['planeHelp','planeNavigationCopy','planeEffectSpecificLabels','notes','planeNames'])add(plane,n,literal(read(plane),n).en);
 for(const n of ['officerWords','officerExtraWords','officerRules1724','officerVerifiedWords','officerPowerWords','officerPowerSkillWords','officerHubWords'])add(officers,n,literal(read(officers),n).en);
+add(island,'words',literal(read(island),'words').en);
+const biolab=JSON.parse(read(bio).match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+add(bio,'D.ui',biolab.ui.en);
