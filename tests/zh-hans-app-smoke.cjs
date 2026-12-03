@@ -39,6 +39,23 @@ const base='http://127.0.0.1:8473/';
    const result=page.locator('#aozTacticalResults .at-result-item').filter({hasText:enabled?/远程武器/:/Long-Range Weapons/});
    assert.ok(await result.count()>0,'localized search result');
    await query.fill('');
+   const namedRoutes={
+    build:['Construction planner','建设规划器'],titan:['Titan development center','泰坦发展中心'],plane:['Warplanes','战机'],
+    officer:['Officers','军官'],tech:['Technologies','科技'],island:['Island','岛屿'],biolab:['Biochemical Lab','生化实验室'],
+    editor:['Message editor','消息编辑器'],artifacts:['Artifacts','神器'],decorations:['City decorations','城市装饰'],
+    feedback:['Feedback','反馈'],download:['Download game','下载游戏'],legal:['Privacy policy','隐私政策']
+   };
+   for (const [key,copy] of Object.entries(namedRoutes)) {
+    const id=await page.evaluate(k=>{hubShow(k,false);return hubScreens[k]||null;},key);
+    assert.ok(id,'route '+key);
+    const screen=page.locator('#'+id);
+    await screen.waitFor({state:'visible'});
+    const exp=copy[enabled?1:0];
+    const target=await screen.locator('iframe').count()?screen.locator('iframe').first().contentFrame().locator('body'):screen;
+    await target.filter({hasText:exp}).waitFor({state:'visible',timeout:7000});
+   }
+   assert.match(await page.locator('#analyticsPrivacyAction').innerText(),enabled?/统计/:/statistics|browser/i);
+
 
    await page.evaluate(()=>hubShow('city',false));
    assert.equal(await page.locator('#hubCity').isVisible(),true);
