@@ -38,3 +38,7 @@ load(index,'db.names',Object.fromEntries(Object.entries(database.names).map(([ke
 const techPath='data/technology-locales.js';
 const tech=vm.runInNewContext(read(techPath)+'\ntechWords.en',{technologyData:[]});
 load(techPath,'techWords',tech);
+const [names,effects,descriptions]=vm.runInNewContext(read(techPath)+'\n[techNames,techEffectTranslations,techSkillDescriptions]',{technologyData:[]});
+for(const [name,dict] of [['techNames',names],['techEffectTranslations',effects],['techSkillDescriptions',descriptions]]){
+ load(techPath,name,Object.fromEntries(Object.entries(dict).map(([k,v])=>[k,v.en??k])));
+}

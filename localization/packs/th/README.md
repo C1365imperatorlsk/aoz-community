@@ -11,7 +11,7 @@
 | backend/aoz-notification-pilot/index.ts | Обе позиции messages для тестового сообщения. |
 | data/board09-locales.js | Все 295 полей messages.en, включая форму, оплату, правила, ошибки, модерацию, поиск и уведомления. Добавить объект messages для локали, сохранить исходные алиасы. |
 | backend/aoz-board-telegram/messages.mjs | Все поля messages, moderationReasons, pendingMessages. Восстановить два массива по индексам и объект по ключам. |
-| data/technology-locales.js | Все 87 полей итогового объекта techWords. Добавить словарь под кодом языка после сборки базовых и дополнительных ключей. |
+| data/technology-locales.js | Все 87 полей techWords, 81 название techNames, 23 эффекта techEffectTranslations и 12 описаний techSkillDescriptions. Для трёх последних добавить значение в запись по исходному ключу или ID. Добавить словарь под кодом языка после сборки базовых и дополнительных ключей. |
 | privacy.html | Все 13 позиций data, cityPrivacy, заголовок страницы и доступное имя языка. Добавить массив data и строку cityPrivacy для локали, задать document.title и aria-label при каждом render(). Сохранено утверждение оригинала о недоступности синхронизации. Проверить его актуальность перед выпуском. |
 | index.html | Все поля tx (ресурсы по индексам), plannerText и 20 названий db.names (внести в db.names[id][locale]). Все 32 поля hubCopy.en, 31 позиция fbCopy, 44 позиции ntWords, 7 позиций ntWelcomeWords. Добавить массивы в одноимённые словари по индексам. Заполнить hubCopy['th']. Остальные словари HTML, доступность и выбор языка требуют отдельного подключения. |
 | data/city-profile-sync-locales.js | Все 43 поля citySyncWords.en, включая ошибки, восстановление и подтверждения. Добавить запись citySyncWords['th'] при построении словаря. |
