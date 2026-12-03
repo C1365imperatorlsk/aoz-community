@@ -22,3 +22,6 @@ for(const name of ['fbCopy','ntWords','ntWelcomeWords']){
  const source=read(index).split('const '+name+'=')[1];
  load(index,name,JSON.parse(source.slice(0,source.indexOf('};')+1)).en);
 }
+const boardUi='data/board09-locales.js';
+const boardDictionary=vm.runInNewContext(read(boardUi).replace('const aliases =','globalThis.english=messages.en; const aliases =')+'\nenglish');
+load(boardUi,'messages',boardDictionary);

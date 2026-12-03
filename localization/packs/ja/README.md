@@ -9,6 +9,7 @@
 | backend/aoz-command-menu/index.ts | Запись локали в descriptions для команды запуска. |
 | backend/aoz-notifications/index.ts | Все пять позиций msg для сообщения о подарочном коде. |
 | backend/aoz-notification-pilot/index.ts | Обе позиции messages для тестового сообщения. |
+| data/board09-locales.js | Все 295 полей messages.en, включая форму, оплату, правила, ошибки, модерацию, поиск и уведомления. Добавить объект messages для локали, сохранить исходные алиасы. |
 | backend/aoz-board-telegram/messages.mjs | Все поля messages, moderationReasons, pendingMessages. Восстановить два массива по индексам и объект по ключам. |
 | privacy.html | Все 13 позиций data, cityPrivacy, заголовок страницы и доступное имя языка. Добавить массив data и строку cityPrivacy для локали, задать document.title и aria-label при каждом render(). Сохранено утверждение оригинала о недоступности синхронизации. Проверить его актуальность перед выпуском. |
 | index.html | Все 32 поля hubCopy.en, 31 позиция fbCopy, 44 позиции ntWords, 7 позиций ntWelcomeWords. Добавить массивы в одноимённые словари по индексам. Заполнить hubCopy['ja']. Остальные словари HTML, доступность и выбор языка требуют отдельного подключения. |
