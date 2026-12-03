@@ -56,7 +56,10 @@ def install(source, one):
     if source.count('const l=durationCopy[lang()]')!=2:
         raise ValueError('Duration renderer changed')
     source=source.replace('const l=durationCopy[lang()]','const l=previewCopy?.build.duration||durationCopy[lang()]')
-    init="""if(previewCopy){
+    return one(source,'api=TechnologyUI.install(root,lang,',TECH_INSTALL+'api=TechnologyUI.install(root,()=>previewLang||lang(),')
+
+
+TECH_INSTALL="""if(previewCopy){
       const text=previewCopy.technology;
       techWords[previewLang]=text.words;
       for(const [table,values] of [[techNames,text.techNames],[techEffectTranslations,text.techEffectTranslations],[techSkillDescriptions,text.techSkillDescriptions]]){
@@ -67,7 +70,6 @@ def install(source, one):
       }
       techLanguages.push(previewLang);
     }"""
-    return one(source,'api=TechnologyUI.install(root,lang,',init+'api=TechnologyUI.install(root,()=>previewLang||lang(),')
 
 
 MODULES = {
@@ -103,6 +105,10 @@ def slots(group, name):
 
 def other_tables(pack):
     tables={}
+    for file in MODULES:
+        if any('<' in text or '>' in text for text in pack[file].values()):
+            raise ValueError('Markup in calculator dictionary '+file)
+    tables['planeCompareNote']=pack['data/plane-ui.js']['renderPlaneDevelopment.compareEffect.notes']
     for file,names in MODULES.items():
         group=pack[file]
         for name in names.split():
@@ -142,12 +148,14 @@ def other_tables(pack):
     iw.update(zip(['search','sort','sortDefault','sortName','sortPower','sortLuxury','sortRarity','results'],catalog,strict=True))
     iw['fragmentArt']=pack['data/island-ui.js']['IslandUI.fragmentArtWords']
     tables['islandWords']=iw
-    tables['islandNames']=fields(pack['data/island-source.js'],'islandSource.names.')
+    tables['islandNames']={k:v for k,v in fields(pack['data/island-source.js'],'islandSource.names.').items() if re.fullmatch(r'n[0-9]+',k)}
     return tables
 
 
 def render_module(file, source):
     names={name:name for name in MODULES[file].split()}
+    if file=='data/plane-ui.js':
+        names['notes']='planeCompareNote'
     if 'officer' in file:
         names.update({'A.labels':'officerLearnableData.labels','A.words':'officerLearnableData.words'})
     for name,key in names.items():
@@ -165,3 +173,41 @@ def other_root(source, one):
     source=one(source,'const l=()=>words[lang()]||words.en,save=', 'const l=()=>previewCopy?.tables.warplaneBase||words[lang()]||words.en,save=')
     source=one(source,"node('h2','',hubCopy[lang()].plane)","node('h2','',previewCopy?.labels.plane||hubCopy[lang()].plane)")
     return source
+
+
+def standalone(file,source,packs,one):
+    tech=file=='technology-preview.html'
+    button='language' if tech else 'locale'
+    payload={}
+    for lang,pack in packs.items():
+        text=technology(pack) if tech else other_tables(pack)
+        payload[lang]={
+            'copy':text if tech else {k:text[k] for k in ('islandNames','islandWords')},
+            'label':pack[file]['#'+button+'@aria-label']
+        }
+    serialized=json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+    source=one(source,'</head>','<script type="application/json" id="previewData">'+serialized+'</script></head>')
+    start="const language=document.getElementById('"+button+"');"
+    script="""
+    const initial=new URL(location.href).searchParams.get('packPreview');
+    const packs=JSON.parse(document.getElementById('previewData').textContent);
+    const enabled=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&Object.hasOwn(packs,initial);
+    if(enabled){
+      for(const [id,entry] of Object.entries(packs)){
+        language.add(new Option(new Intl.DisplayNames([id],{type:'language'}).of(id),id));
+        REGISTER
+      }
+      language.value=initial;
+      document.documentElement.lang=initial;
+    }
+    const updatePreview=()=>{
+      const entry=enabled?packs[language.value]:null;
+      language.setAttribute('aria-label',entry?.label||'Language');
+      INSTALL
+    };
+    updatePreview();
+    """
+    register="const previewLang=id,previewCopy={technology:entry.copy};"+TECH_INSTALL if tech else ''
+    install='' if tech else 'globalThis.aozPreviewTables=entry?.copy;'
+    source=one(source,start,start+script.replace('REGISTER',register).replace('INSTALL',install))
+    return one(source,'language.onchange=()=>{','language.onchange=()=>{updatePreview();')

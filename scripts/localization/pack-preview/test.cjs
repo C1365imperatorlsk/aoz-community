@@ -22,7 +22,7 @@ const server=http.createServer((req,res)=>{
   const browser=await chromium.launch({executablePath:process.env.AOZ_CHROMIUM,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
-    await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+    await page.route('**/*',route=>new URL(route.request().url()).origin===origin&&['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     const tools=page.locator('.at-navbtn').nth(1);
     const open=async name=>{
@@ -47,6 +47,14 @@ const server=http.createServer((req,res)=>{
       const digits=values=>values.map(s=>s.match(/\d+/g)?.join('')||'').filter(Boolean);
       assert(digits(building).length>2);
       if(draft)assert.deepEqual(digits(building),buildingReference);else buildingReference=digits(building);
+      await page.locator('#building').selectOption('wall',{force:true});
+      await page.locator('#from').selectOption('1',{force:true});
+      await page.locator('#to').selectOption('3',{force:true});
+      await page.locator('#calc').click();
+      const wallCosts=digits(await page.locator('#result .line strong').allTextContents());
+      assert(wallCosts.length>=2);
+      if(draft)assert.deepEqual(wallCosts,calculatorNumbers.wall);
+      else calculatorNumbers.wall=wallCosts;
       await open(draft?shell['hubCopy.tech']:'Technology');
       const tech=page.locator('#hubTech');
       await tech.locator('.tech-card').first().click();
@@ -148,7 +156,20 @@ const server=http.createServer((req,res)=>{
       assert.equal(await page.evaluate(()=>localStorage.getItem('aozHubManualLang')),lang);
       assert.equal(await page.locator('#lang').inputValue(),lang);
     }
+    for(const [file,picker,heading,group,anchor] of [
+      ['technology-preview.html','#language','.tech-hero h2','data/technology-locales.js','techWords.title'],
+      ['island-preview.html','#locale','.is-hero h2','data/island-ui.js','IslandUI.words.title']
+    ]){
+      await page.goto(origin+'/'+file+'?packPreview=de');
+      for(const lang of ['de','nl','fr','en']){
+        await page.locator(picker).selectOption(lang);
+        assert.equal(await page.locator('html').getAttribute('lang'),lang);
+        const title=lang==='en'?(picker==='#locale'?'Island':'Technologies'):
+          JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json')))[group][anchor];
+        assert.equal(await page.locator(heading).textContent(),title);
+      }
+    }
     assert.deepEqual(errors,[]);
-    console.log('Passed real Hub navigation: English control and 3 preview locales, city import copy, 9 lab tabs, both catalogs and calculator parity.');
+    console.log('Passed Hub navigation, preview language switching, standalone technology and island pages, and numeric comparisons for building, technology, plane, officer, island, titan and decorations.');
   }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1});

@@ -25,5 +25,7 @@
   "data/titan-talents/empress-planner.js": "831c794e52cc8e4441d35f8dc451f7a7a98c3507a7b5b7edb3a2b2ecffe7a415",
   "data/island-ui.js": "5125c81340c99cf1a2a774cbea6e199c5f68107f662d916e45f0248315f0dea7",
   "data/island-source.js": "f196fdd2ab4b0eb89e162a1159512feacbaca33eb55b623b9f02eeafe38e5979",
-  "data/island-locales.js": "49bca153ea3c6e53cfaa74fe99e9b7876c82e4eac1a467205627af10ea8259ba"
+  "data/island-locales.js": "49bca153ea3c6e53cfaa74fe99e9b7876c82e4eac1a467205627af10ea8259ba",
+  "technology-preview.html": "c47cd287b7fe7f4b715ef96cf823c77e939fad562e791371f8ae73a089fc8db6",
+  "island-preview.html": "d491e3dbb9c3b196ddae4f3e05f8a927ca290a0ee786242fc71b2e0d00722149"
 }

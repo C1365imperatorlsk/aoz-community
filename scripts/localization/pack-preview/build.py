@@ -249,6 +249,9 @@ def build(output):
         code=one(code,"name=id=>L()==='ru'?", "name=id=>globalThis.aozPreviewTables?.islandNames['n'+id]||(L()==='ru'?")
         code=one(code,'islandExtraNames[L()][id],setName', 'islandExtraNames[L()][id]),setName')
         (stage/file).write_text(code)
+        packs={lang:load_pack(lang) for lang in LANGUAGES}
+        for file in ['technology-preview.html','island-preview.html']:
+            (stage/file).write_text(calculators.standalone(file,sources[file],packs,one))
         stage.rename(output)
 
 
