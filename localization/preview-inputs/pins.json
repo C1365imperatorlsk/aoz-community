@@ -17,36 +17,40 @@
   "ja": {
     "file": "localization/preview-inputs/ja/messages.json",
     "sha256": "392197ed6975cd21ac6722bf85649b39350b3a1a7a44fc007964c0b5d2d9d486",
-    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
   },
   "ko": {
     "file": "localization/preview-inputs/ko/messages.json",
     "sha256": "cd2164473356d2afb6df5043c24cc76ab5d7254f2ee5cdbcc4b5f8609350f8f7",
-    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
   },
   "th": {
     "file": "localization/preview-inputs/th/messages.json",
     "sha256": "2732ba1737aa6335d4c51140fd3a7420ef436aa637073ebe169fcdbea09464b6",
-    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
   },
   "tr": {
     "file": "localization/preview-inputs/tr/messages.json",
-    "sha256": "c957d96b00726e247ccc257aaf2ea56b1383f0b5c3fe44eb6e206bfa5bca3859",
-    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+    "sha256": "18b3670927510c116c88b82023ac40877583f063410b271eb647dc6f4fb1431a",
+    "source": "c849ed2e852842daaebbf56d0d7422394261ebd7",
+    "validationSha256": "b05c9fc5b2b7428092d1b014d7aa2ac2de86da4fd95dcfd914fa202b4ffb7860"
   },
   "pl": {
     "file": "localization/preview-inputs/pl/messages.json",
-    "sha256": "7915366d52b17171da50b5c99e4aff16f214e6276e1b3e0c03200467ce47be84",
-    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+    "sha256": "429fe51764c0ab92fab686a9f87ef306bc46d5b7bb8728ab0ab25d922fec7a60",
+    "source": "c849ed2e852842daaebbf56d0d7422394261ebd7",
+    "validationSha256": "f729439b5633b6f8bad3403f5d4180b8e554de7adc78f297bdb79741be3612fb"
   },
   "ms": {
     "file": "localization/preview-inputs/ms/messages.json",
-    "sha256": "40d43c3c17c9dd776c9e104339096fb95a9f065b22a525892bd0a28bb9e4b61a",
-    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+    "sha256": "fef494cd6449beac124b3ec6ecfd3c3ac3b58a9984b76526b701e5ca9554f4ca",
+    "source": "c849ed2e852842daaebbf56d0d7422394261ebd7",
+    "validationSha256": "3f94ed5cf856f834448b575d341168b26ddfc5796dfdb1fc9afd121b18e8879e"
   },
   "id": {
     "file": "localization/preview-inputs/id/messages.json",
-    "sha256": "a092460a38e82e655808268fe258c6f328d48ce1fa3bf7c0f2cf2857cf8d2350",
-    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+    "sha256": "d4f89743043dc3acae277c0bd01b83789117ddff0efaaa4a2ac1b7a4b800a34b",
+    "source": "c849ed2e852842daaebbf56d0d7422394261ebd7",
+    "validationSha256": "20c1af20e51ae09ce2d663422099e2a51fb11938495686712e8e48b4d09aaec9"
   }
 }

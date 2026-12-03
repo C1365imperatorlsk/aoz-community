@@ -19,10 +19,17 @@ def candidate(output):
         raise ValueError('Candidate language set changed')
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         workspace=Path(tmp)
+        validation={}
         for lang in DRAFTS:
             raw=(build.ROOT/pins[lang]['file']).read_bytes()
             if hashlib.sha256(raw).hexdigest()!=pins[lang]['sha256']:
                 raise ValueError('Pack drift: '+lang)
+            if lang in ('tr','pl','ms','id'):
+                side=(build.ROOT/pins[lang]['file']).with_name('mobile-validation.json').read_bytes()
+                if hashlib.sha256(side).hexdigest()!=pins[lang]['validationSha256']:
+                    raise ValueError('Validation source drift: '+lang)
+                fields=build.lookup(build.read_json(side),'index.html',['#fbForm #fbDescription@validity.valueMissing'])
+                validation[lang]=fields['#fbForm #fbDescription@validity.valueMissing']
             target=workspace/'packs'/lang
             target.mkdir(parents=True)
             (target/'messages.json').write_bytes(raw)
@@ -45,7 +52,19 @@ def candidate(output):
         code=build.one(code,'for(const id of '+build.serialize(DRAFTS)+'){const entry=', 'for(const id of '+ids+'){const entry=')
         code=build.one(code,'globalThis.aozPreviewChoices[id];','entry.flag;')
         code=build.one(code,"document.documentElement.lang=lang()==='zh'?'zh-Hant':lang()==='zh-hans'?'zh-Hans':lang();","document.documentElement.lang=previewLang||(lang()==='zh'?'zh-Hant':lang()==='zh-hans'?'zh-Hans':lang());")
-        f.write_text(code)
+        messages=build.serialize(validation).replace('<',r'\u003c')
+        hook="""<script type="application/json" id="previewFeedbackMessages">MESSAGES</script><script>
+(() => {
+  if(!globalThis.aozEarlyCopy)return;
+  const id=new URL(location.href).searchParams.get('packPreview');
+  const messages=JSON.parse(document.getElementById('previewFeedbackMessages').textContent);
+  if(!Object.hasOwn(messages,id))return;
+  const field=document.querySelector('#fbForm #fbDescription');
+  field.addEventListener('invalid',()=>field.setCustomValidity(field.validity.valueMissing?messages[id]:''));
+  field.addEventListener('input',()=>field.setCustomValidity(''));
+})();
+</script>"""
+        f.write_text(build.one(code,'</body>',hook.replace('MESSAGES',messages)+'</body>'))
         site.rename(output)
 
 

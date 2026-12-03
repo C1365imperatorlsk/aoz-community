@@ -41,6 +41,16 @@ const server=http.createServer((req,res)=>{
         if(ids.indexOf(id)>=10){
           const expected=await page.evaluate(id=>JSON.parse(document.getElementById('localPreviewCopy').textContent)[id].surfaces.legal[0],id);
           assert.equal(legal,expected,id);
+          if(['tr','pl','ms','id'].includes(id)){
+            const check=await page.locator('#fbForm #fbDescription').evaluate(field=>{
+              field.value='';field.checkValidity();
+              const empty=field.validationMessage;
+              field.value='fixture';field.dispatchEvent(new Event('input'));
+              return [empty,field.validity.valid];
+            });
+            const copy=JSON.parse(fs.readFileSync(path.join(root,'localization/preview-inputs',id,'mobile-validation.json')));
+            assert.deepEqual(check,[copy['index.html']['#fbForm #fbDescription@validity.valueMissing'],true]);
+          }
         }else{
           assert.equal(await page.locator('#lang').inputValue(),id,id);
           if(id==='zh')traditional=legal;
