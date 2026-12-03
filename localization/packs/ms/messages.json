@@ -73,7 +73,10 @@
     "script3::words[11]": "Kekurangan",
     "script3::words[12]": "Mencukupi",
     "script3::words[2]": "Bandar",
-    "script3::words[5]": "Teknologi"
+    "script3::words[5]": "Teknologi",
+    "nav.hubnav@aria-label": "Navigasi",
+    "bilingual::script3::tx.toLabel": "Tahap sasaran",
+    "bilingual::script3::plannerText.sequence": "Urutan naik taraf"
   },
   "backend/aoz-command-menu/index.ts": {
     "descriptions": "Mulakan / mulakan semula bot"
@@ -195,6 +198,14 @@
     "cityVideoWords.rows[8]": "Bingkai menunjukkan nilai berbeza",
     "cityVideoWords.rows[9]": "Pilih video sehingga 60 saat, 150 MiB dan 4 MP."
   },
+  "data/island-ui.js": {
+    "bilingual::IslandUI.words.sets": "Set",
+    "bilingual::IslandUI.words.all": "Semua",
+    "bilingual::IslandUI.words.empty": "Tiada hasil",
+    "bilingual::IslandUI.words.to": "Tahap sasaran",
+    "bilingual::IslandUI.words.current": "Semasa",
+    "bilingual::IslandUI.words.owned": "Tersedia"
+  },
   "data/language-picker.js": {
     "HubLanguagePicker.words.change": "Pilih bahasa",
     "HubLanguagePicker.words.close": "Tutup pemilihan bahasa",
@@ -249,7 +260,8 @@
     "script1::data[6]": "Anda boleh mematikan analitik dalam aplikasi. Pembatalan langganan tidak memadamkan rekod secara automatik. Hubungi pemilik untuk mendapatkan akses, pembetulan atau pemadaman. Jangan siarkan butiran peribadi. Kosongkan data laman dalam aplikasi klien anda untuk memadamkan data setempat. Data hanya disimpan selama diperlukan untuk operasi atau bagi mematuhi undang-undang. Pemadaman mesti turut meliputi salinan sandaran. Prosedur pemadaman dan tempoh penyimpanan salinan sandaran sedang dimuktamadkan. Pemilik mesti memaklumkan pengguna tentang perubahan penting dan insiden apabila berkenaan.",
     "script1::data[7]": "Perkhidmatan rujukan percuma. Pengiraan mungkin kurang tepat. Semak dalam permainan. Jangan gunakan Hub untuk spam, penipuan, ancaman, kandungan yang menyalahi undang-undang, pelanggaran hak atau pelanggaran peraturan Telegram atau permainan. Anda bertanggungjawab atas mesej yang anda hantar. Ketersediaan dan keputusan permainan tidak dijamin.",
     "script1::data[8]": "Hak terhadap permainan, tanda dagangan dan bahan pihak ketiga dimiliki oleh pemegang hak masing-masing. Lesen repositori hanya meliputi bahan milik projek. Fakta permainan tidak termasuk dalam lesen tersebut. Hantar aduan hak yang khusus berserta asasnya kepada pemilik. Hub tidak memproses bayaran, menjadi pengantara atau menjamin urus niaga. Papan ujian bersifat persendirian.",
-    "script1::data[9]": "Laporan isu GitHub boleh dilihat oleh orang ramai. Minta saluran peribadi untuk urusan peribadi. Jangan siarkan data peribadi, token atau kata laluan di situ."
+    "script1::data[9]": "Laporan isu GitHub boleh dilihat oleh orang ramai. Minta saluran peribadi untuk urusan peribadi. Jangan siarkan data peribadi, token atau kata laluan di situ.",
+    "#language@aria-label": "Bahasa"
   },
   "data/board09-locales.js": {
     "messages.openModeration": "Buka panel penyemakan",
@@ -421,6 +433,16 @@
     "D.ui.target": "Tahap sasaran",
     "D.ui.upgradeSteps": "Langkah naik taraf",
     "D.quiz[1].loc[1]": "Bandar",
-    "D.quiz[30].loc[1]": "Penampilan"
+    "D.quiz[30].loc[1]": "Penampilan",
+    "#lang@aria-label": "Bahasa"
+  },
+  "technology-preview.html": {
+    "#language@aria-label": "Bahasa"
+  },
+  "island-preview.html": {
+    "#locale@aria-label": "Bahasa"
+  },
+  "decorations/index.html": {
+    "#tabs@aria-label": "Bahagian"
   }
 }

@@ -13,6 +13,10 @@ from source_tables import extra
 report = json.loads(subprocess.check_output(
     ["node", "scripts/localization/inventory.cjs"], cwd=root, text=True))
 tables = extra(root)
+bilingual = json.loads(subprocess.check_output(
+    ["node", str(pack.parent / "tr" / "bilingual.cjs")], cwd=root, text=True))
+for file, dictionary in bilingual.items():
+    tables.setdefault(file, {}).update(dictionary)
 for row in report["rows"]:
     if "en" in row["values"]:
         anchor = row["id"].split("::", 1)[1]

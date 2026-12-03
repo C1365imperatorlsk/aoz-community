@@ -41,4 +41,27 @@ def extra(root):
             for obj in d[group]:
                 field='en' if group=='items' else 'name'
                 if obj.get(field):put(path,f"{group}[id={obj['id']}].{field}",obj[field])
+    def js_data(path,name):
+        start=re.search(r'const '+name+r'\s*=\s*',read(path)).end()
+        return json.JSONDecoder().raw_decode(read(path)[start:])[0]
+    for path,name in [('data/building-reference.js','buildingEffectNames'),('data/technology-data.js','technologyEffectNames')]:
+        for id,text in js_data(path,name).items():put(path,f'{name}[{id}]',text)
+    path='data/officer-equipment.js'
+    for group,items in js_data(path,'officerEquipmentData').items():
+        for item in items:put(path,f"officerEquipmentData.{group}[id={item['id']}].name",item['name'])
+    path='data/island-source.js'
+    for key,text in js_data(path,'islandSource')['names'].items():
+        if re.fullmatch(r'n\d+',key):put(path,'islandSource.names.'+key,text)
+    path='decorations/decorations.json'
+    for row in json.loads(read(path))['sets']:
+        put(path,f"sets[id={row['id']}].bonus.name",row['bonus']['name'])
+    from html.parser import HTMLParser
+    class Attributes(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            attrs=dict(attrs)
+            if 'aria-label' not in attrs:return
+            selector=('#'+attrs['id']) if attrs.get('id') else (tag+'.'+attrs['class'])
+            put(path,selector+'@aria-label',attrs['aria-label'])
+    for path in ['index.html','privacy.html','technology-preview.html','island-preview.html','biolab-preview.html','decorations/index.html']:
+        Attributes().feed(read(path))
     return output

@@ -2,7 +2,7 @@
 
 База `8deb709a800c2587255b5a2a99c741ccfb31e6ad`. Строки оболочки и выбора языка подготовлены вручную. Для остальных модулей применена локальная модель перевода. Это черновые предложения для языковой вычитки. Отдельные игровые термины, имена и формулировки требуют сверки. Непроверенные названия нельзя считать официальными.
 
-Верхний ключ — путь относительно корня. В указанном файле добавьте значение по якорю в словарь нового языка. Якоря scriptN:: и позиционные селекторы соответствуют scripts/localization/inventory.cjs. Сохраняйте локализуемую позицию и исходную схему, включая разделители в позиционных списках. Для идентификаторов объектов используйте поле id, для techNameRows и techEffectRows — исходное английское название в первом столбце. В тактическом индексе допишите строку в новую языковую колонку указанного массива. Для D.quiz[i].loc[j] добавьте ответ j в массив новой локали вопроса i. Для каталогов и D.names используйте отдельную таблицу подписей по ID. Параметры расчётов не входят в пакет.
+Верхний ключ — путь относительно корня. В указанном файле добавьте значение по якорю в словарь нового языка. Якоря scriptN:: и позиционные селекторы соответствуют scripts/localization/inventory.cjs. Сохраняйте локализуемую позицию и исходную схему, включая разделители в позиционных списках. Для идентификаторов объектов используйте поле id, для techNameRows и techEffectRows — исходное английское название в первом столбце. В тактическом индексе допишите строку в новую языковую колонку указанного массива. Для D.quiz[i].loc[j] добавьте ответ j в массив новой локали вопроса i. Якорь bilingual:: относится к литеральной паре ru/en в том же файле. Якорь вида CSS@aria-label обозначает атрибут элемента. Для каталогов и D.names используйте отдельную таблицу подписей по ID. Параметры расчётов не входят в пакет.
 
 Помимо 32 из 32 полей исходного объекта hubCopy подготовлены следующие записи. Знаменатель — строки, найденные для данного файла при этой проверке. Справочник не измеряет всё приложение.
 
@@ -11,31 +11,39 @@
 | `backend/aoz-command-menu/index.ts` | 1 / 1 |
 | `backend/aoz-notification-pilot/index.ts` | 2 / 2 |
 | `backend/aoz-notifications/index.ts` | 6 / 6 |
-| `data/city-profile-locales.js` | 100 / 103 |
+| `data/city-profile-locales.js` | 103 / 103 |
 | `data/island-locales.js` | 6 / 6 |
-| `data/island-ui.js` | 9 / 9 |
+| `data/island-ui.js` | 55 / 55 |
 | `data/language-picker.js` | 3 / 3 |
-| `data/message-editor-locales.js` | 57 / 58 |
+| `data/message-editor-locales.js` | 58 / 58 |
 | `data/message-editor.js` | 67 / 67 |
 | `data/officer-equipment-ui.js` | 67 / 67 |
 | `data/officer-learnable.js` | 135 / 135 |
 | `data/officer-planner.js` | 201 / 201 |
-| `data/plane-ui.js` | 149 / 151 |
+| `data/plane-ui.js` | 151 / 151 |
 | `data/technology-locales.js` | 186 / 186 |
 | `data/titan-talents/empress-planner.js` | 291 / 291 |
 | `data/titan-talents/empress-ui.js` | 34 / 34 |
-| `index.html` | 638 / 638 |
-| `privacy.html` | 14 / 14 |
-| `data/board09-locales.js` | 293 / 295 |
+| `index.html` | 688 / 688 |
+| `privacy.html` | 15 / 15 |
+| `data/board09-locales.js` | 295 / 295 |
 | `backend/aoz-board-telegram/messages.mjs` | 24 / 24 |
 | `data/city-profile-sync-locales.js` | 43 / 43 |
 | `collections/artifacts-locales.mjs` | 27 / 27 |
 | `decorations/locales.mjs` | 46 / 46 |
-| `collections/artifact-progression.json` | 55 / 56 |
+| `collections/artifact-progression.json` | 56 / 56 |
 | `decorations/ui.mjs` | 19 / 19 |
-| `biolab-preview.html` | 420 / 422 |
-| `data/tactical-search-index.js` | 155 / 160 |
+| `biolab-preview.html` | 415 / 423 |
+| `data/tactical-search-index.js` | 160 / 160 |
 | `collections/artifacts.json` | 64 / 64 |
-| `decorations/decorations.json` | 53 / 54 |
+| `decorations/decorations.json` | 57 / 57 |
+| `data/building-reference.js` | 27 / 27 |
+| `data/technology-data.js` | 60 / 60 |
+| `data/officer-equipment.js` | 64 / 66 |
+| `data/island-source.js` | 141 / 144 |
+| `technology-preview.html` | 1 / 1 |
+| `island-preview.html` | 1 / 1 |
+| `decorations/index.html` | 1 / 1 |
+| `data/island-names.js` | 6 / 6 |
 
-Остаются статическая разметка, дополнения вне инвентаризации, имена и материалы без проверенного соответствия, динамические сообщения и строки без исходного английского текста. Сверка в игре, подключение локали в Hub и доставка в Telegram не выполнены. Для проверок из корня установите зависимости командой `npm ci --prefix scripts/localization` и запустите `python3 localization/packs/pl/verify.py`. Проверяются якоря, количество покрытых записей по файлам, переменные, числовые фрагменты, переводы строк и разметка.
+Остаются статическая разметка, дополнения вне инвентаризации, имена и материалы без проверенного соответствия, динамические сообщения и строки без исходного английского текста. В Chromium проверена точка входа collections/artifacts.html и открытие вкладки наборов при ширине 390 px для четырёх локалей. Тест временно подставляет пакет в HTTP-ответ тестовой страницы. Полная интеграция, игровое устройство и доставка в Telegram не проверены. Общие тестовые извлекатели и browser.cjs находятся в соседнем пакете tr. Для проверок из корня установите зависимости командой `npm ci --prefix scripts/localization` и запустите `python3 localization/packs/pl/verify.py`. Проверяются якоря, количество покрытых записей по файлам, переменные, числовые фрагменты, переводы строк и разметка.
