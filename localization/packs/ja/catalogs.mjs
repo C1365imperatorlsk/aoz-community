@@ -88,3 +88,21 @@ import {labels as decorationLabels} from '../../../decorations/locales.mjs';
 add('collections/artifacts-locales.mjs','words',artifactWords.en);
 add('decorations/locales.mjs','labels',decorationLabels.en);
 for(const [i,row] of templates.entries())for(const [j,s] of row.entries())if(s!==null)add(editorExtras,'AOZEditorExtrasWords.templates.'+i+'.'+j,s);
+const artDataPath='collections/artifacts.json',artData=JSON.parse(read(artDataPath));
+for(const group of ['artifacts','sets'])for(const [i,row] of artData[group].entries())add(artDataPath,group+'.'+i+'.name',row.name);
+const progPath='collections/artifact-progression.json';
+for(const [id,row] of Object.entries(JSON.parse(read(progPath)).effects))add(progPath,'effects.'+id+'.0',row[0]);
+const decorPath='decorations/decorations.json',decor=JSON.parse(read(decorPath));
+for(const [i,row] of decor.items.entries())add(decorPath,'items.'+i+'.en',row.en);
+for(const [i,row] of decor.sets.entries()){
+ add(decorPath,'sets.'+i+'.name',row.name);
+ for(const [j,item] of row.items.entries())add(decorPath,'sets.'+i+'.items.'+j+'.en',item.en);
+}
+add('decorations/ui.mjs','effectEn',literal(read('decorations/ui.mjs'),'effectEn'));
+for(const [i,row] of decor.sets.entries())add(decorPath,'sets.'+i+'.bonus.name',row.bonus.name);
+for(const [i,item] of decor.items.entries()){
+ for(const [j,level] of (item.levels??[]).entries())for(const [k,m] of level.materials.entries())add(decorPath,'items.'+i+'.levels.'+j+'.materials.'+k+'.name',m.name);
+}
+for(const n of ['durationCopy','androidGuide','acWords','asWords','auWords','contactCopy','loadingCopy','marketCopy','analyticsPrivacyWords','backCopy','legal'])add(index,n,literal(html,n).en);
+const {path:appleHelpPath,...iosText}=literal(html,'iosGuide').en;
+add(index,'iosGuide',iosText);

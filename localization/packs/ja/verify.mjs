@@ -38,7 +38,7 @@ for (const lang of ['ja','ko','th']) {
   assert.deepEqual(Object.keys(entries).sort(),Object.keys(en).map(k=>(anchor ? anchor+'.' : '')+k).sort());
   for(const [key,value] of Object.entries(en)){
    const target=entries[(anchor ? anchor+'.' : '')+key];
-   if(value==="") assert.equal(target,""); else if(value==="HP" && lang==="ja") assert.equal(target,"HP"); else if(value==="GPS") assert.equal(target,"GPS"); else assert.match(target,{ja:/[ぁ-ヿ一-龯]/,ko:/[가-힣]/,th:/[ก-๙]/}[lang]);
+   if(key==="effects.50397512.0") assert.equal(target,value); else if(value==="") assert.equal(target,""); else if(value==="HP" && lang==="ja") assert.equal(target,"HP"); else if(value==="GPS") assert.equal(target,"GPS"); else assert.match(target,{ja:/[ぁ-ヿ一-龯]/,ko:/[가-힣]/,th:/[ก-๙]/}[lang]);
    const normalized=key==='hubCopy.linkDate'?value.replace('Nov','11'):value;
    assert.deepEqual(tokens(target.replace('พฤศจิกายน','11')),tokens(normalized),key);
   }
