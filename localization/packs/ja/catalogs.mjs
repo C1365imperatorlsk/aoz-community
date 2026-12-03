@@ -53,3 +53,8 @@ add(island,'fragmentArtWords',literal(read(island),'fragmentArtWords').en);
 const islandLocales='data/island-locales.js';
 add(islandLocales,'islandPortPlanWords',literal(read(islandLocales),'islandPortPlanWords').en);
 for(const [i,q] of biolab.quiz.entries()) add(bio,'D.quiz.'+i+'.loc',q.loc.en);
+const islandSource=JSON.parse(read('data/island-source.js').split('const islandSource = ')[1].split(';\n')[0]);
+const islandLocaleSource=read(islandLocales);
+const rowIds=islandLocaleSource.match(/const islandNameRows=`([\s\S]*?)`/)[1].trim().split('\n').map(row=>row.split('|')[0]);
+const parents=literal(islandLocaleSource,'fragmentParents');
+for(const id of [...rowIds,...Object.keys(parents)])add(islandLocales,'islandExtraNames.'+id,islandSource.names['n'+id]);
