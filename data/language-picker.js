@@ -22,6 +22,7 @@ const HubLanguagePicker = (() => {
     vi: {title: 'Ngôn ngữ ứng dụng', change: 'Chọn ngôn ngữ', close: 'Đóng bảng chọn ngôn ngữ'},
     ar: {title: 'لغة التطبيق', change: 'اختيار اللغة', close: 'إغلاق اختيار اللغة'},
     zh: {title: '應用程式語言', change: '選擇語言', close: '關閉語言選單'},
+    'zh-hans': {title: '应用语言', change: '选择语言', close: '关闭语言菜单'},
     hr: {title: 'Jezik aplikacije', change: 'Odaberi jezik', close: 'Zatvori odabir jezika'},
     it: {title: 'Lingua dell’app', change: 'Scegli lingua', close: 'Chiudi selezione lingua'},
     pt: {title: 'Idioma do aplicativo', change: 'Escolher idioma', close: 'Fechar seleção de idioma'}
