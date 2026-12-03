@@ -53,3 +53,5 @@ const techLoader=pageText.split('// Technology catalog is loaded on demand')[1].
 load(index,'#hubTech.messages',vm.runInNewContext('('+techLoader+')').en);
 const preview='technology-preview.html';
 fields[preview]={'document.title':read(preview).match(/<title>(.*?)<\/title>/)[1],'#language[aria-label]':read(preview).match(/id="language" aria-label="([^"]+)"/)[1]};
+import {catalogFields} from './catalogs.mjs';
+for(const [path,copy] of Object.entries(catalogFields)) Object.assign(fields[path]??={},copy);
