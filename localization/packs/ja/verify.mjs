@@ -1,3 +1,4 @@
+import {fields as stageTwo} from './stage2.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -23,6 +24,11 @@ const sources = {
  'index.html': ['hubCopy',shell],
  'data/city-profile-sync-locales.js': ['citySyncWords',vm.runInNewContext(sync+'\ncitySyncWords.en')],
 };
+sources['index.html']=['',Object.fromEntries(Object.entries(shell).map(([k,v])=>['hubCopy.'+k,v]))];
+for(const [path,dictionary] of Object.entries(stageTwo)){
+ const entry=sources[path]??=['',{}];
+ Object.assign(entry[1],dictionary);
+}
 const tokens = text => (text.match(/\$\{[^}]+\}|\{\w+\}|%[sd]|\d+/g)||[]).sort();
 for (const lang of ['ja','ko','th']) {
  const pack=JSON.parse(fs.readFileSync('localization/packs/'+lang+'/messages.json','utf8'));
@@ -33,7 +39,7 @@ for (const lang of ['ja','ko','th']) {
   for(const [key,value] of Object.entries(en)){
    const target=entries[(anchor ? anchor+'.' : '')+key];
    assert.match(target,{ja:/[ぁ-ヿ一-龯]/,ko:/[가-힣]/,th:/[ก-๙]/}[lang]);
-   const normalized=key==='linkDate'?value.replace('Nov','11'):value;
+   const normalized=key==='hubCopy.linkDate'?value.replace('Nov','11'):value;
    assert.deepEqual(tokens(target.replace('พฤศจิกายน','11')),tokens(normalized),key);
   }
  }
