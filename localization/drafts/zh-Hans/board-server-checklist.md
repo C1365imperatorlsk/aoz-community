@@ -8,3 +8,29 @@ Message rendering and the translation worker can now distinguish the two scripts
 - In disposable staging, validate listing languages, cache isolation in both directions, outbox preference and notification text, target script through the selected provider, and all old aliases. Use synthetic fixtures, do not read real listings or send bot messages during development. No frontend release flag until the full app is accepted.
  
 Azure documents the two separate language tags in its [language support table](https://learn.microsoft.com/azure/ai-services/Translator/language-support). This branch's worker tests use stubbed providers, and are not a real provider quality acceptance test.
+
+## Staged SQL handoff
+
+`backend/sql/aoz_board_zh_hans.sql` is a staged, transactional change for
+the expected schema after the Portuguese and board-retention migrations.
+The future edge environment switch is `AOZ_BOARD_ZH_HANS_ENABLED=true`;
+keep it unset until the schema and a complete closed-board test pass. The
+patch does not turn on the frontend language, add an analytics metric, or
+change authentication/roles or existing translation quotas. Until a
+separate analytics decision, do not submit a metric key unsupported by
+the existing analytics allowlist.
+
+Isolated test (PostgreSQL through PGlite, not a Supabase deployment):
+
+```sh
+npm install --prefix /tmp/aoz-pglite --no-audit --no-fund @electric-sql/pglite@0.3.14
+PGLITE_MODULE=/tmp/aoz-pglite/node_modules/@electric-sql/pglite node --test tests/board09-zh-hans-schema.test.cjs
+```
+
+The fixture uses the real cache-retention procedure, sourced from this
+repository, and reduced stand-ins for unrelated business functions.
+It checks distinct tags, all five table constraints, preservation of
+cache rows for both Chinese scripts, ACL preservation and rollback on
+a mismatched function signature/body. Run an acceptance test with the
+actual closed-board schema before any deployment. If the expected
+function layout differs, stop and inspect it; do not bypass the guard.
