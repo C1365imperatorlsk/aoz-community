@@ -34,6 +34,12 @@ const base='http://127.0.0.1:8473/';
    assert.equal(out.title,enabled?'zh-Hans':'en');
    assert.match(out.picker,enabled?/选择语言/:/Choose language/);
    assert.match(out.visible,enabled?/我的工具/:/My tools/);
+   const query=page.locator('.at-searchline input');
+   await query.fill(enabled?'远程武器':'Long-Range Weapons');
+   const result=page.locator('#aozTacticalResults .at-result-item').filter({hasText:enabled?/远程武器/:/Long-Range Weapons/});
+   assert.ok(await result.count()>0,'localized search result');
+   await query.fill('');
+
    await page.evaluate(()=>hubShow('city',false));
    assert.equal(await page.locator('#hubCity').isVisible(),true);
    assert.match(await page.locator('#hubCity').innerText(),enabled?/我的城市/:/My City/i);
