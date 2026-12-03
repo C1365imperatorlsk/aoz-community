@@ -19,6 +19,7 @@ async function identity(raw:unknown,token:string){
 }
 
 const langs=["ru","en","es","vi","ar","zh","hr","it","pt"];
+if(Deno.env.get("AOZ_NOTIFICATIONS_ZH_HANS_ENABLED")==="true")langs.push("zh-hans");
 const msg:Record<string,string[]>={
 ru:["🎁 Новый подарочный промокод!","Версия игры:","Активируйте код в игре.","Копировать код","Настройки уведомлений"],
 en:["🎁 New gift code!","Game version:","Redeem the code in the game.","Copy code","Notification settings"],
@@ -26,6 +27,7 @@ es:["🎁 ¡Nuevo código de regalo!","Versión del juego:","Canjea el código e
 vi:["🎁 Mã quà tặng mới!","Phiên bản trò chơi:","Đổi mã trong trò chơi.","Sao chép mã","Cài đặt thông báo"],
 ar:["🎁 رمز هدية جديد!","إصدار اللعبة:","استخدم الرمز داخل اللعبة.","نسخ الرمز","إعدادات الإشعارات"],
 zh:["🎁 新禮包碼！","遊戲版本：","請在遊戲中兌換代碼。","複製代碼","通知設定"],
+"zh-hans":["🎁 新兑换码！","游戏版本：","请在游戏内兑换。","复制兑换码","通知设置"],
 hr:["🎁 Novi poklon-kod!","Verzija igre:","Iskoristite kod u igri.","Kopiraj kod","Postavke obavijesti"],
 it:["🎁 Nuovo codice regalo!","Versione del gioco:","Riscatta il codice nel gioco.","Copia codice","Impostazioni notifiche"],
 pt:["🎁 Novo código de presente!","Versão do jogo:","Resgate o código no jogo.","Copiar código","Configurações de notificações"]};
@@ -71,7 +73,7 @@ Deno.serve(async(req:Request)=>{
    if(typeof b.text!=="string"||b.text.trim().length<1||b.text.trim().length>2000)return reply({ok:false,error:"invalid"},400);
    const r=await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_start",p_ticket:b.ticket,p_text:b.text});
    if(r.error)return reply({ok:false,error:r.error},409);
-   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione",pt:"Resposta à sua solicitação"};
+   const titles:Record<string,string>={ru:"Ответ на ваше обращение",en:"Reply to your feedback",es:"Respuesta a tu consulta",vi:"Phản hồi cho bạn",ar:"رد على ملاحظاتك",zh:"意見回饋回覆","zh-hans":"你的反馈有新回复",hr:"Odgovor na vašu prijavu",it:"Risposta alla segnalazione",pt:"Resposta à sua solicitação"};
    let state="uncertain";
    try{const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:r.target,text:"AOZ Community Hub — "+(titles[r.language]||titles.en)+"\n\n"+r.text}),signal:AbortSignal.timeout(6000)});const j=await response.json();state=response.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain"}catch{}
    await rpc("aoz_admin_feedback",{p_actor:id,p_action:"reply_finish",p_ticket:b.ticket,p_status:state});
