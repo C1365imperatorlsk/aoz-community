@@ -726,7 +726,35 @@
     "iosGuide.captions.1": "VPN 및 기기 관리를 찾으세요.",
     "iosGuide.captions.2": "기업용 앱에서 배포자를 확인하세요. 구성 프로파일은 선택하지 마세요.",
     "iosGuide.captions.3": "배포자를 확인한 경우에만 iOS 18 이전에서는 신뢰를 설정하고 iOS 18 이상에서는 허용 및 재시동을 선택하세요. 재시동 후 화면 지시를 따르세요.",
-    "iosGuide.end": "배포자가 불분명하거나 인증서가 폐기되었거나 검증에 실패하면 보호 기능을 우회하지 마세요. 제공자에게 안전한 설치 방법을 문의하세요."
+    "iosGuide.end": "배포자가 불분명하거나 인증서가 폐기되었거나 검증에 실패하면 보호 기능을 우회하지 마세요. 제공자에게 안전한 설치 방법을 문의하세요.",
+    "hubCopy.overlay.allVersions.allVersions": "모든 게임 버전 →",
+    "hubCopy.overlay.allVersions.v1Pending": "Android 및 iPhone 링크를 곧 제공합니다.",
+    "hubCopy.overlay.allVersions.quickWarning": "외부 링크입니다. 설치 파일의 안전성은 확인되지 않았습니다.",
+    "hubCopy.overlay.quickWarning.quickWarning": "✓ 커뮤니티 회원이 설치와 실행을 확인했습니다.",
+    "hubCopy.overlay.quickWarning.downloadWarning": "커뮤니티 회원이 Android와 iPhone에서 설치 및 실행을 확인했습니다.",
+    "hubCopy.overlay.v1Choose.v1Choose": "다운로드 페이지에서 기기 선택",
+    "hubCopy.overlay.v1Choose.v1Lead": "Android와 iPhone은 같은 링크를 사용합니다. 페이지를 연 후 기기를 선택하세요.",
+    "hubCopy.overlay.v1Choose.v1Checked": "✓ 다운로드 페이지 접속을 확인했습니다.",
+    "hubCopy.overlay.apkBackupTitle.apkBackupTitle": "Telegram으로 APK 다운로드",
+    "hubCopy.overlay.apkBackupTitle.apkBackupSub": "Android용 V3 대체 다운로드",
+    "hubCopy.overlay.apkBackupTitle.apkBackupAccess": "기본 링크가 작동하지 않을 때 이용하세요. 파일에 접근하려면 그룹에 가입해야 합니다.",
+    "hubCopy.overlay.shareApp.shareApp": "앱 공유",
+    "hubCopy.overlay.shareApp.shareHint": "친구나 연맹에 HUB 보내기",
+    "hubCopy.overlay.shareApp.shareText": "AOZ COMMUNITY HUB는 Age of Origins 플레이어를 위한 무료 계산기와 유용한 도구를 제공합니다. 사용해 보세요!",
+    "#aozWinterToggle.words.0": "분위기 효과",
+    "#aozWinterToggle.words.1": "켜짐",
+    "#aozWinterToggle.words.2": "꺼짐",
+    "#hubPlane.renderSafe.messages.0": "전투기를 불러올 수 없습니다.",
+    "#hubPlane.renderSafe.messages.1": "다시 불러오기",
+    "hubCopy.analyticsOverlay.0": "식별자 없이 전체 작업 수와 순방문자 추정치를 집계합니다. 언제든지 끌 수 있습니다.",
+    "hubCopy.analyticsOverlay.1": "기능 사용 횟수 집계",
+    "hubCopy.editorNavOverlay": "편집기",
+    "#hubBiolab.names": "생화학 연구소",
+    "#hub-artifacts.names": "유물",
+    "#hub-decorations.names": "도시 장식",
+    "asRender.langNames": "한국어",
+    "#aozSplashStatus.words": "불러오는 중…",
+    "nav[aria-label]": "탐색"
   },
   "data/city-profile-sync-locales.js": {
     "citySyncWords.title": "클라우드 동기화",
@@ -2233,7 +2261,9 @@
     "D.quiz.38.loc.0": "연구소 전시회에서 선보인 동물은 무엇이었나요?",
     "D.quiz.38.loc.1": "흑곰",
     "D.quiz.38.loc.2": "개",
-    "D.quiz.38.loc.3": "너구리(라쿤)"
+    "D.quiz.38.loc.3": "너구리(라쿤)",
+    "document.title": "AOZ HUB · 생물 연구소",
+    "#lang[aria-label]": "언어"
   },
   "data/tactical-search-index.js": {
     "aozSearchCatalog.tech.0.1": "연구 I",
@@ -3170,7 +3200,8 @@
     "msSkinText.2": "타이탄 체력",
     "msSkinText.3": "타이탄 공격력",
     "msSkinText.4": "스킬 강화",
-    "msSkinText.5": "미활성"
+    "msSkinText.5": "미활성",
+    "edWords.54": "전투력"
   },
   "data/message-editor.js": {
     "locale.0": "메시지 편집기",
@@ -4169,5 +4200,15 @@
     "effectEn.Бонусный лимит походных единиц": "출정 한도 보너스",
     "effectEn.Лимит войск в кросс-серверном бою": "서버 간 전투 부대 한도",
     "effectEn.Лимит отправляемых биозомби": "생화학 좀비 출정 한도"
+  },
+  "island-preview.html": {
+    "document.title": "AOZ Community Hub — 섬",
+    "#locale[aria-label]": "언어"
+  },
+  "download-logo.html": {
+    "document.title": "AOZ Community Hub 로고 다운로드",
+    "main.p.0": "BotFather용 로고 · SVG 512 × 512",
+    "main.p.1": "다운로드 후 브라우저의 다운로드 목록을 열고 aoz-hub.svg를 문서로 BotFather에 보내세요.",
+    "a[download]": "SVG 파일 다운로드"
   }
 }

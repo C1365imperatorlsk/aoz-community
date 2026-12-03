@@ -85,3 +85,24 @@ for(const lang of ['ja','ko','th']){
   if(kind==='rejected') assert.ok(msg.text.includes(pack[telegram]['moderationReasons.mod_duplicate']));
  }
 }
+
+import {execFileSync} from 'node:child_process';
+import {collectionTables} from './collection-adapter.mjs';
+const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+for(const lang of ['ja','ko','th']){
+ const file='localization/packs/'+lang+'/messages.json',pack=json(file);
+ const base=JSON.parse(execFileSync('git',['show','78e0a44017639456c5841376ff522b6e33e27b38:'+file],{maxBuffer:4*1024*1024}));
+ let count=0;
+ for(const [path,entries] of Object.entries(base))for(const [key,value] of Object.entries(entries)){
+  assert.equal(pack[path][key],value,path+' '+key);
+  count++;
+ }
+ assert.equal(count,3018);
+ const tables=collectionTables(pack,json('collections/artifacts.json'),json('collections/artifact-progression.json'),json('decorations/decorations.json'));
+ for(const [table,n] of [[tables.artifact.artifactNames,57],[tables.artifact.setNames,7],[tables.artifact.effectNames,56],[tables.decoration.itemNames,51],[tables.decoration.materialNames,41],[tables.decoration.effectNames,19],[tables.decoration.setBonuses,3]])assert.equal(Object.keys(table).length,n);
+ for(const [key,source] of Object.entries(stageTwo['data/message-editor-locales.js']).filter(([k])=>k.startsWith('AOZEditorExtrasWords.templates.'))){
+  const text=pack['data/message-editor-locales.js'][key];
+  assert.equal(text.split('\n').length,source.split('\n').length,key);
+  assert.equal((text.match(/\[[^\]]+\]/g)||[]).length,(source.match(/\[[^\]]+\]/g)||[]).length,key);
+ }
+}

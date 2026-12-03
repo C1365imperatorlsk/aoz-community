@@ -55,7 +55,7 @@ const {chromium} = require('playwright');
         D.ui[lang]={};
         for(const [key,text] of Object.entries(fields)){
           if(key.startsWith('D.ui.')) D.ui[lang][key.slice(5)]=text;
-          else {
+          else if(key.startsWith('D.quiz.')) {
             const [, ,row, ,slot]=key.split('.');
             (D.quiz[row].loc[lang]??=[])[slot]=text;
           }

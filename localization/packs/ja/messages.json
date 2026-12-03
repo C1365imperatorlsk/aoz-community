@@ -726,7 +726,35 @@
     "iosGuide.captions.1": "「VPNとデバイス管理」を探します。",
     "iosGuide.captions.2": "「エンタープライズアプリ」で配布元を確認してください。構成プロファイルは選択しないでください。",
     "iosGuide.captions.3": "配布元を確認した場合のみ、iOS 18より前では「信頼」、iOS 18以降では「許可して再起動」を選びます。再起動後は画面の指示に従ってください。",
-    "iosGuide.end": "配布元が不明、証明書が失効、または検証に失敗した場合は、保護を回避しないでください。安全なインストール方法を提供元に確認してください。"
+    "iosGuide.end": "配布元が不明、証明書が失効、または検証に失敗した場合は、保護を回避しないでください。安全なインストール方法を提供元に確認してください。",
+    "hubCopy.overlay.allVersions.allVersions": "ゲームの全バージョン →",
+    "hubCopy.overlay.allVersions.v1Pending": "AndroidとiPhone用リンクは近日公開です。",
+    "hubCopy.overlay.allVersions.quickWarning": "外部リンクです。インストーラーの安全性は未確認です。",
+    "hubCopy.overlay.quickWarning.quickWarning": "✓ コミュニティのメンバーがインストールと起動を確認しました。",
+    "hubCopy.overlay.quickWarning.downloadWarning": "コミュニティのメンバーがAndroidとiPhoneでインストールと起動を確認しました。",
+    "hubCopy.overlay.v1Choose.v1Choose": "ダウンロードページで端末を選択",
+    "hubCopy.overlay.v1Choose.v1Lead": "AndroidとiPhoneは共通のリンクです。ページを開いたら端末を選んでください。",
+    "hubCopy.overlay.v1Choose.v1Checked": "✓ ダウンロードページにアクセスできることを確認しました。",
+    "hubCopy.overlay.apkBackupTitle.apkBackupTitle": "TelegramでAPKをダウンロード",
+    "hubCopy.overlay.apkBackupTitle.apkBackupSub": "Android向けV3の予備ダウンロード",
+    "hubCopy.overlay.apkBackupTitle.apkBackupAccess": "メインリンクが使えないときに利用してください。ファイルにアクセスするにはグループへの参加が必要です。",
+    "hubCopy.overlay.shareApp.shareApp": "アプリを共有",
+    "hubCopy.overlay.shareApp.shareHint": "友達や同盟にHUBを送る",
+    "hubCopy.overlay.shareApp.shareText": "AOZ COMMUNITY HUBはAge of Originsプレイヤー向けの無料計算機と便利なツールを提供しています。ぜひお試しください！",
+    "#aozWinterToggle.words.0": "雰囲気演出",
+    "#aozWinterToggle.words.1": "オン",
+    "#aozWinterToggle.words.2": "オフ",
+    "#hubPlane.renderSafe.messages.0": "戦闘機を読み込めませんでした。",
+    "#hubPlane.renderSafe.messages.1": "再読み込み",
+    "hubCopy.analyticsOverlay.0": "識別子を使わず操作総数と推定訪問者数を集計します。いつでも無効にできます。",
+    "hubCopy.analyticsOverlay.1": "機能の利用回数を集計",
+    "hubCopy.editorNavOverlay": "エディター",
+    "#hubBiolab.names": "生化学研究所",
+    "#hub-artifacts.names": "遺物",
+    "#hub-decorations.names": "都市装飾",
+    "asRender.langNames": "日本語",
+    "#aozSplashStatus.words": "読み込み中…",
+    "nav[aria-label]": "ナビゲーション"
   },
   "data/city-profile-sync-locales.js": {
     "citySyncWords.title": "クラウド同期",
@@ -2233,7 +2261,9 @@
     "D.quiz.38.loc.0": "研究所の展示会で公開された動物は？",
     "D.quiz.38.loc.1": "クロクマ",
     "D.quiz.38.loc.2": "犬",
-    "D.quiz.38.loc.3": "アライグマ"
+    "D.quiz.38.loc.3": "アライグマ",
+    "document.title": "AOZ HUB・生物研究所",
+    "#lang[aria-label]": "言語"
   },
   "data/tactical-search-index.js": {
     "aozSearchCatalog.tech.0.1": "研究 I",
@@ -3170,7 +3200,8 @@
     "msSkinText.2": "タイタンHP",
     "msSkinText.3": "タイタン攻撃力",
     "msSkinText.4": "スキル強化",
-    "msSkinText.5": "未発動"
+    "msSkinText.5": "未発動",
+    "edWords.54": "戦闘力"
   },
   "data/message-editor.js": {
     "locale.0": "メッセージエディター",
@@ -4169,5 +4200,15 @@
     "effectEn.Бонусный лимит походных единиц": "出撃上限ボーナス",
     "effectEn.Лимит войск в кросс-серверном бою": "サーバー間戦闘の部隊上限",
     "effectEn.Лимит отправляемых биозомби": "生化学ゾンビの出撃上限"
+  },
+  "island-preview.html": {
+    "document.title": "AOZ Community Hub — 島",
+    "#locale[aria-label]": "言語"
+  },
+  "download-logo.html": {
+    "document.title": "AOZ Community Hubのロゴをダウンロード",
+    "main.p.0": "BotFather用ロゴ · SVG 512 × 512",
+    "main.p.1": "ダウンロード後、ブラウザーの「ダウンロード」を開き、aoz-hub.svgをドキュメントとしてBotFatherに送信してください。",
+    "a[download]": "SVGファイルをダウンロード"
   }
 }

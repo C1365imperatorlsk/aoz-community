@@ -106,3 +106,31 @@ for(const [i,item] of decor.items.entries()){
 for(const n of ['durationCopy','androidGuide','acWords','asWords','auWords','contactCopy','loadingCopy','marketCopy','analyticsPrivacyWords','backCopy','legal'])add(index,n,literal(html,n).en);
 const {path:appleHelpPath,...iosText}=literal(html,'iosGuide').en;
 add(index,'iosGuide',iosText);
+for(const m of html.matchAll(/Object\.entries\((\{"ru":\{[^\n]+?\})\)\)Object\.assign\(hubCopy\[k\],v\)/g)){
+ const en=JSON.parse(m[1]).en;
+ add(index,'hubCopy.overlay.'+Object.keys(en)[0],en);
+}
+add(index,'#aozWinterToggle.words',literal(html.slice(html.indexOf('const words={"ru":["Атмосфера')),'words').en);
+add(index,'#hubPlane.renderSafe.messages',literal(html.slice(html.indexOf("console.warn('HUB plane render'")),'messages').en);
+const counts=html.match(/Object\.entries\((\{"ru":\[[^\n]+?\})\)\)\{hubCopy\[k\]\.analyticsDesc/);
+add(index,'hubCopy.analyticsOverlay',JSON.parse(counts[1]).en);
+add(index,'hubCopy.editorNavOverlay',JSON.parse(html.match(/Object\.entries\((\{"ru":"Редактор",[^\n]+?\})\)\)hubCopy\[k\]\.editorNav/)[1]).en);
+for(const [key,ru] of [['#hubBiolab','Биолаборатория'],['#hub-artifacts','Артефакты'],['#hub-decorations','Украшения города']]){
+ const start=html.indexOf("const names={ru:'"+ru+"'");
+ if(start<0)throw Error(key);
+ add(index,key+'.names',literal(html.slice(start),'names').en);
+}
+add(index,'asRender.langNames',literal(html,'langNames').en);
+for(const [p,id] of [['island-preview.html','locale'],[bio,'lang']]){
+ const page=read(p);
+ add(p,'document.title',page.match(/<title>([^<]+)<\/title>/)[1]);
+ add(p,'#'+id+'[aria-label]',page.match(new RegExp('id="'+id+'" aria-label="([^"]+)"'))[1]);
+}
+const logoPath='download-logo.html',logo=read(logoPath);
+add(logoPath,'document.title',logo.match(/<title>([^<]+)<\/title>/)[1]);
+for(const [i,m] of [...logo.matchAll(/<p>([^<]+)<\/p>/g)].entries())add(logoPath,'main.p.'+i,m[1]);
+add(logoPath,'a[download]',logo.match(/download="aoz-hub.svg">([^<]+)</)[1]);
+const plannerSource=read(titanPlanner),powerAppend=plannerSource.match(/Object\.entries\((\{ru:'Боевая мощь'[^\n]+?\})\)\)edWords\[k\]\.push/);
+add(titanPlanner,'edWords.'+literal(plannerSource,'edWords').en.length,vm.runInNewContext('('+powerAppend[1]+')').en);
+add(index,'#aozSplashStatus.words',literal(html.slice(html.indexOf("const splash=document.getElementById('aozSplash')")),'words').en);
+add(index,'nav[aria-label]',html.match(/<nav[^>]* aria-label="([^"]+)"/)[1]);

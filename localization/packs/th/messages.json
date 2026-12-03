@@ -726,7 +726,35 @@
     "iosGuide.captions.1": "ค้นหา VPN และการจัดการอุปกรณ์",
     "iosGuide.captions.2": "ตรวจสอบผู้เผยแพร่ในแอปองค์กร อย่าเลือกโปรไฟล์การกำหนดค่า",
     "iosGuide.captions.3": "หลังตรวจสอบผู้เผยแพร่แล้วเท่านั้น สำหรับ iOS ก่อน 18 ให้เลือกเชื่อถือ สำหรับ iOS 18 ขึ้นไปให้อนุญาตและเริ่มการทำงานใหม่ แล้วทำตามคำแนะนำบนหน้าจอ",
-    "iosGuide.end": "หากไม่ทราบผู้เผยแพร่ ใบรับรองถูกเพิกถอน หรือตรวจสอบไม่ผ่าน อย่าข้ามระบบป้องกัน โปรดขอวิธีติดตั้งที่ปลอดภัยจากผู้ให้บริการ"
+    "iosGuide.end": "หากไม่ทราบผู้เผยแพร่ ใบรับรองถูกเพิกถอน หรือตรวจสอบไม่ผ่าน อย่าข้ามระบบป้องกัน โปรดขอวิธีติดตั้งที่ปลอดภัยจากผู้ให้บริการ",
+    "hubCopy.overlay.allVersions.allVersions": "เกมทุกเวอร์ชัน →",
+    "hubCopy.overlay.allVersions.v1Pending": "ลิงก์สำหรับ Android และ iPhone จะมาเร็ว ๆ นี้",
+    "hubCopy.overlay.allVersions.quickWarning": "ลิงก์ภายนอก ยังไม่ยืนยันความปลอดภัยของตัวติดตั้ง",
+    "hubCopy.overlay.quickWarning.quickWarning": "✓ สมาชิกชุมชนทดสอบการติดตั้งและเปิดใช้งานแล้ว",
+    "hubCopy.overlay.quickWarning.downloadWarning": "สมาชิกชุมชนทดสอบการติดตั้งและเปิดใช้งานบน Android และ iPhone แล้ว",
+    "hubCopy.overlay.v1Choose.v1Choose": "เลือกอุปกรณ์ในหน้าดาวน์โหลด",
+    "hubCopy.overlay.v1Choose.v1Lead": "Android และ iPhone ใช้ลิงก์เดียวกัน เมื่อเปิดหน้าแล้วให้เลือกอุปกรณ์",
+    "hubCopy.overlay.v1Choose.v1Checked": "✓ ทดสอบการเข้าถึงหน้าดาวน์โหลดแล้ว",
+    "hubCopy.overlay.apkBackupTitle.apkBackupTitle": "ดาวน์โหลด APK ผ่าน Telegram",
+    "hubCopy.overlay.apkBackupTitle.apkBackupSub": "ดาวน์โหลด V3 สำหรับ Android จากแหล่งสำรอง",
+    "hubCopy.overlay.apkBackupTitle.apkBackupAccess": "ใช้เมื่อลิงก์หลักไม่ทำงาน ต้องเป็นสมาชิกกลุ่มจึงจะเข้าถึงไฟล์ได้",
+    "hubCopy.overlay.shareApp.shareApp": "แชร์แอป",
+    "hubCopy.overlay.shareApp.shareHint": "ส่ง HUB ให้เพื่อนหรือพันธมิตร",
+    "hubCopy.overlay.shareApp.shareText": "AOZ COMMUNITY HUB รวมเครื่องคำนวณฟรีและเครื่องมือที่เป็นประโยชน์สำหรับผู้เล่น Age of Origins ลองใช้ดู!",
+    "#aozWinterToggle.words.0": "เอฟเฟกต์บรรยากาศ",
+    "#aozWinterToggle.words.1": "เปิด",
+    "#aozWinterToggle.words.2": "ปิด",
+    "#hubPlane.renderSafe.messages.0": "โหลดเครื่องบินรบไม่ได้",
+    "#hubPlane.renderSafe.messages.1": "โหลดใหม่",
+    "hubCopy.analyticsOverlay.0": "เรานับจำนวนการดำเนินการรวมและประมาณผู้เข้าชมที่ไม่ซ้ำโดยไม่ใช้ตัวระบุ คุณปิดได้ทุกเมื่อ",
+    "hubCopy.analyticsOverlay.1": "นับการใช้งานฟีเจอร์",
+    "hubCopy.editorNavOverlay": "เครื่องมือแก้ไข",
+    "#hubBiolab.names": "ห้องปฏิบัติการชีวเคมี",
+    "#hub-artifacts.names": "โบราณวัตถุ",
+    "#hub-decorations.names": "ของตกแต่งเมือง",
+    "asRender.langNames": "ภาษาไทย",
+    "#aozSplashStatus.words": "กำลังโหลด…",
+    "nav[aria-label]": "การนำทาง"
   },
   "data/city-profile-sync-locales.js": {
     "citySyncWords.title": "ซิงก์กับคลาวด์",
@@ -2233,7 +2261,9 @@
     "D.quiz.38.loc.0": "นิทรรศการที่ห้องปฏิบัติการจัดขึ้นแสดงสัตว์อะไร?",
     "D.quiz.38.loc.1": "หมีดำ",
     "D.quiz.38.loc.2": "สุนัข",
-    "D.quiz.38.loc.3": "แร็กคูน"
+    "D.quiz.38.loc.3": "แร็กคูน",
+    "document.title": "AOZ HUB · ห้องทดลองชีวภาพ",
+    "#lang[aria-label]": "ภาษา"
   },
   "data/tactical-search-index.js": {
     "aozSearchCatalog.tech.0.1": "การวิจัย I",
@@ -3170,7 +3200,8 @@
     "msSkinText.2": "พลังชีวิตไททัน",
     "msSkinText.3": "พลังโจมตีไททัน",
     "msSkinText.4": "เสริมพลังทักษะ",
-    "msSkinText.5": "ยังไม่เปิดใช้"
+    "msSkinText.5": "ยังไม่เปิดใช้",
+    "edWords.54": "พลังรบ"
   },
   "data/message-editor.js": {
     "locale.0": "เครื่องมือแก้ไขข้อความ",
@@ -4169,5 +4200,15 @@
     "effectEn.Бонусный лимит походных единиц": "โบนัสขีดจำกัดการเดินทัพ",
     "effectEn.Лимит войск в кросс-серверном бою": "ขีดจำกัดกองทหารในศึกข้ามเซิร์ฟเวอร์",
     "effectEn.Лимит отправляемых биозомби": "ขีดจำกัดการส่งซอมบี้ชีวเคมีออกทัพ"
+  },
+  "island-preview.html": {
+    "document.title": "AOZ Community Hub — เกาะ",
+    "#locale[aria-label]": "ภาษา"
+  },
+  "download-logo.html": {
+    "document.title": "ดาวน์โหลดโลโก้ AOZ Community Hub",
+    "main.p.0": "โลโก้สำหรับ BotFather · SVG 512 × 512",
+    "main.p.1": "หลังดาวน์โหลด เปิดรายการดาวน์โหลดในเบราว์เซอร์ แล้วส่ง aoz-hub.svg เป็นเอกสารให้ BotFather",
+    "a[download]": "ดาวน์โหลดไฟล์ SVG"
   }
 }
