@@ -1,0 +1,218 @@
+{
+  "home": [
+    "index.html",
+    "hubCopy.home"
+  ],
+  "build": [
+    "index.html",
+    "hubCopy.build"
+  ],
+  "tools": [
+    "index.html",
+    "hubCopy.tools"
+  ],
+  "guides": [
+    "index.html",
+    "hubCopy.guides"
+  ],
+  "hero": [
+    "index.html",
+    "hubCopy.hero"
+  ],
+  "lead": [
+    "index.html",
+    "hubCopy.lead"
+  ],
+  "open": [
+    "index.html",
+    "hubCopy.open"
+  ],
+  "calculators": [
+    "index.html",
+    "hubCopy.calculators"
+  ],
+  "services": [
+    "index.html",
+    "hubCopy.services"
+  ],
+  "toolsLead": [
+    "index.html",
+    "hubCopy.toolsLead"
+  ],
+  "guidesLead": [
+    "index.html",
+    "hubCopy.guidesLead"
+  ],
+  "live": [
+    "index.html",
+    "hubCopy.live"
+  ],
+  "soon": [
+    "index.html",
+    "hubCopy.soon"
+  ],
+  "titan": [
+    "index.html",
+    "hubCopy.titan"
+  ],
+  "plane": [
+    "index.html",
+    "hubCopy.plane"
+  ],
+  "officer": [
+    "index.html",
+    "hubCopy.officer"
+  ],
+  "tech": [
+    "index.html",
+    "hubCopy.tech"
+  ],
+  "equip": [
+    "index.html",
+    "hubCopy.equip"
+  ],
+  "codes": [
+    "index.html",
+    "hubCopy.codes"
+  ],
+  "guide": [
+    "index.html",
+    "hubCopy.guide"
+  ],
+  "events": [
+    "index.html",
+    "hubCopy.events"
+  ],
+  "city": [
+    "index.html",
+    "hubCopy.city"
+  ],
+  "download": [
+    "index.html",
+    "hubCopy.download"
+  ],
+  "downloadNav": [
+    "index.html",
+    "hubCopy.downloadNav"
+  ],
+  "downloadLead": [
+    "index.html",
+    "hubCopy.downloadLead"
+  ],
+  "v3Lead": [
+    "index.html",
+    "hubCopy.v3Lead"
+  ],
+  "androidSub": [
+    "index.html",
+    "hubCopy.androidSub"
+  ],
+  "iosSub": [
+    "index.html",
+    "hubCopy.iosSub"
+  ],
+  "linkDate": [
+    "index.html",
+    "hubCopy.linkDate"
+  ],
+  "downloadWarning": [
+    "index.html",
+    "script3::(inline)#2.downloadWarning"
+  ],
+  "otherChina": [
+    "index.html",
+    "hubCopy.otherChina"
+  ],
+  "otherChinaLead": [
+    "index.html",
+    "hubCopy.otherChinaLead"
+  ],
+  "allVersions": [
+    "index.html",
+    "script3::(inline).allVersions"
+  ],
+  "v1Pending": [
+    "index.html",
+    "script3::(inline).v1Pending"
+  ],
+  "quickWarning": [
+    "index.html",
+    "script3::(inline)#2.quickWarning"
+  ],
+  "v1Choose": [
+    "index.html",
+    "script3::(inline)#3.v1Choose"
+  ],
+  "v1Lead": [
+    "index.html",
+    "script3::(inline)#3.v1Lead"
+  ],
+  "v1Checked": [
+    "index.html",
+    "script3::(inline)#3.v1Checked"
+  ],
+  "apkBackupTitle": [
+    "index.html",
+    "script3::(inline)#4.apkBackupTitle"
+  ],
+  "apkBackupSub": [
+    "index.html",
+    "script3::(inline)#4.apkBackupSub"
+  ],
+  "apkBackupAccess": [
+    "index.html",
+    "script3::(inline)#4.apkBackupAccess"
+  ],
+  "shareApp": [
+    "index.html",
+    "script3::(inline)#5.shareApp"
+  ],
+  "shareHint": [
+    "index.html",
+    "script3::(inline)#5.shareHint"
+  ],
+  "shareText": [
+    "index.html",
+    "script3::(inline)#5.shareText"
+  ],
+  "installHelp": [
+    "index.html",
+    "script3::iosGuide.button"
+  ],
+  "installBack": [
+    "index.html",
+    "script3::iosGuide.back"
+  ],
+  "analyticsDesc": [
+    "index.html",
+    "script3::legal[12]"
+  ],
+  "analyticsLabel": [
+    "index.html",
+    "script3::(inline)#7[1]"
+  ],
+  "editorNav": [
+    "index.html",
+    "script3::(inline)#8"
+  ],
+  "editor": [
+    "index.html",
+    "script3::asWords[50]"
+  ],
+  "biolab": [
+    "index.html",
+    "script3::names"
+  ],
+  "island": [
+    "index.html",
+    "script3::asWords[49]"
+  ],
+  "artifacts": [
+    "index.html",
+    "script3::names#2"
+  ],
+  "decorations": [
+    "index.html",
+    "script3::names#3"
+  ]
+}

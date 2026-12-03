@@ -1,5 +1,5 @@
-import json, re
-from pathlib import Path
+import json
+import re
 
 
 def extra(root):
@@ -155,5 +155,33 @@ def extra(root):
         "biolab-preview.html",
         "decorations/index.html",
     ]:
-        Attributes().feed(read(path))
+        html = read(path)
+        Attributes().feed(html)
+        if path != "index.html":
+            put(
+                path, "head > title@text", re.search(r"<title>([^<]+)</title>", html)[1]
+            )
+    path = "index.html"
+    html = read(path)
+    for element_id in (
+        "aozSplashStatus",
+        "sub",
+        "aozWinterToggle",
+        "heading",
+        "buildingLabel",
+        "fromLabel",
+        "toLabel",
+        "calc",
+        "foot",
+    ):
+        match = re.search(
+            r'<[a-z0-9]+[^>]*\bid="' + element_id + r'"[^>]*>([^<]+)</', html
+        )
+        if match:
+            put(path, "#" + element_id + "@text", match[1])
+    for element, index in (("strong", "0"), ("small", "1")):
+        match = re.search(r"<" + element + ' data-fb="' + index + '">([^<]+)</', html)
+        put(path, '#fbOpen [data-fb="' + index + '"]@text', match[1])
+    for key, text in re.findall(r"tx\.en\.(\w+)='([^']*)'", html):
+        put(path, "tx." + key, text)
     return output

@@ -12,17 +12,31 @@ async function check(browser, lang) {
   const labels = Object.fromEntries(Object.entries(pack['collections/artifacts-locales.mjs']).map(
     ([anchor, text]) => [anchor.slice('words.'.length), text]
   ));
-  const page = await browser.newPage({ locale: lang, viewport: { width: 390, height: 780 } });
+  const page = await browser.newPage({ locale: 'en', viewport: { width: 390, height: 780 } });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
-    const name = path.join(root, url.pathname);
+    if (url.pathname === '/test-picker') {
+      const html = '<!doctype html><meta charset="utf-8"><main><header id="host"></header><input id="state" value="en"></main>' +
+        '<script src="/data/hub-locales.js"></script><script src="/data/language-picker.js"></script>' +
+        '<script>HubLanguagePicker.install({host:document.getElementById("host"),state:document.getElementById("state")});</script>';
+      return route.fulfill({body: html, contentType: 'text/html'});
+    }
+    const name = path.join(root, url.pathname === '/' ? 'index.html' : url.pathname);
     if (!fs.existsSync(name)) return route.fulfill({ status: 404, body: '' });
     if (url.pathname === '/data/hub-locales.js') {
       const source = fs.readFileSync(name, 'utf8').split('\n').map(line =>
         line.includes("['" + lang + "',") ? line.replace('false]', 'true]') : line
       ).join('\n');
       return route.fulfill({ body: source, contentType: 'application/javascript' });
+    }
+    if (url.pathname === '/data/language-picker.js') {
+      const words = Object.fromEntries(Object.entries(pack['data/language-picker.js']).map(
+        ([anchor, text]) => [anchor.split('.').pop(), text]
+      ));
+      const source = fs.readFileSync(name, 'utf8').replace('  function install(', () =>
+        '  words[' + JSON.stringify(lang) + ']=' + JSON.stringify(words) + ';\n  function install(');
+      return route.fulfill({body: source, contentType: 'application/javascript'});
     }
     if (url.pathname === '/privacy.html') {
       const dictionary = pack['privacy.html'];
@@ -45,6 +59,35 @@ async function check(browser, lang) {
     return route.fulfill({ path: name, contentType: /\.m?js$/.test(name) ? 'application/javascript' : undefined });
   });
   try {
+    await page.goto(origin + '/');
+    const bindings = require('./hub-bindings.json');
+    const shell = Object.fromEntries(Object.entries(bindings).map(([key, [file, anchor]]) => {
+      assert.equal(typeof pack[file][anchor], 'string', file + ' ' + anchor);
+      return [key, pack[file][anchor]];
+    }));
+    const observedKeys = await page.evaluate(() => Object.keys(hubCopy.en).sort());
+    assert.deepEqual(Object.keys(shell).sort(), observedKeys);
+    // Run the live renderer with the draft dictionary in the active test slot.
+    await page.evaluate(dictionary => {
+      Object.assign(hubCopy.en, dictionary);
+      hubLabels();
+    }, shell);
+    assert.equal(await page.locator('#hubHome [data-ui=hero]').textContent(), shell.hero);
+    assert.equal(await page.locator('[data-ui=downloadWarning]').textContent(), shell.downloadWarning);
+    await page.goto(origin + '/test-picker');
+    const toggle = page.locator('#hubLanguageToggle');
+    await toggle.click();
+    await page.locator('[role=option][data-language=' + lang + ']').click();
+    assert.equal(await page.locator('#state').inputValue(), lang);
+    const picker = pack['data/language-picker.js'];
+    const label = await toggle.getAttribute('aria-label');
+    assert.ok(label.startsWith(picker['HubLanguagePicker.words.change']), lang + ' ' + label);
+    await toggle.press('ArrowDown');
+    const panel = page.getByRole('dialog', {name: picker['HubLanguagePicker.words.title']});
+    await panel.getByRole('button', {name: picker['HubLanguagePicker.words.close']}).waitFor();
+    assert.equal(await panel.getAttribute('lang'), lang);
+    await page.keyboard.press('Escape');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
     await page.goto(origin + '/collections/artifacts.html?lang=' + lang);
     await page.getByRole('heading', { level: 1, name: labels.title, exact: true }).waitFor();
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
@@ -68,7 +111,7 @@ async function check(browser, lang) {
   const browser = await chromium.launch({ executablePath: process.env.AOZ_CHROMIUM, args: ['--no-sandbox'] });
   try {
     for (const lang of ['tr','pl','ms','id']) await check(browser, lang);
-    console.log('Artifact page, sets tab, and privacy language switching passed for tr, pl, ms and id.');
+    console.log('Hub shell, accessible language picker, artifact page, sets tab, and privacy language switching passed for tr, pl, ms and id.');
   } finally {
     await browser.close();
   }
