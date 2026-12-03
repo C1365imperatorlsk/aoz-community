@@ -24,6 +24,40 @@ const server=http.createServer((req,res)=>{
     const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
     await page.route('**/*',route=>new URL(route.request().url()).origin===origin&&['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    if(process.argv[3]==='--all-candidate'){
+      const ids=['ru','en','es','vi','ar','zh','hr','it','pt','zh-hans','de','nl','fr','ja','ko','th','tr','pl','ms','id'];
+      await page.goto(origin+'/?packPreview=ru');
+      const selector=page.locator('#localPackPreviewLanguage');
+      assert.deepEqual(await selector.locator('option').evaluateAll(options=>options.map(x=>x.value)),ids);
+      let traditional;
+      for(const id of ids){
+        if(id!=='ru')await Promise.all([page.waitForURL('**/?packPreview='+id),selector.selectOption(id)]);
+        assert.equal(await selector.inputValue(),id);
+        const tag=id==='zh'?'zh-Hant':id==='zh-hans'?'zh-Hans':id;
+        assert.equal(await page.locator('html').getAttribute('lang'),tag,id);
+        assert.deepEqual(await page.evaluate(()=>HubLocales.all.filter(x=>x.released).map(x=>x.id)),ids.slice(0,9));
+        const legal=await page.locator('#legal0 h2').textContent();
+        assert(legal.trim(),id);
+        if(ids.indexOf(id)>=10){
+          const expected=await page.evaluate(id=>JSON.parse(document.getElementById('localPreviewCopy').textContent)[id].surfaces.legal[0],id);
+          assert.equal(legal,expected,id);
+        }else{
+          assert.equal(await page.locator('#lang').inputValue(),id,id);
+          if(id==='zh')traditional=legal;
+          if(id==='zh-hans')assert.notEqual(legal,traditional);
+        }
+      }
+      const fallback=await browser.newPage({locale:'fi-FI',serviceWorkers:'block'});
+      await fallback.route('**/*',route=>new URL(route.request().url()).origin===origin&&route.request().method()==='GET'?route.continue():route.abort());
+      await fallback.goto(origin+'/');
+      assert.equal(await fallback.locator('#lang').inputValue(),'en');
+      assert.equal(await fallback.locator('#localPackPreviewLanguage').count(),0);
+      assert.deepEqual(await fallback.evaluate(()=>Array.from(HubLocales.supported)),ids.slice(0,9));
+      assert.deepEqual(errors,[]);
+      await fallback.close();
+      console.log('Verified all 20 selections from one generated index, zh script distinction, nine release flags and clean English fallback.');
+      return;
+    }
     if(process.argv[3]==='--proofread'){
       await require('./proofread.cjs')(browser,origin,root);
       return;

@@ -1,0 +1,52 @@
+{
+  "de": {
+    "file": "localization/packs/de/messages.json",
+    "sha256": "afc85690136b41df6ec641cf157e740ca0fa3db82b14e3abbe18e1dbabfeaf1d",
+    "source": "0ad7d732bc4b86c37556f46bde9f608f11be5419"
+  },
+  "nl": {
+    "file": "localization/packs/nl/messages.json",
+    "sha256": "fab1e97108ac9a55d51f08456cf4bf2f0bb5f17ed3b98e174a6008497bf2345f",
+    "source": "0ad7d732bc4b86c37556f46bde9f608f11be5419"
+  },
+  "fr": {
+    "file": "localization/packs/fr/messages.json",
+    "sha256": "d22eca795bf63ba19a748a75942dabf75aa6e04265f436b210edad751173119a",
+    "source": "0ad7d732bc4b86c37556f46bde9f608f11be5419"
+  },
+  "ja": {
+    "file": "localization/preview-inputs/ja/messages.json",
+    "sha256": "392197ed6975cd21ac6722bf85649b39350b3a1a7a44fc007964c0b5d2d9d486",
+    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+  },
+  "ko": {
+    "file": "localization/preview-inputs/ko/messages.json",
+    "sha256": "cd2164473356d2afb6df5043c24cc76ab5d7254f2ee5cdbcc4b5f8609350f8f7",
+    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+  },
+  "th": {
+    "file": "localization/preview-inputs/th/messages.json",
+    "sha256": "2732ba1737aa6335d4c51140fd3a7420ef436aa637073ebe169fcdbea09464b6",
+    "source": "baa7fc3d305182d5b3374821685f788b4142c6d6"
+  },
+  "tr": {
+    "file": "localization/preview-inputs/tr/messages.json",
+    "sha256": "c957d96b00726e247ccc257aaf2ea56b1383f0b5c3fe44eb6e206bfa5bca3859",
+    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+  },
+  "pl": {
+    "file": "localization/preview-inputs/pl/messages.json",
+    "sha256": "7915366d52b17171da50b5c99e4aff16f214e6276e1b3e0c03200467ce47be84",
+    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+  },
+  "ms": {
+    "file": "localization/preview-inputs/ms/messages.json",
+    "sha256": "40d43c3c17c9dd776c9e104339096fb95a9f065b22a525892bd0a28bb9e4b61a",
+    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+  },
+  "id": {
+    "file": "localization/preview-inputs/id/messages.json",
+    "sha256": "a092460a38e82e655808268fe258c6f328d48ce1fa3bf7c0f2cf2857cf8d2350",
+    "source": "8e270ba71a4ac2502794c452f1868e3203d9fc10"
+  }
+}
