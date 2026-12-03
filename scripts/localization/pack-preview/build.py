@@ -2,6 +2,7 @@
 import argparse
 import calculators
 import surfaces
+import remaining
 import hashlib
 import html
 import json
@@ -14,6 +15,8 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 LANGUAGES = ('de', 'nl', 'fr')
+PACK_ROOT = ROOT/'localization/packs'
+PREVIEW_IDS = (*LANGUAGES,'ja','ko','th','tr','pl','ms','id')
 SHAPE = 'b41ab4044f7e7f3b1efd80bfff9bf9c00a55f66256160d342a0a877d76009d61'
 
 
@@ -46,8 +49,11 @@ def lookup(pack, file, expected):
 
 
 def load_pack(lang):
-    pack = read_json((ROOT / 'localization/packs' / lang / 'messages.json').read_text())
+    pack = read_json((PACK_ROOT / lang / 'messages.json').read_text())
     validate_pack(pack)
+    number_locale=pack['index.html']['script3::numberLocales']
+    if not re.fullmatch(re.escape(lang)+r'(?:-[A-Za-z]{2,4})?',number_locale):
+        raise ValueError('Unexpected number locale for '+lang)
     return pack
 
 
@@ -177,30 +183,38 @@ def hub(source, sources):
         sync={k.removeprefix('citySyncWords.'):v for k,v in full['data/city-profile-sync-locales.js'].items()}
         bundles[lang]={'labels':labels,'words':words,'city':profile,'screenshots':screenshot,'video':video,'sync':sync,
                        'languageLabel':full['data/language-picker.js']['HubLanguagePicker.words.change'],
-                       'surfaces':surfaces.bundle(full),'tables':calculators.other_tables(full),'build':calculators.construction(full),'technology':calculators.technology(full)}
+                       'frames':{key:pack['script3::'+name] for key,name in [('biolab','names'),('artifacts','names#2'),('decorations','names#3')]},
+                       'picker':{key:full['data/language-picker.js']['HubLanguagePicker.words.'+key] for key in ['change','title','close']},
+                       'flag':full['data/language-picker.js']['HubLanguagePicker.flags'],'panels':remaining.bundle(full),'surfaces':surfaces.bundle(full),'tables':calculators.other_tables(full),'build':calculators.construction(full),'technology':calculators.technology(full)}
     payload=serialize(bundles).replace('<',r'\u003c')
     source=one(source,'</head>','<script type="application/json" id="localPreviewCopy">'+payload+'</script></head>')
+    early="const id=new URL(location.href).searchParams.get('packPreview');if(id&&['localhost','127.0.0.1','[::1]'].includes(location.hostname)){const p=JSON.parse(document.getElementById('localPreviewCopy').textContent);if(Object.hasOwn(p,id)){globalThis.aozEarlyCopy=p[id];globalThis.aozPreviewChoices=Object.fromEntries(Object.entries(p).map(([key,v])=>[key,v.flag]));}}"
+    source=one(source,'status.textContent=words[lang]||words.en;',early+'status.textContent=globalThis.aozEarlyCopy?.panels.splash||words[lang]||words.en;')
+    source=one(source,'l=words[select?.value]','l=globalThis.aozEarlyCopy?.panels.atmosphere||words[select?.value]')
     guard="""const previewCandidate=new URL(location.href).searchParams.get('packPreview');
 const previewLang=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&['de','nl','fr'].includes(previewCandidate)?previewCandidate:'';
-const previewCopy=previewLang?JSON.parse(document.getElementById('localPreviewCopy').textContent)[previewLang]:null;
+const previewCopy=previewLang?globalThis.aozEarlyCopy:null;
 const previewPage=(stem)=>stem+(previewLang?'.'+previewLang:'')+'.html';
 """
+    guard=guard.replace("['de','nl','fr']",serialize(LANGUAGES))
     source=one(source,'const lang=()=>',guard+'const lang=()=>')
     source=one(source,'const previewPage=',"""if(previewCopy){
       const select=document.createElement('select');
       select.id='localPackPreviewLanguage';
       select.setAttribute('aria-label',previewCopy.languageLabel);
-      for(const id of ['de','nl','fr'])select.add(new Option(HubLocales.all.find(item=>item.id===id).label,id));
+      for(const id of ['de','nl','fr']){const entry=HubLocales.all.find(item=>item.id===id);const flag=globalThis.aozPreviewChoices[id];select.add(new Option(flag+' '+entry.label,id))}
       select.value=previewLang;
       select.onchange=()=>{const url=new URL(location.href);url.searchParams.set('packPreview',select.value);location.assign(url)};
       document.querySelector('header').append(select);
     }
     const previewPage=""")
+    source=one(source,"for(const id of ['de','nl','fr'])",'for(const id of '+serialize(LANGUAGES)+')')
+    source=remaining.install(source,one)
     source=surfaces.hub(source,one)
     source=calculators.other_root(calculators.install(source,one),one)
     source=one(source,'const w=()=>words[lang()]||words.en,L=i=>w()[i]', 'const w=()=>previewCopy?.words||words[lang()]||words.en,L=i=>w()[i]')
     source=one(source,'(hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)', '(previewCopy?.labels[k]||hubCopy[lang()]?.[k]||hubCopy.en?.[k]||k)')
-    source=one(source,'function hubLabels(){const l=hubCopy[lang()]','function hubLabels(){const l=previewCopy?.labels||hubCopy[lang()]')
+    source=one(source,'function hubLabels(){const l=hubCopy[lang()]','function hubLabels(){const l=previewCopy?{...hubCopy[lang()],...previewCopy.labels}:hubCopy[lang()]')
     for stem in ('biolab-preview','collections/artifacts','decorations/index'):
         source=one(source,"frame.src='"+stem+".html?", "frame.src=previewPage('"+stem+"')+'?")
     source=one(source,"&embedded=1&lang='+encodeURIComponent(lang());","&embedded=1&lang='+encodeURIComponent(previewLang||lang());")
@@ -255,6 +269,8 @@ def build(output):
         for file in ['technology-preview.html','island-preview.html']:
             (stage/file).write_text(calculators.standalone(file,sources[file],packs,one))
         surfaces.modules(stage,sources,one)
+        file='data/language-picker.js'
+        (stage/file).write_text(one(sources[file],'() => words[state.value]','() => globalThis.aozEarlyCopy?.picker || words[state.value]'))
         (stage/'privacy.html').write_text(surfaces.privacy(sources['privacy.html'],packs,one,serialize))
         stage.rename(output)
 
@@ -262,4 +278,11 @@ def build(output):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output',type=Path)
-    build(parser.parse_args().output)
+    parser.add_argument('--languages',nargs='+',choices=PREVIEW_IDS,default=LANGUAGES)
+    parser.add_argument('--pack-root',type=Path,default=PACK_ROOT)
+    args=parser.parse_args()
+    LANGUAGES=tuple(args.languages)
+    if len(set(LANGUAGES))!=len(LANGUAGES):
+        parser.error('Duplicate locale')
+    PACK_ROOT=args.pack_root.resolve()
+    build(args.output)

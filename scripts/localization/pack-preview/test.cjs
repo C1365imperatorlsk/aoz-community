@@ -24,6 +24,22 @@ const server=http.createServer((req,res)=>{
     const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
     await page.route('**/*',route=>new URL(route.request().url()).origin===origin&&['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    if(process.argv.length>3){
+      const ids=process.argv.slice(3);
+      for(const id of ids){
+        await page.goto(origin+'/?packPreview='+id);
+        assert.equal(await page.locator('#localPackPreviewLanguage').inputValue(),id);
+        assert.deepEqual(await page.locator('#localPackPreviewLanguage option').evaluateAll(opts=>opts.map(x=>x.value)),ids);
+        const selected=await page.evaluate(id=>JSON.parse(document.getElementById('localPreviewCopy').textContent)[id],id);
+        assert.equal(await page.locator('#legal0 h2').textContent(),selected.surfaces.legal[0]);
+        assert.equal(await page.evaluate(id=>HubLocales.supported.includes(id),id),false);
+        await page.goto(origin+'/privacy.html?packPreview='+id);
+        assert.equal(await page.locator('html').getAttribute('lang'),id);
+      }
+      assert.deepEqual(errors,[]);
+      console.log('Passed isolated preview pages for '+ids.join(', '));
+      return;
+    }
     const tools=page.locator('.at-navbtn').nth(1);
     const open=async name=>{
       await tools.click();
@@ -149,6 +165,14 @@ const server=http.createServer((req,res)=>{
     }
     for(const lang of ['de','nl','fr']){
       const pack=JSON.parse(fs.readFileSync(path.join(root,'localization/packs',lang,'messages.json')));
+      await page.goto(origin+'/?packPreview='+lang);
+      await page.locator('#hubHome [data-screen="install"]').click();
+      for(const [selector,anchor] of [['#asTitle','asWords[0]'],['#afTitle','afWords[0]'],['#auTitle','auWords[0]'],['#iosTitle','iosGuide.title'],['#androidTitle','androidGuide[0]']]){
+        assert.equal(await page.locator(selector).textContent(),pack['index.html']['script3::'+anchor]);
+      }
+      await page.locator('#hubLanguageToggle').click();
+      assert.equal(await page.locator('#hubLanguageTitle').textContent(),pack['data/language-picker.js']['HubLanguagePicker.words.title']);
+      await page.keyboard.press('Escape');
       await page.goto(origin+'/?packPreview='+lang);
       assert.equal(await page.locator('#legal0 h2').textContent(),pack['index.html']['script3::legal[0]']);
       assert.equal(await page.locator('#hubEditor [data-ed="2"]').first().textContent(),pack['data/message-editor.js']['installMessageEditor.locale[2]']);

@@ -38,3 +38,21 @@ AOZ_CHROMIUM=/usr/bin/chromium node scripts/localization/pack-preview/test.cjs /
 Офлайн-проверка сервера требует Node 24. Команда `node scripts/localization/pack-preview/test-server.mjs` собирает отдельные временные модули и проверяет форматирование Telegram, нормализацию входного языка, mock-провайдер и шаблон уведомлений. Службы Deno, очереди, Telegram и БД не запускаются. Использование в production потребует отдельного решения о выпуске и проверки схем данных.
 
 [Покрытие каждого файла и точные оставшиеся якоря](coverage.md). Браузер проверяет обе категории каталога поиска, переход к выбранной технологии и биолаборатории, основной редактор, правовые тексты, правила доски и язык её запроса. Все варианты модерации, доставки и настройки уведомлений на рабочем сервисе остаются за пределами этой проверки.
+
+## Другие пакетные языки
+
+Передайте каталог, в котором каждый пакет находится по пути `<язык>/messages.json`. Генератор читает только выбранные пакеты. Он требует совпадения 34 путей, 3760 якорей и сигнатур чисел и защищённых токенов. Несовпадение останавливает сборку без сохранения частичного результата. Используйте отдельный новый выходной каталог на запуск.
+
+```sh
+python3 -B scripts/localization/pack-preview/build.py /tmp/preview-east --pack-root /path/to/packs --languages ja ko th
+node scripts/localization/pack-preview/test.cjs /tmp/preview-east ja ko th
+AOZ_PREVIEW_PACK_ROOT=/path/to/packs node scripts/localization/pack-preview/test-server.mjs ja ko th
+
+python3 -B scripts/localization/pack-preview/build.py /tmp/preview-group --pack-root /path/to/packs --languages tr pl ms id
+node scripts/localization/pack-preview/test.cjs /tmp/preview-group tr pl ms id
+AOZ_PREVIEW_PACK_ROOT=/path/to/packs node scripts/localization/pack-preview/test-server.mjs tr pl ms id
+```
+
+Для браузерных команд задайте AOZ_CHROMIUM и установите playwright-core. Проверка с явным списком языков открывает каталог выбора, встроенный и самостоятельный правовые экраны. Полный западный регрессионный сценарий запускается без списка. Все семь ID проверены с временными тестовыми пакетами немецких строк для проверки механизма. Файлы других команд не изменялись. В снимке ветки японский, корейский и тайский пакеты имеют по 194 якоря в четырёх файлах, остальные четыре пакета отсутствуют.
+
+[Текущий остаток с привязкой к исходному коду](remaining.md).

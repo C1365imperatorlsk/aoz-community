@@ -39,5 +39,6 @@
   "backend/aoz-board-translator/providers.ts": "d7d8195e495601003034425b45344cc038b221eb2f249d449811447bee6379a5",
   "backend/aoz-notifications/index.ts": "6e00b243a66c4d0cd9b56ba313ec6116c615eed37caa490dc3adf54e80f4cca5",
   "backend/aoz-notification-pilot/index.ts": "d2d27a12cd3c8f1e0547e9ebafb6c765154131a83a636404e7255a36365e770c",
-  "backend/aoz-command-menu/index.ts": "943af28d9d61170164d96acc53e6ba0789c42b2d7288ad06e7c3c3af61395c7e"
+  "backend/aoz-command-menu/index.ts": "943af28d9d61170164d96acc53e6ba0789c42b2d7288ad06e7c3c3af61395c7e",
+  "data/language-picker.js": "7c4d48aae30f7e73c08a93c41100860dc5283157b19e0d161d88024d0f28a9da"
 }

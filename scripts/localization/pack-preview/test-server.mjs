@@ -13,13 +13,16 @@ async function source(file){
   assert.equal(createHash('sha256').update(code).digest('hex'),locks[file],file);
   return code;
 }
-const langs=['de','nl','fr'];
+const allowed=['de','nl','fr','ja','ko','th','tr','pl','ms','id'];
+const langs=process.argv.length>2?process.argv.slice(2):allowed.slice(0,3);
+assert(langs.every(id=>allowed.includes(id))&&new Set(langs).size===langs.length);
+const packRoot=process.env.AOZ_PREVIEW_PACK_ROOT||new URL('localization/packs/',base).pathname;
 const tmp=await mkdtemp(join(tmpdir(),'aoz-worker-'));
 try{
   const dictionaries={messages:{},pendingMessages:{},moderationReasons:{}};
   const notifications={msg:{},titles:{},pilot:{},descriptions:{}};
   for(const lang of langs){
-    const pack=JSON.parse(await readFile(new URL('localization/packs/'+lang+'/messages.json',base)));
+    const pack=JSON.parse(await readFile(join(packRoot,lang,'messages.json')));
     const notice=pack['backend/aoz-notifications/index.ts'];
     notifications.msg[lang]=Array.from({length:5},(_,i)=>notice['msg['+i+']']);
     notifications.titles[lang]=notice.titles;
@@ -88,7 +91,7 @@ try{
   const provider=await source('backend/aoz-board-translator/providers.ts');
   const hook='const languageCodes = {';
   assert.equal(provider.split(hook).length,2);
-  await writeFile(join(tmp,'provider.ts'),provider.replace(hook,hook+' de:"de",nl:"nl",fr:"fr",'));
+  await writeFile(join(tmp,'provider.ts'),provider.replace(hook,hook+langs.map(id=>JSON.stringify(id)+':'+JSON.stringify(id)+',').join('')));
   const {createTranslationProvider}=await import(pathToFileURL(join(tmp,'provider.ts')));
   const env={AOZ_BOARD_TRANSLATION_PROVIDER:'azure',AZURE_TRANSLATOR_KEY:'fixture',AOZ_BOARD_TRANSLATION_F0_CONFIRMED:'true'};
   const targets=[];
@@ -100,5 +103,5 @@ try{
     assert.equal((await translate({to,title:'fixture',description:''})).outcome,'ready');
   }
   assert.deepEqual(targets,[...langs,'zh-Hant','zh-Hans']);
-  console.log('Passed offline board input, provider targets, 15 formatted messages and English fallback.');
+  console.log('Passed offline board input, provider targets, formatted messages and English fallback.');
 }finally{await rm(tmp,{recursive:true,force:true});}
