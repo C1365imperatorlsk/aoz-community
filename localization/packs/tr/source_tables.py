@@ -1,0 +1,44 @@
+import json,re
+from pathlib import Path
+def extra(root):
+    output={}
+    def read(path):return (root/path).read_text(encoding='utf8')
+    def put(path,key,value):output.setdefault(path,{})[key]=value
+    board='data/board09-locales.js'
+    body=read(board).split('    en: Object.freeze({',1)[1].split('\n    })',1)[0]
+    for key,val in re.findall(r'^      (\w+): ("(?:[^"\\]|\\.)*")',body,re.M):put(board,'messages.'+key,json.loads(val))
+    backend='backend/aoz-board-telegram/messages.mjs'
+    for name,js in re.findall(r'^const (messages|moderationReasons|pendingMessages) = (.+);$',read(backend),re.M):
+        en=json.loads(js)['en']
+        for k,v in (en.items() if isinstance(en,dict) else enumerate(en)):put(backend,name+('.'+k if isinstance(k,str) else f'[{k}]'),v)
+    sync='data/city-profile-sync-locales.js'
+    for key,val in re.findall(r"^    (\w+): '([^|]+\|[^|]+)\|",read(sync),re.M):put(sync,'citySyncWords.'+key,val.split('|')[1])
+    for path,var in [('collections/artifacts-locales.mjs','words'),('decorations/locales.mjs','labels')]:
+        keys=re.search(r"const keys='([^']+)'",read(path))[1].split()
+        vals=re.search(r"^en:'(.+)',$",read(path),re.M)[1].split('|')
+        for k,v in zip(keys,vals,strict=True):put(path,var+'.'+k,v)
+    path='collections/artifact-progression.json'
+    for k,v in json.loads(read(path))['effects'].items():put(path,'effects['+k+'][0]',v[0])
+    path='decorations/ui.mjs'
+    for k,v in json.loads(re.search(r'^const effectEn=(\{[^\n]+\});',read(path),re.M)[1]).items():put(path,'effectEn['+json.dumps(k,ensure_ascii=False)+']',v)
+    path='data/technology-locales.js'
+    for var in ['techNameRows','techEffectRows']:
+        for row in re.search('const '+var+'=`([^`]+)`',read(path))[1].splitlines():
+            k=row.split('|')[0];put(path,var+'['+json.dumps(k,ensure_ascii=False)+']',k)
+    path='biolab-preview.html'
+    d=json.loads(re.search(r'<script[^>]+id="data"[^>]*>([^<]+)</script>',read(path))[1])
+    for k,v in d['ui']['en'].items():put(path,'D.ui.'+k,v)
+    for i,q in enumerate(d['quiz']):
+        for j,v in enumerate(q['loc']['en']):put(path,f'D.quiz[{i}].loc[{j}]',v)
+    for k,v in d['names'].items():put(path,'D.names['+k+']',v)
+    path='data/tactical-search-index.js'
+    d=json.JSONDecoder().raw_decode(read(path).split('const aozSearchCatalog=')[1])[0]
+    for group in ['tech','bio']:
+        for i,row in enumerate(d[group]):put(path,f'aozSearchCatalog.{group}[{i}][{len(row)-1}]',row[-1][d['langs'].index('en')])
+    for path,groups in [('collections/artifacts.json',['artifacts','sets']),('decorations/decorations.json',['items','sets'])]:
+        d=json.loads(read(path))
+        for group in groups:
+            for obj in d[group]:
+                field='en' if group=='items' else 'name'
+                if obj.get(field):put(path,f"{group}[id={obj['id']}].{field}",obj[field])
+    return output
