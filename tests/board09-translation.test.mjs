@@ -14,7 +14,7 @@ const baseEnv={
   SUPABASE_URL:'https://board.test.invalid',
   SUPABASE_SERVICE_ROLE_KEY:'fixture-only',
 };
-function fixture(options={},providerReply=()=>Response.json({})){
+function fixture(options={},providerReply=()=>Response.json({}),claim=fixtureClaim){
   const calls=[];
   const env={...baseEnv,...options};
   const fetcher=async(url,init)=>{
@@ -22,7 +22,7 @@ function fixture(options={},providerReply=()=>Response.json({})){
     calls.push({u, body, headers:new Headers(init.headers)});
     if(u.pathname.endsWith('_claim')) {
       const claimed=calls.filter(c=>c.u.pathname.endsWith('_claim')).length;
-      return Response.json(claimed===1?fixtureClaim:{state:'empty'});
+      return Response.json(claimed===1?claim:{state:'empty'});
     }
     if(u.pathname.endsWith('_complete'))return Response.json(true);
     return providerReply();
@@ -178,3 +178,16 @@ test('internal server proof works without a manually configured worker secret',a
    assert.equal((await (await f.run()).json()).translated,1);
   }
  });
+
+test('Gemma preserves the requested Chinese script in both translation directions',async()=>{
+ const hans=JSON.stringify({title:'测试标题',description:'测试说明'});
+ for(const [from,to,wantedFrom,wantedTo] of [['zh','zh-hans','zh-Hant','zh-Hans'],['zh-hans','zh','zh-Hans','zh-Hant']]){
+  const claim={...fixtureClaim,from,to};
+  const f=fixture(cf,()=>Response.json({success:true,result:{response:hans}}),claim);
+  assert.equal((await (await f.run()).json()).translated,1);
+  const c=f.calls.find(x=>x.u.hostname==='api.cloudflare.com');
+  const sent=JSON.parse(c.body.messages[1].content);
+  assert.equal(sent.from,wantedFrom);
+  assert.equal(sent.to,wantedTo);
+ }
+});

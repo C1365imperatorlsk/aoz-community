@@ -31,3 +31,17 @@ test('all rejection reasons are localized and emphasized without parsing user ma
   assert.ok(reasonBlock.length>10);
  }
 });
+
+
+test('Simplified Chinese notices remain separate from the legacy script',()=>{
+const words={approved:'已通过审核',rejected:'未通过审核',expired:'已到期',hidden:'已隐藏',moderation_pending:'待审核'};
+for(const [kind,word] of Object.entries(words)){
+ const msg=buildMessage({lang:'zh-hans',kind,listing,recipient:'123456',title:'<b>Fixture</b>',reason:'mod_duplicate'});
+ if(!msg.text.split('\n')[0].includes(word))throw Error(kind+': expected '+word+', got '+msg.text.split('\n')[0]);
+ if(msg.parse_mode!==undefined)throw Error('unexpected parse_mode');
+ if(kind==='rejected'&&!msg.text.includes('公告重复'))throw Error('wrong rejection reason');
+}
+const hant=buildMessage({lang:'zh',kind:'approved',listing,recipient:'123456'});
+if(!hant.text.startsWith('✅ 公告已通過審核'))throw Error('traditional changed');
+
+});
