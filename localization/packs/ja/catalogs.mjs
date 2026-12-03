@@ -77,3 +77,5 @@ const learnData=literal(learnSource,'officerLearnableData');
 for(const n of ['labels','words'])add(learnable,'officerLearnableData.'+n,learnData[n].en);
 add(learnable,'officerLearnableData.names',learnData.names);
 add(learnable,'officerAuditData.words',literal(learnSource,'officerAuditData').words.en);
+const titanPlanner='data/titan-talents/empress-planner.js';
+for(const name of ['etCopy','etNames','epWords','epDescriptions','epExtra','epRedNames','epMoreDescriptions','ttCopy','ttVerifiedCopy','edWords','epBattleText','titanAuditCopy','titanEffectAuditText','edAwakeDesc','teCopy','teCrownCopy','teLegCopy','teTailCopy','teWeaponCopy','teGateCopy','msNames','msWords','msEffectText','msSkinText'])add(titanPlanner,name,literal(read(titanPlanner),name).en);
