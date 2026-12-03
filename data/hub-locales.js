@@ -44,5 +44,20 @@ const HubLocales = (() => {
     const id = identify(value);
     return active.has(id) ? id : '';
   }
-  return Object.freeze({all, available, supported, identify, normalize});
+  function pick(manual, legacy, telegram, browser) {
+    const preferred = normalize(manual);
+    if (preferred) return preferred;
+    const previous = normalize(legacy);
+    if (previous && previous !== 'ru') return previous;
+    if (typeof telegram === 'string' && telegram.trim()) return normalize(telegram) || 'en';
+    for (const value of browser || []) {
+      const candidate = normalize(value);
+      if (candidate) return candidate;
+    }
+    return 'en';
+  }
+  function languageTag(id) {
+    return all.find(locale => locale.id === id)?.tag || 'en';
+  }
+  return Object.freeze({all, available, supported, identify, normalize, pick, languageTag});
 })();

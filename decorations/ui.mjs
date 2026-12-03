@@ -1,8 +1,10 @@
 import {labels} from './locales.mjs';
 import {calculate} from './calc.mjs';
 const data=await fetch('./decorations.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
-const lang=(v=>labels[v]?v:'en')(new URLSearchParams(location.search).get('lang')||navigator.language.split('-')[0]);
-const T=labels[lang];document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=T.title+' · AOZ Hub';document.querySelector('h1').textContent=T.title;document.querySelector('header p').textContent=T.sub;
+const queryLang=new URLSearchParams(location.search).get('lang');
+const requestedLang=typeof HubLocales==='undefined'?(queryLang||navigator.language.split('-')[0]):HubLocales.normalize(queryLang||navigator.language);
+const lang=labels[requestedLang]?requestedLang:'en';
+const T=labels[lang];document.documentElement.lang=typeof HubLocales==='undefined'?lang:HubLocales.languageTag(lang);document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=T.title+' · AOZ Hub';document.querySelector('h1').textContent=T.title;document.querySelector('header p').textContent=T.sub;
 const $=s=>document.querySelector(s), nf=new Intl.NumberFormat(lang,{maximumFractionDigits:2}), fmt=n=>nf.format(n), scope=$('#scope'),tabs=$('#tabs');
 const names={city:T.city,guardian:T.guardian,march:T.march,avatarFrame:T.frame,chatBubble:T.bubble,avatar:T.avatar,domain:T.domain,nameplate:T.plate,cityComponentFixed:T.comp,cityComponentUpgrade:T.compUp};
 const name=x=>lang==='ru'?x.name||x.en:x.en||x.name;

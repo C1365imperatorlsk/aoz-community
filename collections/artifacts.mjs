@@ -2,9 +2,10 @@ import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects} from './artifacts-locales.mjs';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
 const [{artifacts,sets},progress]=pack, panel=document.querySelector('#art-panel'),nav=document.querySelector('nav'),lookup=new Map(artifacts.map(x=>[x.id,x]));
-let lang=new URL(location.href).searchParams.get('lang')||navigator.language.split('-')[0];
+const requestedLang=new URL(location.href).searchParams.get('lang')||navigator.language;
+let lang=typeof HubLocales==='undefined'?(new URL(location.href).searchParams.get('lang')||navigator.language.split('-')[0]):HubLocales.normalize(requestedLang);
 if(!words[lang])lang='en';const t=words[lang],nf=new Intl.NumberFormat(lang,{maximumFractionDigits:1});
-document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=t.title+' · AOZ Hub';document.querySelector('h1').textContent=t.title;document.querySelector('header p').textContent=t.sub;
+document.documentElement.lang=typeof HubLocales==='undefined'?lang:HubLocales.languageTag(lang);document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=t.title+' · AOZ Hub';document.querySelector('h1').textContent=t.title;document.querySelector('header p').textContent=t.sub;
 const tabNames={5:t.legendary,4:t.epic,3:t.rare}, title=a=>(lang==='ru'&&a.ru)||a.name;
 let view='all', search='', filter='', selected=570425388, from=-1,to=1,hold='';
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
