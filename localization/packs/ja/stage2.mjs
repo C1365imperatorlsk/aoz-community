@@ -25,3 +25,16 @@ for(const name of ['fbCopy','ntWords','ntWelcomeWords']){
 const boardUi='data/board09-locales.js';
 const boardDictionary=vm.runInNewContext(read(boardUi).replace('const aliases =','globalThis.english=messages.en; const aliases =')+'\nenglish');
 load(boardUi,'messages',boardDictionary);
+for(const name of ['tx','plannerText']){
+ const line=read(index).split('const '+name+'=')[1].split('\n')[0].replace(/;$/,'');
+ const dict=vm.runInNewContext('('+line+')').en;
+ for(const [key,value] of Object.entries(dict)){
+  if(Array.isArray(value)) load(index,name+'.'+key,value);
+  else fields[index][name+'.'+key]=value;
+ }
+}
+const database=JSON.parse(read(index).split('const db=')[1].split(';\n')[0]);
+load(index,'db.names',Object.fromEntries(Object.entries(database.names).map(([key,entry])=>[key,entry.en])));
+const techPath='data/technology-locales.js';
+const tech=vm.runInNewContext(read(techPath)+'\ntechWords.en',{technologyData:[]});
+load(techPath,'techWords',tech);
