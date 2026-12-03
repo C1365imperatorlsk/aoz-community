@@ -54,8 +54,15 @@ const responseStatus:Record<string,number>={
 
 function boardLanguage(value:unknown){
  if(typeof value!=="string")return null;
- const lang=value.toLowerCase().split(/[-_]/,1)[0];
- return languageCodes.has(lang)?lang:null;
+ const tag=value.trim().toLowerCase().replace(/_/g,"-");
+ if(!/^[a-z]{2,3}(?:-[a-z0-9]{1,8})*$/.test(tag))return null;
+ // Compatibility: bare stored zh is Traditional. Explicit script wins over region.
+ if(tag==="zh"||/^zh-hant(?:-|$)/.test(tag))return "zh";
+ const simplified=/^zh-hans(?:-|$)/.test(tag)||/^zh-(cn|sg|my)(?:-|$)/.test(tag);
+ if(simplified)return Deno.env.get("AOZ_BOARD_ZH_HANS_ENABLED")==="true"?"zh-hans":null;
+ if(/^zh-(tw|hk|mo)(?:-|$)/.test(tag))return "zh";
+ const primary=tag.split("-")[0];
+ return primary!=="zh"&&languageCodes.has(primary)?primary:null;
 }
 
 function v09Origin():string|null{
