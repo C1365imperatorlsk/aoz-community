@@ -1,10 +1,13 @@
 const CityImportUI = (() => {
   'use strict';
   function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit}) {
-    const w = cityImportWords[lang], screen = CityImportDetails;
+    const w = previewCopy?.screenshots || cityImportWords[lang], screen = CityImportDetails;
+    const display = lang === 'zh-hans' && typeof CityProfileSimplifiedCopy !== 'undefined' ? CityProfileSimplifiedCopy.details : null;
+    const statName = stat => display?.stats[stat.id] || stat.labels[lang] || stat.labels.en;
+    const sectionName = (key, names) => display?.sections[key] || names[lang] || names.en;
     const section = node('section', 'cpSmart');
     const actions = node('div', 'cpActions'), file = node('input'), video = node('input');
-    const vw = cityVideoWords[lang];
+    const vw = previewCopy?.video || cityVideoWords[lang];
     const status = node('p', 'cpHint cpSmartStatus'), output = node('div', 'cpSmartOutput');
     let controller, reviewing = false;
     const text = (key, args = {}) => w[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
@@ -40,9 +43,9 @@ const CityImportUI = (() => {
         for (const stat of screen.stats.filter(stat => stat.section === key && details.stats[stat.id])) {
           const value = node('dd'), isolated = node('bdi', '', CitySmartImport.format(details.stats[stat.id], lang));
           isolated.dir = 'ltr'; value.append(isolated);
-          list.append(node('dt', '', stat.labels[lang]), value);
+          list.append(node('dt', '', statName(stat)), value);
         }
-        if (list.childElementCount) stored.append(node('h4', '', names[lang]), list);
+        if (list.childElementCount) stored.append(node('h4', '', sectionName(key, names)), list);
       }
       output.append(stampLine, stored);
       if (p.detailsUndo && !choose.disabled) {
@@ -85,7 +88,7 @@ const CityImportUI = (() => {
       if (!result.rows.length) return;
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
-      source.append(node('bdi', '', screen.title[lang] + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
+      source.append(node('bdi', '', (display?.title || screen.title[lang] || screen.title.en) + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
       output.append(heading, source);
       const saved = profile().systems?.details?.stats || {};
       const controls = new Map();
@@ -113,18 +116,18 @@ const CityImportUI = (() => {
         if (!rows.length) continue;
         const group = node('details', 'cpSmartGroup');
         group.open = true;
-        group.append(node('summary', '', names[lang] + ' · ' + fmt(rows.length)));
+        group.append(node('summary', '', sectionName(key, names) + ' · ' + fmt(rows.length)));
         for (const row of rows) {
           const {stat, conflict} = row, reading = row.readings[0];
           const review = row.review || arabicVideoBeta;
           const box = node('fieldset', review ? 'cpSmartRow cpSmartReviewRow' : 'cpSmartRow');
           box.dataset.cityOcrStat = stat.id;
-          const legend = node('legend', '', stat.labels[lang]); box.append(legend);
+          const legend = node('legend', '', statName(stat)); box.append(legend);
           if (review) box.append(node('p', 'warn', conflict ? (isVideo ? vw.conflict : w.conflict) : reading.entry ? w.review : w.noValue));
           const include = node('input');
           include.type = 'checkbox';
           include.checked = !review;
-          include.setAttribute('aria-label', w.check + ' · ' + stat.labels[lang]);
+          include.setAttribute('aria-label', w.check + ' · ' + statName(stat));
           include.dataset.cityOcrInclude = '';
           const input = node('input');
           input.type = 'text'; input.dir = 'ltr'; input.maxLength = 100;

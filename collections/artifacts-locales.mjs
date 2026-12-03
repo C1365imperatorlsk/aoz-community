@@ -12,3 +12,17 @@ pt:'Artefatos|Consulte artefatos, conjuntos e melhorias de estrelas.|Todos|Conju
 };
 export const words=Object.fromEntries(Object.entries(lines).map(([code,line])=>{const v=line.split('|');if(v.length!==keys.length)throw Error(code);return [code,Object.fromEntries(keys.map((k,i)=>[k,v[i]]))]}));
 export const ruEffects={50397254:'Атака войск',50397255:'Здоровье войск',50397279:'Защита войск',50397422:'Атака против ближнего боя',50397423:'Атака против среднего боя',50397424:'Атака против дальнего боя',50397426:'Снижение атаки ближнего боя противника',50397427:'Снижение атаки среднего боя противника',50397428:'Снижение атаки дальнего боя противника',50397247:'Урон по войскам ближнего боя',50397246:'Урон по войскам среднего боя',50397245:'Урон по войскам дальнего боя',50462870:'Лимит походных единиц',50462851:'Лимит биозомби'};
+
+// The host registry must admit zh-hans before the caller asks for draft copy.
+export async function loadZhHans(artifacts, sets, effects) {
+ const url=new URL('../localization/drafts/zh-Hans/artifacts.json',import.meta.url);
+ const response=await fetch(url);
+ if(!response.ok)throw new Error('artifacts-zh-hans');
+ const locale=await response.json();
+ const groups={ui:keys,artifactNames:artifacts.map(x=>x.id),setNames:sets.map(x=>x.id),effectNames:Object.keys(effects)};
+ for(const [group,expected] of Object.entries(groups)){
+  const table=locale?.[group];
+  if(!table||expected.some(key=>typeof table[key]!=='string'||!table[key].trim()))throw new Error('artifacts-zh-hans '+group);
+ }
+ return locale;
+}

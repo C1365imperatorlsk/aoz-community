@@ -12,6 +12,7 @@ zh:['依名稱或加成搜尋','排序','預設','名稱','最大戰力','最大
 hr:['Traži po nazivu ili bonusu','Sortiraj','Zadano','Naziv','Maks. snaga','Maks. raskoš','Rijetkost','Rezultati'],
 it:['Cerca per nome o bonus','Ordina','Predefinito','Nome','Potenza max','Lusso max','Rarità','Risultati'],
 pt:['Buscar por nome ou bônus','Ordenar','Padrão','Nome','Poder máx.','Luxo máx.','Raridade','Resultados']};
+if(typeof HubLocales==='object'&&HubLocales.normalize('zh-hans')==='zh-hans'){catalogWords['zh-hans']=["按名称或加成搜索","排序","缺省","名称","最大战力","最大豪华度","稀有度","搜索结果"];}
 for(const [l,a] of Object.entries(catalogWords))Object.assign(words[l],Object.fromEntries(['search','sort','sortDefault','sortName','sortPower','sortLuxury','sortRarity','results'].map((k,i)=>[k,a[i]])));
 const D=islandSource,C=IslandCore,A=islandArt;
 const ids=new Map([...A.ids.map((id,i)=>[id,{atlas:A,i}]),...(A.extra?.ids||[]).map((id,i)=>[id,{atlas:A.extra,i}])]);
@@ -19,11 +20,12 @@ const ids=new Map([...A.ids.map((id,i)=>[id,{atlas:A,i}]),...(A.extra?.ids||[]).
 // verified exchange relations with artwork already present in the atlas.
 const fragmentArt=new Map(D.patch.filter(x=>!ids.has(x.gid)&&ids.has(x.p_gid)).map(x=>[x.gid,x.p_gid]));
 const fragmentArtWords={ru:'Изображение игрового фрагмента',en:'In-game fragment illustration',es:'Ilustración del fragmento del juego',vi:'Hình ảnh mảnh vật phẩm trong trò chơi',ar:'صورة جزء العنصر داخل اللعبة',zh:'遊戲內碎片圖示',hr:'Ilustracija ulomka iz igre',it:'Illustrazione del frammento di gioco',pt:'Ilustração do fragmento no jogo'};
+if(typeof HubLocales==='object'&&HubLocales.normalize('zh-hans')==='zh-hans'){fragmentArtWords['zh-hans']="游戏内碎片图标";}
 for(const [l,word] of Object.entries(fragmentArtWords))words[l].fragmentArt=word;
 function install(root,language){
 const N=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
 const button=(cls,txt,fn)=>{const b=N('button',cls,txt);b.type='button';b.onclick=fn;return b};
-const L=()=>Object.hasOwn(words,language())?language():'en',T=()=>words[L()],name=id=>L()==='ru'?islandRussianNames[id]:L()==='en'?(D.names['n'+id]||'').replace(/\\'/g,"'"):islandExtraNames[L()][id],setName=id=>islandSetNames[L()][id-1];
+const L=()=>Object.hasOwn(words,language())?language():'en',T=()=>globalThis.aozPreviewTables?.islandWords||words[L()],name=id=>globalThis.aozPreviewTables?.islandNames['n'+id]||(L()==='ru'?islandRussianNames[id]:L()==='en'?(D.names['n'+id]||'').replace(/\\'/g,"'"):islandExtraNames[L()][id]),setName=id=>islandSetNames[L()][id-1];
 const fmt=v=>new Intl.NumberFormat(L()==='zh'?'zh-TW':L(),{maximumFractionDigits:2}).format(v),val=(id,v)=>fmt(C.effectNumber(id,v))+(C.isPercent(id)?'%':''),level=n=>n<0?T().not:String(n+1);
 const storage='aozIslandPreviewV1';let view='home',selected=null,filter='all',query='',sort='default',saved={};const lists={land:{filter:'all',query:'',sort:'default',scroll:0},sea:{filter:'all',query:'',sort:'default',scroll:0}};try{const raw=JSON.parse(localStorage.getItem(storage)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))saved=raw}catch{}const save=()=>{try{localStorage.setItem(storage,JSON.stringify(saved))}catch{}};
 const art=(id,quality=0)=>{const a=N('span','is-art');a.style.setProperty('--q',['#526476','#a4b9c9','#62c88c','#63abff','#bd85ff','#ffc468'][quality]||'#6eacc2');const direct=ids.has(+id),fragment=fragmentArt.get(+id),i=ids.get(direct?+id:fragment);if(!direct&&fragment!==undefined){a.classList.add('is-fragment-art');a.dataset.artSource=String(fragment);a.title=T().fragmentArt}if(i===undefined){a.classList.add('is-placeholder');a.textContent='◇';a.title=T().artMissing;return a}const atlas=i.atlas,x=i.i%atlas.cols,y=Math.floor(i.i/atlas.cols);a.style.backgroundImage=`url(${atlas.asset})`;a.style.backgroundSize=`${atlas.cols*100}% ${atlas.rows*100}%`;a.style.backgroundPosition=`${atlas.cols>1?x*100/(atlas.cols-1):0}% ${atlas.rows>1?y*100/(atlas.rows-1):0}%`;a.setAttribute('aria-hidden','true');return a};

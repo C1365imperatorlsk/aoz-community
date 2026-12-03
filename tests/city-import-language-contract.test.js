@@ -9,13 +9,12 @@ const context = vm.createContext({});
 for (const name of ['city-import-details','city-import-core','city-profile-locales'])
   vm.runInContext(fs.readFileSync(path.join(root,'data',name+'.js'),'utf8'),context);
 const {screen,core,words,videoWords} = vm.runInContext('({screen:CityImportDetails,core:CitySmartImport,words:cityImportWords,videoWords:cityVideoWords})',context);
-const html = fs.readFileSync(path.join(root,'index.html'),'utf8');
-const languages = vm.runInNewContext(html.match(/const hubSupportedLanguages=(\[[^\]]+\]);/)[1]);
+const languages = Array.from(screen.languages); // OCR sources are not the UI locale inventory.
 const plain = value => JSON.parse(JSON.stringify(value));
 const keys = value => Object.keys(value).sort();
 const expected = [...languages].sort();
 const examples = {split:'9+116',integer:'+235',percent:'-42.75%',ratio:'+43 (9.5%)',hourly:'300/h+67.75/h',interval:'+2/90s'};
-test('app languages, shared OCR profiles, dictionaries and both import interfaces match',()=>{
+test('shared OCR profiles, dictionaries and both import interfaces match',()=>{
   for(const table of [screen.profiles,screen.model,screen.title,words,videoWords,...Object.values(screen.sections)])
     assert.deepEqual(keys(table),expected);
   assert.deepEqual([...screen.languages].sort(),expected);

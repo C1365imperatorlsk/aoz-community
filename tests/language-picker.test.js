@@ -9,6 +9,7 @@ const source = fs.readFileSync(path.join(root, 'data/language-picker.js'), 'utf8
 const initial = html.slice(html.indexOf('const hubSupportedLanguages='), html.indexOf("$('lang').value=hubInitialLanguage();"));
 const codes = ['ru','en','es','vi','ar','zh','hr','it','pt'];
 const names = ['Русский','English','Español','Tiếng Việt','العربية','繁體中文','Hrvatski','Italiano','Português (Brasil)'];
+const flags = ['🇷🇺','🇺🇸','🇪🇸','🇻🇳','🇸🇦','🇹🇼','🇭🇷','🇮🇹','🇧🇷'];
 const titles = ['Язык приложения','App language','Idioma de la aplicación','Ngôn ngữ ứng dụng','لغة التطبيق','應用程式語言','Jezik aplikacije','Lingua dell’app','Idioma do aplicativo'];
 let checks = 0;
 const equal = (a,b) => {assert.deepEqual(a,b);checks++;};
@@ -28,7 +29,7 @@ class Element {
   focus() {this.doc.activeElement=this;}
   scrollIntoView() {this.scrolled=true;}
 }
-function environment(code='en',reduce=false) {
+function environment(code='en',reduce=false,registry) {
   const doc={activeElement:null};
   doc.createElement=tag=>{const e=new Element(tag);e.doc=doc;return e;};
   doc.createElementNS=(_,tag)=>doc.createElement(tag);
@@ -40,7 +41,7 @@ function environment(code='en',reduce=false) {
   const win={innerHeight:568,visualViewport:{height:568,addEventListener(){}},addEventListener(){},matchMedia:()=>({matches:reduce}),Event:class{constructor(type,options){this.type=type;Object.assign(this,options);}},
     requestAnimationFrame:fn=>{frames.set(++id,fn);return id;},cancelAnimationFrame:i=>frames.delete(i),
     setTimeout:(fn,delay)=>{timers.set(++id,{fn,delay});return id;},clearTimeout:i=>timers.delete(i)};
-  const context=vm.createContext({document:doc,window:win});vm.runInContext(source,context);
+  const context=vm.createContext({document:doc,window:win,HubLocales:registry});vm.runInContext(source,context);
   const api=vm.runInContext('HubLanguagePicker',context).install({host,state,document:doc,window:win});
   const walk=n=>[n,...n.children.flatMap(walk)],all=()=>walk(doc.body),get=cls=>all().find(e=>e.className.split(' ').includes(cls));
   const flushFrames=()=>{const values=[...frames.values()];frames.clear();values.forEach(fn=>fn());};
@@ -51,7 +52,13 @@ function environment(code='en',reduce=false) {
 const event=(type,more={})=>({type,preventDefault(){this.prevented=true;},stopPropagation(){this.stopped=true;},...more});
 for(let i=0;i<codes.length;i++) {
   const e=environment(codes[i]),trigger=e.get('hlpTrigger'),overlay=e.get('hlpOverlay'),panel=e.get('hlpPanel');
-  equal(e.get('hlpCurrent').textContent,names[i]);equal(e.options.map(x=>x.children[0].textContent),names);
+  equal(e.get('hlpCurrent').textContent,names[i]);equal(e.options.map(x=>x.children.find(child=>child.className==='hlpName').textContent),names);
+  const optionFlags=e.options.map(x=>x.children.find(child=>child.className==='hlpFlag'));
+  equal(optionFlags.map(flag=>flag?.textContent),flags);
+  ok(optionFlags.every(flag=>flag.getAttribute('aria-hidden')==='true'));
+  const selectedFlag=trigger.children.find(child=>child.className==='hlpFlag');
+  equal(selectedFlag?.textContent,flags[i]);equal(selectedFlag.getAttribute('aria-hidden'),'true');
+  ok(!trigger.getAttribute('aria-label').includes(flags[i]));
   equal(e.options.filter(x=>x.getAttribute('aria-selected')==='true').length,1);equal(e.options[i].getAttribute('aria-selected'),'true');
   equal(e.changes.length,0);equal(e.stored.size,0);equal(overlay.hidden,true);
   e.doc.body.style.overflow='auto';trigger.onclick();e.flushFrames();
@@ -59,7 +66,7 @@ for(let i=0;i<codes.length;i++) {
   equal(e.doc.activeElement,e.options[i]);equal(panel.dir,codes[i]==='ar'?'rtl':'ltr');equal(e.get('hlpHeading').children[1].textContent,titles[i]);
   overlay.dispatchEvent(event('click',{target:panel}));equal(trigger.getAttribute('aria-expanded'),'true');
   const next=(i+1)%codes.length;e.options[next].onclick();
-  equal(e.state.value,codes[next]);equal(e.changes,[codes[next]]);equal(e.stored.get('aozHubManualLang'),codes[next]);equal(e.stored.get('aozHubLang'),codes[next]);
+  equal(selectedFlag.textContent,flags[next]);equal(e.state.value,codes[next]);equal(e.changes,[codes[next]]);equal(e.stored.get('aozHubManualLang'),codes[next]);equal(e.stored.get('aozHubLang'),codes[next]);
   equal(e.doc.direction,codes[next]==='ar'?'rtl':'ltr');equal(trigger.getAttribute('aria-expanded'),'false');equal(e.main.inert,false);equal(e.doc.body.style.overflow,'auto');equal(e.doc.activeElement,trigger);
   e.flushTimers();equal(overlay.hidden,true);
   trigger.onclick();overlay.dispatchEvent(event('click',{target:overlay}));e.flushTimers();equal(overlay.hidden,true);
@@ -80,6 +87,15 @@ for(let i=0;i<codes.length;i++) {
 {
   const e=environment('ar',true);e.api.open();e.api.close();equal([...e.timers.values()][0].delay,0);e.flushTimers();equal(e.get('hlpOverlay').hidden,true);
   const f=environment();f.main.inert=true;f.api.open();f.api.close();equal(f.main.inert,true);
+}
+{
+  const available=codes.map((id,i)=>({id,tag:id==='zh'?'zh-Hant':id,label:names[i],flag:flags[i],direction:id==='ar'?'rtl':'ltr'}));
+  available[1]={...available[1],label:'Registry English',flag:'🇬🇧',tag:'en-US'};
+  const e=environment('en',false,{available,planned:[{id:'zh-hans',tag:'zh-Hans',label:'简体中文',flag:'🇨🇳',released:false}]});
+  equal(e.options.length,9);equal(e.get('hlpCurrent').textContent,'Registry English');
+  equal(e.get('hlpCurrent').lang,'en-US');equal(e.get('hlpFlag').textContent,'🇬🇧');
+  equal(e.options[1].children.find(child=>child.className==='hlpName').lang,'en-US');
+  ok(!e.options.some(option=>option.dataset.language==='zh-hans'));
 }
 // Actual unchanged preference and auto-detection functions, including storage denial.
 const ctx=vm.createContext({});vm.runInContext(initial,ctx);const pick=vm.runInContext('hubPickLanguage',ctx);

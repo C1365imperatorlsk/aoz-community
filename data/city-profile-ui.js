@@ -71,7 +71,7 @@ const CityProfileUI = (() => {
       if (text !== undefined) el.textContent = text;
       return el;
     };
-    const w = () => cityProfileWords[lang()] || cityProfileWords.en;
+    const w = () => globalThis.aozEarlyCopy?.city || cityProfileWords[lang()] || cityProfileWords.en;
     const profile = () => data.profiles[data.version];
     let saveLabel, result, transfer, textArea, message, recoverySlot;
     const statusKeys = {saved: 'saved', new: 'fresh', upgraded: 'upgraded', repaired: 'repaired', loadError: 'loadError', newer: 'newer', storageError: 'storageError', backupFailed: 'backupFailed'};
@@ -80,7 +80,7 @@ const CityProfileUI = (() => {
       const b = node('button', 'cpButton', text); b.type = 'button'; b.onclick = action; return b;
     }
     function labelStatus() {
-      saveLabel.textContent = status === 'localRecovered' ? citySyncWords[lang()].localRecovered : w()[statusKeys[status] || 'saveError'];
+      saveLabel.textContent = status === 'localRecovered' ? (globalThis.aozEarlyCopy?.sync || citySyncWords[lang()]).localRecovered : w()[statusKeys[status] || 'saveError'];
       saveLabel.className = 'cpStatus' + (warnings.includes(status) ? ' warn' : '');
     }
     function editLocally(edit) {
@@ -334,7 +334,7 @@ const CityProfileUI = (() => {
     }
     function renderCloud() {
       if (!cloudSlot) return;
-      const game = data.version, words = citySyncWords[lang()] || citySyncWords.en;
+      const game = data.version, words = globalThis.aozEarlyCopy?.sync || citySyncWords[lang()] || citySyncWords.en;
       const focused = cloudSlot.contains(document.activeElement) ? document.activeElement?.dataset.citySync : null;
       const panel = node('section', 'cpCloud');
       panel.append(node('h3', '', words.title));
