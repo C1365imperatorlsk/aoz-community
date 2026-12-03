@@ -1,0 +1,89 @@
+/* In-flow lists stay inside the WebView and the catalog frames. */
+select.hub-picker-source {
+  position:absolute !important;
+  inline-size:1px !important;
+  block-size:1px !important;
+  min-inline-size:0 !important;
+  min-block-size:0 !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  opacity:0 !important;
+  clip-path:inset(50%) !important;
+  pointer-events:none !important;
+}
+.hub-picker {
+  color:#e8f0f9;
+  display:block;
+  min-inline-size:0;
+  max-inline-size:100%;
+  align-self:start;
+  text-align:start;
+}
+.hub-picker[hidden],.hub-picker-list[hidden] {display:none !important}
+.hub-picker-trigger {
+  position:relative;
+  color:inherit;
+  background:#111c2b;
+  border:1px solid #36526c;
+  border-radius:10px;
+  min-block-size:44px;
+  box-sizing:border-box;
+  padding:9px 36px 9px 11px;
+  padding-inline:11px 36px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+  font-family:inherit;
+  font-size:max(14px,1em);
+  line-height:1.35;
+}
+.hub-picker-trigger::after {
+  content:"";
+  position:absolute;
+  inset-inline-end:15px;
+  inset-block-start:calc(50% - 5px);
+  width:7px;height:7px;
+  border-right:2px solid #8bb2ce;
+  border-bottom:2px solid #8bb2ce;
+  transform:rotate(45deg);
+}
+.hub-picker-trigger[aria-expanded=true] {border-color:#72c1f4}
+.hub-picker-trigger[aria-expanded=true]::after {transform:rotate(225deg);inset-block-start:calc(50% - 1px)}
+.hub-picker-trigger[aria-disabled=true] {opacity:.55;cursor:not-allowed}
+.hub-picker-trigger[aria-invalid=true] {border-color:#f99c91}
+.hub-picker-trigger:focus-visible {outline:2px solid #8ddafb;outline-offset:2px}
+.hub-picker-list {
+  position:relative;
+  margin-block-start:6px;
+  padding:4px;
+  max-block-size:min(38vh,280px);
+  overflow:auto;
+  border-radius:10px;
+  border:1px solid #36526c;
+  background:#111c2b;
+  scrollbar-width:thin;
+  overscroll-behavior:contain;
+}
+.hub-picker-list [role=option] {
+  position:relative;
+  display:flex;
+  align-items:center;
+  min-block-size:44px;
+  padding:7px 10px;
+  border-radius:6px;
+  box-sizing:border-box;
+  overflow-wrap:anywhere;
+  cursor:pointer;
+  font-size:max(14px,1em);
+}
+.hub-picker-list [aria-selected=true] {background:#173854;color:#addefd;font-weight:700}
+.hub-picker-list .is-active,.hub-picker-list [role=option]:hover {outline:1px solid #6bbbea;outline-offset:-1px}
+.hub-picker-list [aria-disabled=true] {opacity:.52;cursor:not-allowed}
+@media (forced-colors:active) {
+  .hub-picker-list [aria-selected=true] {outline:2px solid Highlight;outline-offset:-2px}
+}
+/* Expanding one stage must not push its neighbour down within the same row. */
+.art-plan-pair > label {align-self:start}
