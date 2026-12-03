@@ -1,10 +1,20 @@
 /* The hidden #lang value keeps the application's existing change pipeline intact. */
 const HubLanguagePicker = (() => {
   'use strict';
-  const languages = [
+  const fallbackLanguages = [
     ['ru', 'Русский'], ['en', 'English'], ['es', 'Español'], ['vi', 'Tiếng Việt'],
     ['ar', 'العربية'], ['zh', '繁體中文'], ['hr', 'Hrvatski'], ['it', 'Italiano'], ['pt', 'Português (Brasil)']
   ];
+  // Decorative only: these symbols neither add languages nor affect locale matching.
+  const flags = {
+    ru: '🇷🇺', en: '🇺🇸', es: '🇪🇸', vi: '🇻🇳', ar: '🇸🇦', zh: '🇹🇼',
+    hr: '🇭🇷', it: '🇮🇹', pt: '🇧🇷'
+  };
+  const languages = typeof HubLocales !== 'undefined' && HubLocales.available?.length
+    ? HubLocales.available
+    : fallbackLanguages.map(([id, label]) => ({
+      id, label, tag: id === 'zh' ? 'zh-Hant' : id === 'pt' ? 'pt-BR' : id, flag: flags[id], direction: id === 'ar' ? 'rtl' : 'ltr'
+    }));
   const words = {
     ru: {title: 'Язык приложения', change: 'Выбрать язык', close: 'Закрыть выбор языка'},
     en: {title: 'App language', change: 'Choose language', close: 'Close language selection'},
@@ -30,11 +40,16 @@ const HubLanguagePicker = (() => {
       return svg;
     }
     const globe = () => icon('M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18Z', 'hlpGlobe');
-    const trigger = make('button', 'hlpTrigger'), current = make('bdi', 'hlpCurrent');
+    const flag = symbol => {
+      const decoration = make('span', 'hlpFlag', symbol || '');
+      decoration.setAttribute('aria-hidden', 'true');
+      return decoration;
+    };
+    const trigger = make('button', 'hlpTrigger'), current = make('bdi', 'hlpCurrent'), currentFlag = flag();
     trigger.id = 'hubLanguageToggle'; trigger.type = 'button';
     trigger.setAttribute('aria-haspopup', 'dialog'); trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'hubLanguageDialog');
     current.dir = 'auto';
-    trigger.append(globe(), current, icon('m7 10 5 5 5-5', 'hlpChevron'));
+    trigger.append(currentFlag, current, icon('m7 10 5 5 5-5', 'hlpChevron'));
     host.append(trigger); host.closest('header')?.classList.add('hubLanguageHeader');
     const overlay = make('div', 'hlpOverlay'); overlay.hidden = true;
     const panel = make('div', 'hlpPanel'); panel.id = 'hubLanguageDialog';
@@ -44,12 +59,12 @@ const HubLanguagePicker = (() => {
     closeButton.append(icon('m6 6 12 12M18 6 6 18', 'hlpCross'));
     header.append(globe(), title, closeButton);
     const list = make('div', 'hlpList'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-labelledby', title.id);
-    const options = languages.map(([code, label], i) => {
+    const options = languages.map(({id: code, label, tag, flag: symbol}) => {
       const option = make('button', 'hlpOption'), name = make('span', 'hlpName', label);
       option.type = 'button'; option.dataset.language = code;
       option.setAttribute('role', 'option'); option.tabIndex = -1;
-      name.lang = code === 'zh' ? 'zh-Hant' : code; name.dir = 'auto';
-      option.append(name, icon('m5 12 4 4L19 6', 'hlpCheck'));
+      name.lang = tag; name.dir = 'auto';
+      option.append(flag(symbol), name, icon('m5 12 4 4L19 6', 'hlpCheck'));
       option.onclick = () => choose(code); list.append(option); return option;
     });
     panel.append(header, list); overlay.append(panel); doc.body.append(overlay);
@@ -58,12 +73,14 @@ const HubLanguagePicker = (() => {
     const copy = () => words[state.value] || words.en;
     const reduced = () => win.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     function sync() {
-      const active = Math.max(0, languages.findIndex(([code]) => code === state.value));
+      const active = Math.max(0, languages.findIndex(locale => locale.id === state.value));
       const text = copy();
-      current.textContent = languages[active][1]; current.lang = languages[active][0] === 'zh' ? 'zh-Hant' : languages[active][0];
-      trigger.setAttribute('aria-label', text.change + ': ' + languages[active][1]);
+      const locale = languages[active];
+      currentFlag.textContent = locale.flag || '';
+      current.textContent = locale.label; current.lang = locale.tag;
+      trigger.setAttribute('aria-label', text.change + ': ' + locale.label);
       title.textContent = text.title; closeButton.setAttribute('aria-label', text.close);
-      panel.dir = state.value === 'ar' ? 'rtl' : 'ltr'; panel.lang = state.value === 'zh' ? 'zh-Hant' : state.value;
+      panel.dir = locale.direction; panel.lang = locale.tag;
       options.forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
       focused = active; options.forEach((option, i) => {option.tabIndex = i === focused ? 0 : -1;});
     }
@@ -94,7 +111,7 @@ const HubLanguagePicker = (() => {
       closeTimer = win.setTimeout(() => {closeTimer = null; if (!opened) overlay.hidden = true;}, reduced() ? 0 : 180);
     }
     function choose(code) {
-      if (!languages.some(([value]) => value === code)) return;
+      if (!languages.some(locale => locale.id === code)) return;
       state.value = code;
       state.dispatchEvent(new win.Event('change', {bubbles: true}));
       sync(); close();

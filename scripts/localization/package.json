@@ -1,0 +1,8 @@
+{
+  "name": "aoz-localization-inventory",
+  "private": true,
+  "description": "Development-only static translation inventory for AOZ Community Hub",
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
