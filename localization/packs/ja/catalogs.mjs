@@ -65,3 +65,9 @@ add(talents,'etNames',literal(read(talents),'etNames').en);
 for(const n of ['planeWords','planeAttributes','planeActiveDescriptions','planeActiveLabels'])add(plane,n,literal(read(plane),n).en);
 const islandNames='data/island-names.js';
 add(islandNames,'islandSetNames',literal(read(islandNames),'islandSetNames').en);
+add(officers,'officerLocalizedNames',literal(read(officers),'officerLocalizedNames').en);
+const equipment='data/officer-equipment-ui.js', equipmentSource=literal(read('data/officer-equipment.js'),'officerEquipmentData');
+add(equipment,'officerEquipmentWords',literal(read(equipment),'officerEquipmentWords').en);
+for(const [group,rows,offset] of [['officerEquipmentNames',equipmentSource.eq,68681730],['officerEquipmentSkillNames',equipmentSource.skills,101515266]]){
+ for(const row of rows)add(equipment,group+'.'+(row.id-offset),row.name);
+}
