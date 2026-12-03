@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import tempfile
 import build
@@ -10,7 +11,28 @@ LEGACY=('ru','en','es','vi','ar','zh','hr','it','pt')
 DRAFTS=('de','nl','fr','ja','ko','th','tr','pl','ms','id')
 
 
-def candidate(output):
+def search_titles(code,site):
+    # Use the same ID, base and suffix as techName() on the detail screen.
+    raw=(site/'data/technology-data.js').read_text().split('const technologyData = ',1)[1]
+    items={str(row['id']):row for row in json.JSONDecoder().raw_decode(raw)[0]}
+    match=re.search(r'(<script type="application/json" id="localPreviewCopy">)(.*?)(</script>)',code,re.S)
+    bundles=build.read_json(match[2])
+    for bundle in bundles.values():
+        tables=bundle['surfaces']
+        aliases={}
+        for item_id,index_title in tables['tech'].items():
+            row=items[item_id]
+            display=bundle['technology']['techNames'].get(row['base'],row['base'])+row['suffix']
+            if index_title!=display:
+                aliases[item_id]=index_title
+                tables['tech'][item_id]=display
+        tables['techAliases']=aliases
+    code=code[:match.start(2)]+build.serialize(bundles).replace('<',r'\u003c')+code[match.end(2):]
+    marker="tech[id]||names[i],extra:names.join(' ')"
+    return build.one(code,marker,"tech[id]||names[i],extra:[...names,globalThis.aozSurfacePreview?.techAliases[id]||''].join(' ')")
+
+
+def candidate(output, local_release=False):
     output=output.resolve()
     if output.exists() or output.is_relative_to(build.ROOT):
         raise ValueError('Choose a new directory outside the checkout')
@@ -45,6 +67,11 @@ def candidate(output):
         (site/'data/local-candidate-registry.js').write_text(registry)
         f=site/'index.html'
         code=build.one(f.read_text(),'src="data/hub-locales.js?v=2"','src="data/local-candidate-registry.js"')
+        for key,file in [('artifacts','artifacts'),('decorations','city-decorations')]:
+            title=build.read_json((site/f'localization/drafts/zh-Hans/{file}.json').read_text())['ui']['title']
+            marker='for(const [l,t] of Object.entries(names))hubCopy[l].'+key+'=t;'
+            code=build.one(code,marker,"if(HubLocales.normalize('zh-hans')==='zh-hans')names['zh-hans']="+build.serialize(title).replace('<',r'\u003c')+';'+marker)
+        code=search_titles(code,site)
         ids=json.dumps([*LEGACY,'zh-hans',*DRAFTS])
         code=build.one(code,"if(previewCopy){\n      const select=",f"if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&{ids}.includes(previewCandidate)){{\n      const select=")
         code=build.one(code,'select.value=previewLang;','select.value=previewCandidate;')
@@ -64,6 +91,10 @@ def candidate(output):
   field.addEventListener('input',()=>field.setCustomValidity(''));
 })();
 </script>"""
+        if local_release:
+            from release_fixture import install
+            code=install(site,code,DRAFTS)
+            hook=hook.replace("new URL(location.href).searchParams.get('packPreview')","document.documentElement.lang")
         f.write_text(build.one(code,'</body>',hook.replace('MESSAGES',messages)+'</body>'))
         site.rename(output)
 
@@ -71,4 +102,6 @@ def candidate(output):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output',type=Path)
-    candidate(parser.parse_args().output)
+    parser.add_argument("--local-release",action="store_true")
+    args=parser.parse_args()
+    candidate(args.output,args.local_release)

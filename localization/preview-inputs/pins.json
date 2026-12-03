@@ -17,17 +17,17 @@
   "ja": {
     "file": "localization/preview-inputs/ja/messages.json",
     "sha256": "392197ed6975cd21ac6722bf85649b39350b3a1a7a44fc007964c0b5d2d9d486",
-    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
+    "source": "7e4c31248dabd03ea6203e7ec77106631dd97282"
   },
   "ko": {
     "file": "localization/preview-inputs/ko/messages.json",
     "sha256": "cd2164473356d2afb6df5043c24cc76ab5d7254f2ee5cdbcc4b5f8609350f8f7",
-    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
+    "source": "7e4c31248dabd03ea6203e7ec77106631dd97282"
   },
   "th": {
     "file": "localization/preview-inputs/th/messages.json",
-    "sha256": "2732ba1737aa6335d4c51140fd3a7420ef436aa637073ebe169fcdbea09464b6",
-    "source": "d24c15d773bd973095005b17a69506a2d7432b41"
+    "sha256": "74ef15712a8422c4379f4ce65b7d6b8c7a4c0df25d86414b9e592785b576876b",
+    "source": "7e4c31248dabd03ea6203e7ec77106631dd97282"
   },
   "tr": {
     "file": "localization/preview-inputs/tr/messages.json",

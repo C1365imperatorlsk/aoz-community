@@ -24,6 +24,7 @@ const server=http.createServer((req,res)=>{
     const page=await browser.newPage({viewport:{width:390,height:844},locale:'en-US'});
     await page.route('**/*',route=>new URL(route.request().url()).origin===origin&&['GET','HEAD'].includes(route.request().method())?route.continue():route.abort());
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    if(process.argv[3]==='--acceptance'){await require('./acceptance.cjs')(origin,root);return;}
     if(process.argv[3]==='--all-candidate'){
       const ids=['ru','en','es','vi','ar','zh','hr','it','pt','zh-hans','de','nl','fr','ja','ko','th','tr','pl','ms','id'];
       await page.goto(origin+'/?packPreview=ru');
