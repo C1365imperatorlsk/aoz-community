@@ -1109,6 +1109,21 @@ try{(()=>{
  const show=hubShow;hubShow=(key,scroll=true)=>{show(key,scroll);if(key==='artifacts')mount()};
  const labels=hubLabels;hubLabels=()=>{labels();if(hubActive==='artifacts')mount()};
 })()}catch(e){console.warn('Artifacts initialization',e)}
+// City Decorations run independently of Artifacts and My City sync.
+try{(()=>{
+ const names={ru:'Украшения города',en:'City decorations',es:'Decoraciones de ciudad',vi:'Trang trí thành phố',ar:'زينة المدينة',zh:'城市裝飾',hr:'Ukrasi grada',it:'Decorazioni città',pt:'Decorações da cidade'};
+ for(const [l,t] of Object.entries(names))hubCopy[l].decorations=t;
+ hubIcons.decorations='<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-5h4v5M9 10h6"/>';
+ const root=document.createElement('div');root.className='hubscreen';root.id='hub-decorations';root.hidden=true;$('hubBuild').before(root);hubScreens.decorations=root.id;
+ const frame=document.createElement('iframe');frame.title=names[lang()]||names.en;frame.setAttribute('sandbox','allow-same-origin allow-scripts');frame.style.cssText='border:0;width:100%;height:620px;display:block;border-radius:14px';root.append(frame);
+ let loaded='',observer;
+ function mount(){const l=lang();if(loaded===l)return;loaded=l;frame.title=names[l]||names.en;frame.src='decorations/index.html?v=decor-1&lang='+encodeURIComponent(l)}
+ const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.max(440,Math.ceil(body.getBoundingClientRect().height))+'px'};
+ frame.addEventListener('load',()=>{observer?.disconnect();const body=frame.contentDocument?.body;if(body){observer=new ResizeObserver(resize);observer.observe(body);resize()}});
+ new MutationObserver(resize).observe(root,{attributes:true,attributeFilter:['hidden']});
+ const show=hubShow;hubShow=(key,scroll=true)=>{show(key,scroll);if(key==='decorations')mount()};
+ const labels=hubLabels;hubLabels=()=>{labels();if(hubActive==='decorations')mount()};
+})()}catch(e){console.warn('City decorations initialization',e)}
 // Only deliberate parameter changes, never field contents or page rendering.
 function analyticsParameterChange(ev,section){const el=ev.target;if(!el?.matches?.('select,input[type="number"],input[type="range"],input[type="radio"]'))return;if(el.closest?.('.is-catalog-toolbar,.is-filters'))return;analyticsCount('interact_'+section)}
 for(const [id,section] of [['hubPlane','plane'],['hubOfficer','officer'],['hubIsland','island']]){document.getElementById(id)?.addEventListener('change',ev=>analyticsParameterChange(ev,section))}
@@ -1235,7 +1250,7 @@ const codeReady=()=>!!$('ntOpen')&&!$('notifyPanel')?.hidden;
 const boardEntry=()=>{const next=$('board09Open');return next&&!next.hidden?next:$('boardOpen')};
 const boardReady=()=>!!boardEntry()&&!boardEntry().hidden;
 const marketReady=()=>!!$('board09Open')&&!$('board09Open').hidden;
-const routeKeys=['build','city','titan','plane','officer','biolab','island','tech','editor','download','install','codes','board','feedback','troops','equip','artifacts'];
+const routeKeys=['build','city','titan','plane','officer','biolab','island','tech','editor','download','install','codes','board','feedback','troops','equip','artifacts','decorations'];
 const valid=k=>routeKeys.includes(k)&&(k==='codes'?codeReady():k==='board'?boardReady():available(k));
 const keys=()=>routeKeys.filter(valid);
 const overrides={codes:14,board:15,feedback:16,city:17,install:24};
