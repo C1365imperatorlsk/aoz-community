@@ -71,3 +71,9 @@ add(equipment,'officerEquipmentWords',literal(read(equipment),'officerEquipmentW
 for(const [group,rows,offset] of [['officerEquipmentNames',equipmentSource.eq,68681730],['officerEquipmentSkillNames',equipmentSource.skills,101515266]]){
  for(const row of rows)add(equipment,group+'.'+(row.id-offset),row.name);
 }
+const learnable='data/officer-learnable.js', learnSource=read(learnable);
+for(const n of ['officerRulesExtra','officerActiveMechanics','officerMechanicWords','officerFortifyWords'])add(learnable,n,literal(learnSource,n).en);
+const learnData=literal(learnSource,'officerLearnableData');
+for(const n of ['labels','words'])add(learnable,'officerLearnableData.'+n,learnData[n].en);
+add(learnable,'officerLearnableData.names',learnData.names);
+add(learnable,'officerAuditData.words',literal(learnSource,'officerAuditData').words.en);
