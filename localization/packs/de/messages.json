@@ -1,0 +1,51 @@
+{
+  "data/language-picker.js": {
+    "HubLanguagePicker.flags": "🇩🇪",
+    "HubLanguagePicker.words.change": "Sprache wählen",
+    "HubLanguagePicker.words.close": "Sprachauswahl schließen",
+    "HubLanguagePicker.words.title": "App-Sprache"
+  },
+  "backend/aoz-command-menu/index.ts": {
+    "descriptions": "Bot starten oder neu starten"
+  },
+  "backend/aoz-notification-pilot/index.ts": {
+    "messages[0]": "🧪 Test von AOZ Community Hub\nBenachrichtigungen funktionieren!\nTestcode (kein Spielcode):",
+    "messages[1]": "Code kopieren"
+  },
+  "backend/aoz-notifications/index.ts": {
+    "msg[0]": "🎁 Neuer Geschenkcode!",
+    "msg[1]": "Spielversion:",
+    "msg[2]": "Code im Spiel einlösen.",
+    "msg[3]": "Code kopieren",
+    "msg[4]": "Benachrichtigungseinstellungen",
+    "titles": "Antwort auf dein Feedback"
+  },
+  "index.html": {
+    "script3::words#3[0]": "App durchsuchen",
+    "script3::words#3[1]": "Meine Werkzeuge",
+    "script3::words#3[2]": "Anpassen",
+    "script3::words#3[3]": "Zuletzt geöffnet",
+    "script3::words#3[4]": "Speichern",
+    "script3::words#3[5]": "Abbrechen",
+    "script3::words#3[6]": "Zurücksetzen",
+    "script3::words#3[7]": "Karten auswählen und anordnen",
+    "script3::words#3[8]": "Zuletzt verwendete Werkzeuge anzeigen",
+    "script3::words#3[9]": "Downloads anzeigen",
+    "script3::words#3[10]": "Keine Treffer",
+    "script3::words#3[11]": "Leeren",
+    "script3::words#3[12]": "Nach oben",
+    "script3::words#3[13]": "Nach unten",
+    "script3::words#3[14]": "Geschenkcodes",
+    "script3::words#3[15]": "Schwarzes Brett",
+    "script3::words#3[16]": "Feedback",
+    "script3::words#3[17]": "Meine Stadt",
+    "script3::words#3[18]": "An Startseite anheften",
+    "script3::words#3[19]": "Von Startseite lösen",
+    "script3::words#3[20]": "Einstellungen gespeichert",
+    "script3::words#3[21]": "Katalog",
+    "script3::words#3[22]": "Dienste",
+    "script3::words#3[23]": "Startseite",
+    "script3::words#3[24]": "Installationsanleitung",
+    "script3::words#3[25]": "Keine angehefteten Werkzeuge"
+  }
+}

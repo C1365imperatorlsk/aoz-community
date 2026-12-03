@@ -1,0 +1,51 @@
+{
+  "data/language-picker.js": {
+    "HubLanguagePicker.flags": "🇫🇷",
+    "HubLanguagePicker.words.change": "Choisir la langue",
+    "HubLanguagePicker.words.close": "Fermer le sélecteur de langue",
+    "HubLanguagePicker.words.title": "Langue de l’application"
+  },
+  "backend/aoz-command-menu/index.ts": {
+    "descriptions": "Démarrer ou redémarrer le bot"
+  },
+  "backend/aoz-notification-pilot/index.ts": {
+    "messages[0]": "🧪 Test d’AOZ Community Hub\nLes notifications fonctionnent !\nCode de test (à ne pas utiliser dans le jeu) :",
+    "messages[1]": "Copier le code"
+  },
+  "backend/aoz-notifications/index.ts": {
+    "msg[0]": "🎁 Nouveau code cadeau !",
+    "msg[1]": "Version du jeu :",
+    "msg[2]": "Utilisez le code dans le jeu.",
+    "msg[3]": "Copier le code",
+    "msg[4]": "Paramètres des notifications",
+    "titles": "Réponse à votre commentaire"
+  },
+  "index.html": {
+    "script3::words#3[0]": "Rechercher dans l’application",
+    "script3::words#3[1]": "Mes outils",
+    "script3::words#3[2]": "Personnaliser",
+    "script3::words#3[3]": "Ouverts récemment",
+    "script3::words#3[4]": "Enregistrer",
+    "script3::words#3[5]": "Annuler",
+    "script3::words#3[6]": "Réinitialiser",
+    "script3::words#3[7]": "Choisir les cartes et leur ordre",
+    "script3::words#3[8]": "Afficher les outils récents",
+    "script3::words#3[9]": "Afficher les téléchargements",
+    "script3::words#3[10]": "Aucun résultat",
+    "script3::words#3[11]": "Effacer",
+    "script3::words#3[12]": "Monter",
+    "script3::words#3[13]": "Descendre",
+    "script3::words#3[14]": "Codes cadeaux",
+    "script3::words#3[15]": "Tableau d’annonces",
+    "script3::words#3[16]": "Commentaires",
+    "script3::words#3[17]": "Ma ville",
+    "script3::words#3[18]": "Épingler à l’accueil",
+    "script3::words#3[19]": "Détacher de l’accueil",
+    "script3::words#3[20]": "Paramètres enregistrés",
+    "script3::words#3[21]": "Catalogue",
+    "script3::words#3[22]": "Services",
+    "script3::words#3[23]": "Accueil",
+    "script3::words#3[24]": "Guide d’installation",
+    "script3::words#3[25]": "Aucun outil épinglé"
+  }
+}

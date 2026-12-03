@@ -1,0 +1,51 @@
+{
+  "data/language-picker.js": {
+    "HubLanguagePicker.flags": "🇳🇱",
+    "HubLanguagePicker.words.change": "Taal kiezen",
+    "HubLanguagePicker.words.close": "Taalkeuze sluiten",
+    "HubLanguagePicker.words.title": "Taal van de app"
+  },
+  "backend/aoz-command-menu/index.ts": {
+    "descriptions": "Bot starten of opnieuw starten"
+  },
+  "backend/aoz-notification-pilot/index.ts": {
+    "messages[0]": "🧪 Test van AOZ Community Hub\nMeldingen werken!\nTestcode (geen spelcode):",
+    "messages[1]": "Code kopiëren"
+  },
+  "backend/aoz-notifications/index.ts": {
+    "msg[0]": "🎁 Nieuwe cadeaucode!",
+    "msg[1]": "Spelversie:",
+    "msg[2]": "Wissel de code in het spel in.",
+    "msg[3]": "Code kopiëren",
+    "msg[4]": "Meldingsinstellingen",
+    "titles": "Antwoord op je feedback"
+  },
+  "index.html": {
+    "script3::words#3[0]": "Zoek in de app",
+    "script3::words#3[1]": "Mijn hulpmiddelen",
+    "script3::words#3[2]": "Aanpassen",
+    "script3::words#3[3]": "Onlangs geopend",
+    "script3::words#3[4]": "Opslaan",
+    "script3::words#3[5]": "Annuleren",
+    "script3::words#3[6]": "Herstellen",
+    "script3::words#3[7]": "Kies kaarten en bepaal hun volgorde",
+    "script3::words#3[8]": "Recente hulpmiddelen tonen",
+    "script3::words#3[9]": "Downloads tonen",
+    "script3::words#3[10]": "Geen resultaten",
+    "script3::words#3[11]": "Wissen",
+    "script3::words#3[12]": "Omhoog",
+    "script3::words#3[13]": "Omlaag",
+    "script3::words#3[14]": "Cadeaucodes",
+    "script3::words#3[15]": "Prikbord",
+    "script3::words#3[16]": "Feedback",
+    "script3::words#3[17]": "Mijn stad",
+    "script3::words#3[18]": "Vastmaken op de startpagina",
+    "script3::words#3[19]": "Losmaken van de startpagina",
+    "script3::words#3[20]": "Instellingen opgeslagen",
+    "script3::words#3[21]": "Catalogus",
+    "script3::words#3[22]": "Diensten",
+    "script3::words#3[23]": "Startpagina",
+    "script3::words#3[24]": "Installatiehandleiding",
+    "script3::words#3[25]": "Geen vastgemaakte hulpmiddelen"
+  }
+}
