@@ -11,7 +11,14 @@ const privacyFields = Object.fromEntries(policy.map((v,i)=>['data.'+i,v]));
 privacyFields.cityPrivacy = cityPrivacy;
 privacyFields['#language[aria-label]'] = privacy.match(/id="language" aria-label="([^"]+)"/)[1];
 privacyFields['document.title'] = privacy.match(/<title>([^<]+)<\/title>/)[1];
+const cityFile = 'data/city-profile-locales.js';
+const citySource = fs.readFileSync(cityFile,'utf8');
+const cityFields = {};
+for (const name of ['cityImportWords','cityVideoWords']) {
+ for (const [key,value] of Object.entries(vm.runInNewContext(citySource+'\n'+name+'.en'))) cityFields[name+'.'+key]=value;
+}
 const sources = {
+ [cityFile]: ['',cityFields],
  'privacy.html': ['',privacyFields],
  'index.html': ['hubCopy',shell],
  'data/city-profile-sync-locales.js': ['citySyncWords',vm.runInNewContext(sync+'\ncitySyncWords.en')],
