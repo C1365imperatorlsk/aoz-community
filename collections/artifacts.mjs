@@ -10,7 +10,7 @@ let view='all', search='', filter='', selected=570425388, from=-1,to=1,hold='';
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
 function resetPlan(id){selected=id;from=-1;to=1;hold=''}
 function card(a,clickable=true){
- const box=el(clickable?'button':'div',null,'artifact-card');if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('select')?.focus()}}
+ const box=el(clickable?'button':'div',null,'artifact-card');if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('.art-picker-trigger')?.focus()}}
  if(a.image){const img=el('img');img.alt='';img.src='./art/'+a.image;img.loading='lazy';if(a.imageStyle==='scene')img.className='artifact-scene';box.append(img)}else{const icon=el('span','◇','tile');icon.ariaHidden='true';box.append(icon)}
  box.append(el('strong',title(a)),el('small',t.stars+' '+nf.format(a.maxStars)+' ★'));return box;
 }
@@ -28,6 +28,57 @@ function options(list,val,fn,caption){
  const label=el('label',caption),sel=el('select');
  for(const [id,txt] of list){const o=el('option',txt);o.value=id;sel.append(o)}
  sel.value=val;sel.onchange=()=>fn(Number(sel.value));label.append(sel);return label;
+}
+// Inline chooser avoids the native Android picker. Keep it in document flow
+// so it remains reachable inside the Telegram catalog iframe at any scroll offset.
+function artifactPicker(a){
+ const scope=el('div',null,'art-picker'),caption=el('div',t.choose,'art-picker-caption');
+ const trigger=el('button',null,'art-picker-trigger'),body=el('div',null,'art-picker-body');
+ const searchBox=el('input'),results=el('div',null,'art-picker-results'),count=el('p',null,'art-picker-count');
+ const order=new Intl.Collator(lang,{sensitivity:'base',numeric:true});
+ function thumb(item){
+  if(!item.image){const placeholder=el('span','◇','art-picker-thumb art-picker-placeholder');placeholder.ariaHidden='true';return placeholder}
+  const img=el('img',null,'art-picker-thumb');img.src='./art/'+item.image;img.alt='';img.loading='lazy';return img;
+ }
+ function row(item){
+  const info=el('span',null,'art-picker-info');
+  info.append(el('strong',title(item)),el('small',tabNames[item.quality]+' · '+t.stars+' '+nf.format(item.maxStars)+' ★','art-picker-meta'));
+  return info;
+ }
+ scope.dataset.artPicker='true';
+ caption.id='art-picker-label';body.id='art-picker-results';body.hidden=true;
+ trigger.type='button';trigger.setAttribute('aria-expanded','false');
+ trigger.setAttribute('aria-controls',body.id);trigger.setAttribute('aria-label',t.choose+': '+title(a));
+ const caret=el('span','⌄','art-picker-caret');caret.ariaHidden='true';
+ trigger.append(thumb(a),row(a),caret);
+ searchBox.type='search';searchBox.autocomplete='off';searchBox.enterKeyHint='search';searchBox.placeholder=t.search;searchBox.setAttribute('aria-label',t.search);
+ count.setAttribute('role','status');
+ results.setAttribute('role','group');results.setAttribute('aria-labelledby',caption.id);
+ body.append(searchBox,count,results);scope.append(caption,trigger,body);
+ const sort=(x,y)=>Number(y.id===a.id)-Number(x.id===a.id)||y.quality-x.quality||order.compare(title(x),title(y));
+ const normalize=s=>s.normalize('NFKC').toLocaleLowerCase(lang).replaceAll('ё','е');
+ function paint(){
+  const tokens=normalize(searchBox.value).trim().split(/\s+/).filter(Boolean);
+  const filtered=artifacts.filter(item=>tokens.every(q=>normalize(item.name+' '+title(item)).includes(q))).sort(sort);
+  count.textContent=filtered.length?nf.format(filtered.length)+' / '+nf.format(artifacts.length):t.noResults;
+  const controls=filtered.map(item=>{
+   const btn=el('button',null,'art-picker-option');btn.type='button';btn.dataset.artifact=String(item.id);
+   if(item.id===a.id)btn.setAttribute('aria-current','true');
+   const mark=el('span',item.id===a.id?'✓':'','art-picker-mark');mark.ariaHidden='true';
+   btn.append(thumb(item),row(item),mark);
+   btn.onclick=()=>{if(item.id===a.id){close();return}resetPlan(item.id);render();panel.querySelector('.art-picker-trigger')?.focus({preventScroll:true})};
+   return btn;
+  });
+  results.replaceChildren(...controls);results.scrollTop=0;
+ }
+ function close(){
+  body.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus({preventScroll:true});
+ }
+ trigger.onclick=()=>{if(!body.hidden){close();return}searchBox.value='';paint();body.hidden=false;trigger.setAttribute('aria-expanded','true')};
+ searchBox.addEventListener('input',paint);
+ searchBox.addEventListener('keydown',ev=>{if((ev.key==='ArrowDown'||ev.key==='Enter')&&results.firstElementChild){ev.preventDefault();results.firstElementChild.focus()}});
+ scope.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!body.hidden){ev.preventDefault();ev.stopPropagation();close()}});
+ return scope;
 }
 function render(){
  panel.replaceChildren();
@@ -49,7 +100,7 @@ function render(){
   const a=lookup.get(selected),rows=progress.rows[a.id],form=el('div',null,'art-plan'),pair=el('div',null,'art-plan-pair'),result=el('div',null,'detail art-result');
   const stages=rows.map((_,i)=>[i,formatStage(rows,i)]),holdLabel=el('label',t.held),holdInput=el('input');
   holdInput.type='number';holdInput.min=0;holdInput.step=1;holdInput.inputMode='numeric';holdInput.value=hold;holdInput.dataset.input='inventory';holdLabel.append(holdInput);
-  form.append(options(artifacts.map(x=>[x.id,title(x)]),selected,id=>{resetPlan(id);render()},t.choose),card(a,false),pair);
+  form.append(artifactPicker(a),pair);
   pair.append(options([[-1,t.unowned],...stages],from,i=>{from=i;to=Math.max(i,to);render()},t.from),options(stages.filter(([i])=>i>=from),to,i=>{to=i;render()},t.target));
   function paint(){
    result.replaceChildren();const decoded=hold===''?0:Number(hold);

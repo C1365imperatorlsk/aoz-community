@@ -1102,7 +1102,7 @@ try{(()=>{
  const root=document.createElement('div');root.className='hubscreen';root.id='hub-artifacts';root.hidden=true;$('hubBuild').before(root);hubScreens.artifacts=root.id;
  const frame=document.createElement('iframe');frame.title=names[lang()]||names.en;frame.setAttribute('sandbox','allow-same-origin allow-scripts');frame.style.cssText='border:0;width:100%;height:620px;display:block;border-radius:14px';root.append(frame);
  let loaded='';
- function mount(){const l=lang();if(loaded===l)return;loaded=l;frame.title=names[l]||names.en;frame.src='collections/artifacts.html?lang='+encodeURIComponent(l)}
+ function mount(){const l=lang();if(loaded===l)return;loaded=l;frame.title=names[l]||names.en;frame.src='collections/artifacts.html?v=picker-1&lang='+encodeURIComponent(l)}
  let resizeObserver;const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.ceil(body.getBoundingClientRect().height)+'px'};
  frame.addEventListener('load',()=>{resizeObserver?.disconnect();const body=frame.contentDocument?.body;if(body){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(body);resize()}});
  new MutationObserver(resize).observe(root,{attributes:true,attributeFilter:['hidden']});
