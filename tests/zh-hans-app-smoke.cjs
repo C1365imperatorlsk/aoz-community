@@ -37,7 +37,16 @@ const base='http://127.0.0.1:8473/';
    await page.evaluate(()=>hubShow('city',false));
    assert.equal(await page.locator('#hubCity').isVisible(),true);
    assert.match(await page.locator('#hubCity').innerText(),enabled?/我的城市/:/My City/i);
-   console.log('Gate '+enabled+': home, language picker and My City OK');
+   await page.evaluate(()=>hubShow('home',false));
+   assert.match(await page.locator('#hubHome .legalWarn').first().innerText(),enabled?/第三方/:/third-party/i);
+   await page.evaluate(()=>hubShow('install',false));
+   assert.match(await page.locator('#hubInstall').innerText(),enabled?/在 iPhone 上安装/:/iPhone/);
+   await page.goto(base+'privacy.html?lang=zh-CN',{waitUntil:'load'});
+   assert.match(await page.locator('#privacy').innerText(),enabled?/隐私政策/:/Privacy policy/i);
+   await page.goto(base+'privacy.html?lang=zh-TW',{waitUntil:'load'});
+   assert.match(await page.locator('#privacy').innerText(),/隱私/);
+   assert.deepEqual(errors,[]);
+   console.log('Gate '+enabled+': home, My City, installation, both Chinese privacy routes OK');
    await page.close();
   }
  }finally{await browser.close()}
