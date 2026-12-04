@@ -38,7 +38,10 @@ const meta=e.decorate([{k:'plane',option:{id:101646343,mode:4}},{k:'plane',optio
 for(const l of langs){
  const terms=e.queries(l);
  const q=terms.map(x=>x.toLowerCase().normalize('NFKD').replace(/ё/g,'е').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim());
- assert.equal(q.length,19,l);
+ assert.equal(q.length,20,l);
+ const clone=sections.find(row=>String(row.option.titanTalent)==='1,12');
+ assert(e.score(q[19],clone)>130,l+' Empress clone');
+ assert.equal(e.score(q[19],meta[0]),0,l+' no revival for clone');
  assert(e.score(q[18],entry)>100,l+" purple shield");
  assert(e.describe(entry,l,q[18]).includes(" · "),l+" visual qualification");
  assert(e.score(q[0],meta[0])>100,l+' catalogue');

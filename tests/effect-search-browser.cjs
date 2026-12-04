@@ -64,6 +64,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert.equal(await page.locator('#tWho').inputValue(),'0');
  assert(await page.locator('#etPanel [data-talent-index="6"]').evaluate(x=>x.open));
  const knock=await find('отбрасывание',/Фонтан энергии/);assert(await knock.isVisible());
+ await input.fill('на поле боя появляется копия императрицы');await submit.tap();
+ assert.match(await result.first().textContent(),/Деление/);
+ await result.first().tap();
+ assert.equal(await page.locator('#tWho').inputValue(),'1');
+ assert(await page.locator('#etPanel [data-talent-index="12"]').evaluate(x=>x.open));
+
  const art=await find('ракетная турель',/Ракетная турель/);await art.click();
  const artFrame=page.frameLocator('#hub-artifacts iframe');
  await artFrame.locator('.artset[open]').filter({hasText:'Ракетная турель'}).waitFor();
@@ -76,7 +82,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
   await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);
   await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
-  const [catalog,shield,purple]=await page.evaluate(l=>{const q=AOZEffectSearch.queries(l);return [q[0],q[1],q.at(-1)]},lang);
+  const [catalog,shield,purple]=await page.evaluate(l=>{const q=AOZEffectSearch.queries(l);return [q[0],q[1],q[18]]},lang);
   await input.fill(purple);
   assert(await result.first().locator('.at-effect-description').isVisible(),lang+' target');
   const visualCount=await result.locator('.at-effect-description').count();

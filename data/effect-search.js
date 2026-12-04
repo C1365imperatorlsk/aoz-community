@@ -61,8 +61,14 @@ const AOZEffectSearch=(()=>{
  const purple={
  ru:'фиолетовый щит',en:'purple shield',es:'escudo morado',vi:'khiên tím',ar:'درع بنفسجي',zh:'紫色護盾','zh-hans':'紫色护盾',hr:'ljubičasti štit',it:'scudo viola',pt:'escudo roxo',de:'lila Schild',nl:'paars schild',fr:'bouclier violet',ja:'紫のシールド',ko:'보라색 보호막',th:'โล่สีม่วง',tr:'mor kalkan',pl:'fioletowa tarcza',ms:'perisai ungu',id:'perisai ungu'
  };
+ const clonePhrases={
+ ru:['копия императрицы','двойник императрицы','клон императрицы','копия королевы'],en:['empress clone','clone of the empress','empress duplicate'],es:['clon de la emperatriz','copia de la emperatriz'],vi:['bản sao nữ hoàng','phân thân nữ hoàng'],ar:['نسخة الإمبراطورة','استنساخ الإمبراطورة'],zh:['女皇分身'],'zh-hans':['女皇分身'],hr:['klon carice','kopija carice'],it:['clone dell imperatrice','copia dell imperatrice'],pt:['clone da imperatriz','cópia da imperatriz'],de:['klon der kaiserin','kaiserin klon'],nl:['kloon van de keizerin','kopie van de keizerin'],fr:['clone de l impératrice','copie de l impératrice'],ja:['女帝の分身'],ko:['여제의 분신','여제 분신'],th:['ร่างแยกจักรพรรดินี'],tr:['imparatoriçenin klonu','imparatoriçe klonu'],pl:['klon cesarzowej','kopia cesarzowej'],ms:['klon maharani','salinan maharani'],id:['klon maharani','salinan maharani']
+ };
  const cleanWords=value=>canon(value).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
  const purplePhrases=Object.values(purple).map(cleanWords);
+ const empressClones=Object.values(clonePhrases).flat().map(cleanWords);
+ const empressCloneQuery=q=>empressClones.some(phrase=>q.includes(phrase))||/копи[яюи]|двойник|клон/.test(q)&&/императриц|королев/.test(q);
+
  const looksPurple=q=>visual.test(q)||purplePhrases.some(phrase=>q.includes(phrase));
  const hasShield=q=>shield.test(q)||translated.shield.has(q)||purplePhrases.some(phrase=>q.includes(phrase));
  const skillTags={};
@@ -103,6 +109,8 @@ const AOZEffectSearch=(()=>{
  function bulkScore(q,entry){
   const tags=entry.tags;if(!tags?.length||excluded.test(q))return 0;
   if(isCatalog(q))return 105;
+  if(empressCloneQuery(q))return String(entry.option?.titanTalent)==='1,12'?145:0;
+
   if(translated.gold.has(q)||/золот[а-я]* бомб|gold(?:en)? bomb|bomba dorada|bombe doree|金色炸弹|金色炸彈/u.test(q))return entry.skill===100859982?144:0;
   if(/авиаподдерж|авиационн[а-я]* поддерж|air support/u.test(q)&&entry.skill===100859982)return 135;
   if(/воскреш|возрож|reviv|resurrect|复活|復活/u.test(q)&&tags.includes('revive'))return 123;
@@ -205,6 +213,6 @@ const AOZEffectSearch=(()=>{
   if(id.includes('missile')||id==='plane-bomb')return w[6];
   return w[4]+' · '+w[2];
  }
- return Object.freeze({score,describe,additional,decorate,queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en])});
+ return Object.freeze({score,describe,additional,decorate,queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
 })();
 if(typeof module!=='undefined')module.exports=AOZEffectSearch;
