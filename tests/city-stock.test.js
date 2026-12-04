@@ -31,3 +31,29 @@ test('existing exact values and unrecognized rows are never replaced', () => {
   const next = Stock.apply(previous,{oil:Stock.balance('6.5M'),food:Stock.balance('5M'),uranium:Stock.balance('0')});
   assert.deepEqual(next,{...previous,food:Stock.balance('5M')});
 });
+
+test('all twenty locales identify both screen types and all inventory rows', () => {
+  const Game = require('../data/city-stock-game-words.js');
+  const langs = 'ru en es vi ar zh hr it pt de nl fr zh-hans ja ko th tr pl ms id'.split(' ');
+  assert.deepEqual(Object.keys(Game.profiles).sort(),langs.sort());
+  for(const lang of langs){
+    const {columns,rows,model}=Game.profiles[lang];
+    const [title,item,total,time]=columns.map(a=>a[0]);
+    assert.ok(model);
+    assert.equal(Game.identify(lang,title,item,total),'balance',lang);
+    assert.equal(Game.identify(lang,title,time,''),'speed',lang);
+    assert.equal(Game.identify(lang,title,total,item),null,lang);
+    assert.equal(Game.identify(lang,'Other screen',item,total),null,lang);
+    assert.deepEqual(rows.map((names,i)=>Game.row(lang,i<6?'balance':'speed',names[0])),Object.keys(Stock.labels),lang);
+  }
+});
+
+test('localized digits, units and durations remain round-trip safe', () => {
+  assert.equal(Stock.balance('１２.３万').n,123000);
+  assert.equal(Stock.balance('١٫٢M').n,1200000);
+  assert.equal(Stock.balance('๒.๓M').n,2300000);
+  assert.equal(Stock.balance('1,25億').n,125000000);
+  assert.equal(Stock.duration('١٤ يوم ٠٦:٤٥:٠٠').n,14*86400+6*3600+45*60);
+  assert.equal(Stock.duration('14日06:45:00').n,14*86400+6*3600+45*60);
+  assert.equal(Stock.duration('١٤ يوم ٠٦:٦٥:٠٠'),null);
+});

@@ -16,20 +16,22 @@ const StockOCR=(()=>{
   const text=norm(name).replace(/(?:\s+[!1:3|]+|[:!|])$/,'').trim();
   return groups[type]?.find(([, ...aliases])=>aliases.includes(text))?.[0];
  }
+ const numberText = raw => String(raw).normalize('NFKC').replace(/[٠-٩۰-۹๐-๙]/g,c=>String(c.charCodeAt(0)&15)).replace(/٫/g,'.').replace(/\p{Cf}/gu,'').trim();
+ const factors={K:1e3,M:1e6,G:1e9,B:1e9,'万':1e4,'萬':1e4,'億':1e8,'亿':1e8,'만':1e4,'억':1e8};
  function balance(raw){
-  const match=/^(\d{1,15})(?:([.,])(\d{1,3}))?([KMG])?$/i.exec(raw.trim());
+  const match=/^(\d{1,15})(?:([.,])(\d{1,3}))?\s*([KMGB万萬億亿만억])?$/i.exec(numberText(raw));
   if(!match || (!match[4] && match[3]))return null;
-  const multiplier=({K:1e3,M:1e6,G:1e9})[match[4]?.toUpperCase()]??1;
+  const multiplier=factors[match[4]?.toUpperCase()]??1;
   const value=(Number(match[1])+(match[3]?Number('0.'+match[3]):0))*multiplier;
   const n=Math.round(value);
-  return Number.isSafeInteger(n) && n<=999999999999999?{n,approx:Boolean(match[4]),text:raw.trim()}:null;
+  return Number.isSafeInteger(n) && n<=999999999999999?{n,approx:Boolean(match[4]),text:String(raw).trim()}:null;
  }
  function duration(raw){
-  const match=/^(\d{1,7})\s*[dD]\s*(\d{2}):(\d{2}):(\d{2})$/.exec(raw.trim());
+  const match=/^(\d{1,7})\s*(?:d|д|j|t|h|día|dias|giorni|ngày|วัน|يوم|天|日|일|gün|hari)\s*(\d{2}):(\d{2}):(\d{2})$/iu.exec(numberText(raw));
   if(!match)return null;
   const [,d,h,m,s]=match.map(Number);
   if(h>=24||m>=60||s>=60)return null;
-  return {n:d*86400+h*3600+m*60+s,approx:false,text:raw.trim()};
+  return {n:d*86400+h*3600+m*60+s,approx:false,text:String(raw).trim()};
  }
  function merge(screens){
   const candidates=new Map(),blocked=new Set();

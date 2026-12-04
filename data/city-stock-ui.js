@@ -50,6 +50,21 @@ const CityStockUI = (() => {
     file.dataset.cityInventoryFile = '';
     status.setAttribute('role','status');
     let job, draft;
+    const languageList=node('details','cpSmartSaved cpStockLanguage');
+    const languageMenu=node('div','cpActions');
+    const available=HubLocales.available.filter(({id})=>CityStockGame.profiles[id]);
+    let language=available.some(p=>p.id===lang)?lang:'en';
+    const selectedLabel=node('summary','');
+    const languageTitle=CityStockLanguageLabel[lang]||CityStockLanguageLabel.en;
+    const refreshLanguage=()=>{
+      selectedLabel.textContent=languageTitle+': '+available.find(p=>p.id===language).label;
+      for(const item of languageMenu.children)item.setAttribute('aria-pressed',String(item.dataset.stockLanguage===language));
+    };
+    for(const {id,label} of available){
+      const item=button(label,()=>{if(job)return;language=id;languageList.open=false;refreshLanguage();selectedLabel.focus();});
+      item.dataset.stockLanguage=id;item.dir='auto';languageMenu.append(item);
+    }
+    languageList.append(selectedLabel,languageMenu);refreshLanguage();
     const pick = button(ui.choose, () => file.click());
     pick.classList.add('cpSmartPrimary');
     const stop = button(ui.cancel, () => {
@@ -86,12 +101,12 @@ const CityStockUI = (() => {
       draft = null; review.replaceChildren();
       if (files.length > 3) {status.textContent = failure; return;}
       const controller = new AbortController();job=controller;
-      pick.disabled = true; stop.hidden = false;
+      pick.disabled = true; stop.hidden = false; languageList.open=false;
       status.textContent = text(ui.counts,{n:'…'});
       try {
         const result = await readStock(files,controller.signal,(i,n)=>{
           if (job === controller) status.textContent = fmt(Math.min(i+1,n)) + ' / ' + fmt(n);
-        });
+        },language);
         if (job !== controller || !current()) return;
         const count = Object.keys(result.readings).length;
         status.textContent = text(ui.counts,{n:fmt(count)}) + ' · ' + fmt(ids.length);
@@ -116,7 +131,7 @@ const CityStockUI = (() => {
         if (job === controller) {job=null;pick.disabled=false;stop.hidden=!draft;}
       }
     };
-    section.append(node('h3','',title),guide,actions,file,status,review,saved,node('p','cpHint',note));
+    section.append(node('h3','',title),guide,languageList,actions,file,status,review,saved,node('p','cpHint',note));
     showSaved();
     return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
   }
