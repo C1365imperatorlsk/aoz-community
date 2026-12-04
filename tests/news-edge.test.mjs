@@ -48,6 +48,7 @@ test('News refuses unauthorized actions, translates one locale, and rechecks opt
  assert.equal(translations,2);
  assert.equal((await run(1,'news_batch',{confirm:true,campaign:'12345678-1234-1234-1234-123456789abc'})).status,200);
  assert.deepEqual(record.map(x=>[x.chat_id,x.text]),[['11','China V1\n\nНовость'],['12','China V1\n\nNews']]);
- assert.equal(record[1].reply_markup.inline_keyboard[0][0].url,'https://t.me/AOZV3CommunityBot?startapp=unsub_v1');
+ assert.deepEqual(record[1].reply_markup.inline_keyboard,[[{text:'Open HUB',url:'https://t.me/AOZV3CommunityBot?startapp'}],[{text:'Unsubscribe',url:'https://t.me/AOZV3CommunityBot?startapp=unsub_v1'}]]);
+ assert.equal(record[0].reply_markup.inline_keyboard[0][0].text,'Открыть HUB');
  }finally{globalThis.fetch=previous.fetch;globalThis.Deno=previous.Deno;}
 });
