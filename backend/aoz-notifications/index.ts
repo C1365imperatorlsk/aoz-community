@@ -156,6 +156,7 @@ Deno.serve(async(req:Request)=>{
    if(!owner)return reply({ok:false,error:"owner_only"},403);
    const newsFields:Record<string,string>={...fields,hub:"news"};
    const categoriesWithHub:Record<string,string>={...categories,hub:"AOZ Community Hub"};
+   const openHub:Record<string,string>={"ru":"Открыть HUB","en":"Open HUB","es":"Abrir HUB","vi":"Mở HUB","ar":"فتح HUB","zh":"開啟 HUB","hr":"Otvori HUB","it":"Apri HUB","pt":"Abrir HUB"};
    const optOut:Record<string,string>={ru:"Отписаться",en:"Unsubscribe",es:"Cancelar suscripción",vi:"Hủy đăng ký",ar:"إلغاء الاشتراك",zh:"取消訂閱",hr:"Otkaži pretplatu",it:"Annulla iscrizione",pt:"Cancelar inscrição"};
    const newsHistory=()=>rpc("aoz_news_history",{p_actor:id});
    if(b.action==="news_history")return reply({ok:true,history:await newsHistory()});
@@ -260,7 +261,7 @@ Deno.serve(async(req:Request)=>{
         const deep=job.category==="hub"?"news":job.category;
         const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
          chat_id:target,text:categoriesWithHub[job.category]+"\n\n"+translated,link_preview_options:{is_disabled:true},
-         reply_markup:{inline_keyboard:[[{text:optOut[locale],url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+deep}]]}
+         reply_markup:{inline_keyboard:[[{text:openHub[locale],url:"https://t.me/AOZV3CommunityBot?startapp"}],[{text:optOut[locale],url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+deep}]]}
         }),signal:AbortSignal.timeout(6000)});
         const body=await response.json();
         status=response.ok&&body.ok===true?"sent":body.ok===false?"failed":"uncertain";
