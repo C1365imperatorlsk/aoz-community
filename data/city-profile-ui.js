@@ -1,10 +1,10 @@
 const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage: deviceStorage,
-      cloudRequest, telegramCredential, telegramLink}) {
+      cloudRequest, telegramCredential, telegramLink, stockLocale = lang}) {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
-    let pending = null, fileRequest = 0, readingFile = false, smartImport, cloudSlot, cloudPrompt;
+    let pending = null, fileRequest = 0, readingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt;
     function load() {
       const loaded = CityProfile.load(storage, meta);
       ({data, state: status, writable, baseline, raw: currentRaw} = loaded);
@@ -59,7 +59,7 @@ const CityProfileUI = (() => {
       }
     }
     function hasDraft() {
-      return Boolean(readingFile || pending || smartImport?.hasDraft() || cloudPrompt ||
+      return Boolean(readingFile || pending || smartImport?.hasDraft() || stockImport?.hasDraft() || cloudPrompt ||
         document.activeElement?.matches('[data-city-stock][aria-invalid="true"]'));
     }
     function canReceiveCloud() {
@@ -204,12 +204,13 @@ const CityProfileUI = (() => {
         if (keys.length) result.append(node('p', 'cpNotice', words[key] + ' ' + keys.map(k => buildingName(k) + ' ' + fmt(current[k] || 0)).join(' · ')));
       }
       const grid = node('div', 'cpBudget');
-      for (const [i, line] of CityProfile.budget(plan, p.stock).entries()) {
+      const {values,approximate} = typeof CityStockUI === 'undefined' ? {values:p.stock,approximate:[]} : CityStockUI.effective(storage,data.version,p.stock);
+      for (const [i, line] of CityProfile.budget(plan, values).entries()) {
         if (i === 5 && line.cost === 0 && !incomplete) continue;
         const card = node('div', 'cpResource'); card.dataset.cityResource = String(i);
         card.append(node('h4', '', names[i]));
-        const missing = !incomplete && line.cost === 0 ? words.enough : line.have === null ? words.enterStock : incomplete ? (line.missing > 0 ? '≥ ' + fmt(line.missing) : words.unknownTotal) : line.missing === 0 ? words.enough : fmt(line.missing);
-        for (const [title, value] of [[words.cost, (incomplete ? '≥ ' : '') + fmt(line.cost)], [words.have, line.have === null ? '—' : fmt(line.have)], [words.missing, missing]]) {
+        const missing = !incomplete && line.cost === 0 ? words.enough : line.have === null ? words.enterStock : incomplete ? (line.missing > 0 ? (approximate[i] ? '≈ ≥ ' : '≥ ') + fmt(line.missing) : words.unknownTotal) : approximate[i] ? '≈ ' + fmt(line.missing) : line.missing === 0 ? words.enough : fmt(line.missing);
+        for (const [title, value] of [[words.cost, (incomplete ? '≥ ' : '') + fmt(line.cost)], [words.have, line.have === null ? '—' : (approximate[i] ? '≈ ' : '') + fmt(line.have)], [words.missing, missing]]) {
           const row = node('div', 'line'); row.append(node('span', '', title), node('strong', '', value)); card.append(row);
         }
         grid.append(card);
@@ -418,7 +419,7 @@ const CityProfileUI = (() => {
     }
     function render() {
       updateScope();
-      smartImport?.stop();
+      smartImport?.stop(); stockImport?.stop(); stockImport = null;
       fileRequest++; pending = null; readingFile = false;
       const words = w(), gameForFields = data.version, p = profile(), section = node('section', 'cpPanel');
       const editField = (change, redraw = renderResult) => editLocally(() => {
@@ -458,6 +459,14 @@ const CityProfileUI = (() => {
             return commitDetails(action, changes);
           })});
         section.append(smartImport.element);
+      }
+      if (typeof CityStockUI !== 'undefined') {
+        const scope = storage;
+        const id = accountId;
+        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),
+          current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
+          onSave:renderResult});
+        section.append(stockImport.element);
       }
       const hall = node('div', 'cpFields');
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main,
@@ -524,7 +533,7 @@ const CityProfileUI = (() => {
     if (typeof MutationObserver !== 'undefined') {
       new MutationObserver(() => {
         if (root.hidden) {
-          smartImport?.cancel();
+          smartImport?.cancel(); stockImport?.stop();
           if (cloudPrompt) { cloudPrompt = null; renderCloud(); }
         } else if (cloudRequest) activate();
       }).observe(root, {attributes: true, attributeFilter: ['hidden']});

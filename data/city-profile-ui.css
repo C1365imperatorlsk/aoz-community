@@ -70,3 +70,12 @@
 
 /* No video beta badge while the video importer is unavailable. */
 .cityBetaBadge { display: none !important; }
+
+/* Inventory screenshots: three compact visual examples. */
+.cpInventoryGuide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.55rem;margin:.7rem 0;padding:0;list-style:none;counter-reset:inventory-shot}
+.cpInventoryExample{display:flex;flex-direction:column;min-width:0;gap:.25rem;padding:.65rem;border:1px solid #6aaac855;border-radius:.65rem;background:#16354844;counter-increment:inventory-shot}
+.cpInventoryExample strong:before{content:counter(inventory-shot) ". "}
+.cpInventoryExample span{font-size:.84rem;border-bottom:1px solid #6aaac82a;padding-block:.12rem;color:#b5d9e8}
+.cpInventory .cpSmartList{grid-template-columns:minmax(0,1fr) auto}
+.cpInventory .cpSmartList dd{text-align:end}
+.cpInventory [hidden]{display:none!important}

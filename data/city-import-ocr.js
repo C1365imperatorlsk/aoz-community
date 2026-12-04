@@ -668,7 +668,7 @@ const CityImportOCR = (() => {
     });
   }
   function modelsFor(lang) { return CityImportDetails.modelsFor(lang); }
-  async function workerFor(models, signal) {
+  async function workerFor(models, signal, stock = false) {
     const Tesseract = await limited(loadLibrary, signal);
     // Tesseract.js 6.0.1 accepts prefetched {code,data} models when loading,
     // but initialize incorrectly joins their binary data as language names.
@@ -680,7 +680,7 @@ const CityImportOCR = (() => {
       worker = await limited(() => Promise.race([Tesseract.createWorker(models, 1, {
         workerPath: (bundled ? vendor : tesseract) + 'worker.min.js',
         workerBlobURL: !bundled,
-        corePath: bundled ? vendor : cdn + 'tesseract.js-core@6.1.2',
+        corePath: stock ? cdn + 'tesseract.js-core@6.0.0/tesseract-core-lstm.wasm.js' : bundled ? vendor : cdn + 'tesseract.js-core@6.1.2',
         langPath: bundled ? vendor + 'models' : undefined,
         cacheMethod: 'none',
         errorHandler: () => failWorker(new Error('ocr-worker'))
@@ -689,7 +689,7 @@ const CityImportOCR = (() => {
         return created;
       }), failure]), signal, 120000);
       await limited(() => Promise.race([
-        worker.setParameters({tessedit_pageseg_mode: '6', user_defined_dpi: '180'}), failure
+        worker.setParameters(stock ? {tessedit_pageseg_mode: '7'} : {tessedit_pageseg_mode: '6', user_defined_dpi: '180'}), failure
       ]), signal);
       return worker;
     } catch (error) {
@@ -1315,5 +1315,5 @@ const CityImportOCR = (() => {
       if (worker) await worker.terminate();
     }
   }
-  return Object.freeze({limits, scan, binaryVideoTargets, binaryPercentConsensus, videoFullRowBounds, videoFullRowRecovery, videoNumericTargets, videoRatioRecovery, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
+  return Object.freeze({limits, scan, createStockWorker: (models, signal) => workerFor(models, signal, true), loadStockImage: decode, runStockOCR: limited, binaryVideoTargets, binaryPercentConsensus, videoFullRowBounds, videoFullRowRecovery, videoNumericTargets, videoRatioRecovery, retainUnreadableVideoLabels, recoverSeparatedColumns, focusBands, mapBandLine, signedPercentRecovery, mirroredLabelRows, mergeMirroredRecovery, mirroredNumericAgreement, mirroredRatioCandidate, recoverMirroredRatioConsensus, mirroredLineBounds, mirroredLineCandidate, mirroredLineConsensus});
 })();
