@@ -2,23 +2,34 @@
 'use strict';
 const readStock=(()=>{
  const W=921,H=2048;
- function crop(img,[x,y,r,b]){
+ function crop(img,[x,y,r,b],threshold=100,tight=false){
    const c=document.createElement('canvas');c.width=(r-x)*2;c.height=(b-y)*2;
    const ctx=c.getContext('2d',{willReadFrequently:true});
    ctx.drawImage(img,x*img.width/W,y*img.height/H,(r-x)*img.width/W,(b-y)*img.height/H,0,0,c.width,c.height);
    const pixels=ctx.getImageData(0,0,c.width,c.height);
+   let left=c.width, top=c.height, right=-1, bottom=-1;
    for(let i=0;i<pixels.data.length;i+=4){
-    const d=pixels.data;const bw=((d[i]*299+d[i+1]*587+d[i+2]*114)/1000)>100?0:255;
+    const d=pixels.data;const bw=((d[i]*299+d[i+1]*587+d[i+2]*114)/1000)>threshold?0:255;
     d[i]=d[i+1]=d[i+2]=bw;
+    if(tight&&!bw){
+     const col=(i/4)%c.width,row=Math.floor(i/4/c.width);
+     left=Math.min(left,col);right=Math.max(right,col);top=Math.min(top,row);bottom=Math.max(bottom,row);
+    }
    }
    ctx.putImageData(pixels,0,0);
-   return c;
+   if(!tight||right<left||bottom-top<8)return c;
+   const w=right-left+1,h=bottom-top+1,pad=16,scale=h<36?2:1;
+   const out=document.createElement('canvas');out.width=w*scale+pad*2;out.height=h*scale+pad*2;
+   const outCtx=out.getContext('2d');outCtx.fillStyle='#fff';outCtx.fillRect(0,0,out.width,out.height);
+   outCtx.imageSmoothingEnabled=false;outCtx.drawImage(c,left,top,w,h,pad,pad,w*scale,h*scale);
+   c.width=c.height=0;
+   return out;
  }
  return async function(files,signal,onProgress=()=>{},language='ru'){
    if(files.length<1||files.length>3)throw Error('batch');
    let words,nums;const out=[],rejected=[];
-   async function recognize(worker,img,rect,mode=7){
-    const c=crop(img,rect);
+   async function recognize(worker,img,rect,mode=7,threshold=100,tight=false){
+    const c=crop(img,rect,threshold,tight);
     try{return (await CityImportOCR.runStockOCR(() => worker.recognize(c,{tessedit_pageseg_mode:String(mode)}),signal)).data.text.trim();}
     finally{c.width=c.height=0;}
    }
@@ -66,6 +77,15 @@ const readStock=(()=>{
         key=CityStockGame.row(language,type,await recognize(words,img,[l,t-7,r,b+7],language==='ar'?6:7));
         if(!key)key=CityStockGame.row(language,type,await recognize(words,img,[l,t-3,r,b+3],13));
        }
+       if(!key){
+        const labelKey=raw=>language==='ru'?StockOCR.rowKey(type,raw):CityStockGame.row(language,type,raw);
+        const recovered=new Set();
+        for(const [mode,threshold] of [[7,130],[7,165],[13,105]]){
+         const candidate=labelKey(await recognize(words,img,labelArea,mode,threshold,true));
+         if(candidate)recovered.add(candidate);
+        }
+        if(recovered.size===1)key=[...recovered][0];
+       }
        if(!key)continue;
        const rect=type==='speed'?[558,y-32,818,y+35]:
        (key==='fuel'||key==='xp')?[408,y-34,558,y+35]:[650,y-34,828,y+35];
@@ -92,6 +112,16 @@ const readStock=(()=>{
          const localGlyphs=/[٠-٩۰-۹๐-๙万萬億亿만억]/u.test(nativeRaw);
          if((latin.approx||type==='speed')&&same(latin,variant)&&!localGlyphs)v=latin;
         }
+       }
+       if(!v){
+        // An exact localized read keeps its unit; a whitelist must not silently
+        // turn an unreadable magnitude suffix into an integer.
+        const candidates=[];
+        for(const threshold of [125,165]){
+         const native=parse(await recognize(words,img,area,7,threshold,true));
+         if(native)candidates.push(native);
+        }
+        if(candidates.length===2&&candidates[0].n===candidates[1].n&&candidates[0].approx===candidates[1].approx)v=candidates[0];
        }
        if(v)rows.push({key,v});
       }
