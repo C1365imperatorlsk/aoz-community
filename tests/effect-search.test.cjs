@@ -25,3 +25,31 @@ assert.equal(e.score('щит королевы',ramp),0);
 assert.equal(e.score('щит королевы',added.find(x=>x.effectId==='bloodfeast')),0);
 assert(e.score('псионический щит',{k:'biolab',option:{id:[201326792,'skill',null]}})>110);
 assert(e.score('ракета самолёта',{k:'plane',option:{id:101449731}})>110);
+
+const sections=e.additional('ru',{
+ sources:true,roster:[[218103828,100859982],[218103834,0],[218103841,100859986]],
+ gear:[[68681730,101515273],[68681731,101515268]],
+ officer:(_,s)=>'Skill '+s,equipment:s=>'Equipment '+s,titan:(i,w)=>'Talent '+w+':'+i
+});
+const forceField=sections.find(x=>x.effectId==='force-field');
+const gold=sections.find(x=>x.skill===100859982);
+const meta=e.decorate([{k:'plane',option:{id:101646343,mode:4}},{k:'plane',option:{id:101449731,mode:2}},
+ {k:'plane',option:{id:101449741,mode:2}},{k:'biolab',option:{id:[201326762,'skill',null]}}]);
+for(const l of langs){
+ const terms=e.queries(l);
+ const q=terms.map(x=>x.toLowerCase().normalize('NFKD').replace(/ё/g,'е').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim());
+ assert.equal(q.length,19,l);
+ assert(e.score(q[18],entry)>100,l+" purple shield");
+ assert(e.describe(entry,l,q[18]).includes(" · "),l+" visual qualification");
+ assert(e.score(q[0],meta[0])>100,l+' catalogue');
+ assert(e.score(q[1],forceField)>0,l+' shield');
+ assert(e.score(q[2],meta[1])>0,l+' missile');
+ assert(e.score(q[5],meta[0])>0,l+' revival');
+ assert(e.score(q[17],gold)>130,l+' visual');
+ assert.equal(e.score(q[1],meta[2]),0,l+' no shield from damage-only effect');
+}
+assert.equal(e.score('фиолетовый щит с сотами',sections.find(x=>String(x.option.titanTalent)==='0,6')),0);
+assert.equal(e.score('щит города',forceField),0);
+assert.equal(e.score('щит',meta[3]),0);
+assert(sections.some(x=>x.k==='artifacts'&&e.score('ракета',x)>0));
+console.log('All 20 languages: catalogue, shield, missile, revival and Gold Bomb aliases passed');

@@ -54,6 +54,13 @@ if(isDock){const req=C.dockRequirements(D,selected,r[1]);const unlocks=v.steps.f
 if(v.steps.length){const det=N('details','is-steps');det.append(N('summary','',t.steps));for(const step of v.steps){const n=step.index??step.to,c=step.cost?Object.entries(step.cost).map(([k,v])=>name(k)+': '+fmt(v)).join(' · '):t.copies+': '+fmt(step.copies);line(det,level(n-1)+' → '+level(n),c||t.noCost)}result.append(det)}}
 a=choose(fields,t.from,min,max,r[0],v=>{r[0]=v;refresh()});b=choose(fields,t.to,min,max,r[1],v=>{r[1]=Math.max(r[0],v);refresh()});refresh();return}}
 root.aozSearchEntries=()=>[...dockIds,...catalog.map(x=>x.id)].map(id=>({id,title:name(id),aliases:[islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')})).filter(x=>x.title);
+// Supply special abilities independently of each item's ordinary catalog hit.
+const specialEffects=()=>[...dockIds,...catalog.map(x=>x.id)].flatMap(owner=>{
+ const effects=effectIds.get(owner)||[...new Set((D.dock[owner]||[]).flatMap(r=>['e','e1','e2'].flatMap(k=>(r[k]||[]).filter((_,i)=>i%2===0))))];
+ return effects.filter(id=>id>=50397200&&id<50400000).map(id=>[owner,id]);
+});
+let effectLinks;
+root.aozEffectEntries=()=> (effectLinks??=specialEffects()).map(([owner,id])=>[owner,id,name(id),[islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')]);
 root.aozSearchOpen=id=>{if(!dockIds.includes(id)&&!catalog.some(x=>x.id===id))return false;go('detail',id);return true};
 return {render,go};
 }

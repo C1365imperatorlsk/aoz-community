@@ -37,7 +37,36 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert(await page.locator('#hubBiolab').isVisible());
  const rocket=await find('ракеты самолёта',/Тактическая ракета/);await rocket.click();
  assert.equal(await page.locator('#hubPlane .epJump select').inputValue(),'101449731');
+ const revive=await find('воскрешение самолёта',/Рекомбинантный луч/i);
+ await revive.click();assert.equal(await page.locator('#hubPlane .epJump select').inputValue(),'101646343');
+ const tifa=await find('золотая бомба',/Тифа|Tifa/i);await tifa.click();
+ assert(await page.locator('#hubOfficer').isVisible());
+ const spirit=await find('защита энергии источника',/Защита энергии источника/);await spirit.click();
+ assert.equal(await page.locator('#tWho').inputValue(),'0');
+ assert(await page.locator('#etPanel [data-talent-index="6"]').evaluate(x=>x.open));
+ const knock=await find('отбрасывание',/Фонтан энергии/);assert(await knock.isVisible());
+ const art=await find('ракетная турель',/Ракетная турель/);await art.click();
+ const artFrame=page.frameLocator('#hub-artifacts iframe');
+ await artFrame.locator('.artset[open]').filter({hasText:'Ракетная турель'}).waitFor();
+ const island=await find('разрушитель щитов',/Баскетбольн/);await island.click();
+ await page.getByRole('heading',{name:/Баскетбольн/}).waitFor();
+ await input.fill('боевые эффекты');
+ assert.equal(await result.count(),30);
+ assert.match(await page.locator('.at-resultcount').innerText(),/\d{3}/);
  const prev=await find('мэрия',/Мэрия/);assert(await prev.isVisible());
+ for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
+  await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);
+  await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
+  const [catalog,shield,purple]=await page.evaluate(l=>{const q=AOZEffectSearch.queries(l);return [q[0],q[1],q.at(-1)]},lang);
+  await input.fill(purple);
+  assert(await result.first().locator('.at-effect-description').isVisible(),lang+' target');
+  const visualCount=await result.locator('.at-effect-description').count();
+  assert(visualCount>=2,lang+' separate candidates');
+  await input.fill(shield);await input.press('Enter');
+  assert(await result.first().isVisible(),lang+' Enter');
+  assert.equal(await input.inputValue(),shield,lang+' Enter preserves query');
+  await input.fill(catalog);assert.equal(await result.count(),30,lang+' catalog');
+ }
  assert.deepEqual(errors,[]);
  console.log('Appearance qualification, Island, gear, Titan, Bio, aircraft, and existing search passed');
  }finally{await browser.close();}
