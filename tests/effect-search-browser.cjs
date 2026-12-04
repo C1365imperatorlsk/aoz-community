@@ -14,6 +14,25 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.addInitScript(()=>localStorage.setItem('aozHubManualLang','ru'));
  await page.goto(origin);await page.evaluate(()=>window.aozFinishSplash?.());
  const input=page.locator('.at-searchline input'),result=page.locator('.at-result-item');
+ const submit=page.locator('.at-search-submit');
+ await page.evaluate(()=>localStorage.setItem('aozHubManualLang','es'));await page.reload();
+ await page.evaluate(()=>window.aozFinishSplash?.());
+ for(const action of [
+  ()=>input.press('Enter'),
+  ()=>input.evaluate(i=>i.form.requestSubmit()),
+  ()=>input.evaluate(i=>i.dispatchEvent(new Event('search',{bubbles:true}))),
+  ()=>submit.tap()
+ ]){
+  await input.fill('escudo morado');
+  const before=await result.allTextContents();assert(before.length>1);
+  await action();
+  assert.equal(await input.inputValue(),'escudo morado');
+  assert.deepEqual(await result.allTextContents(),before);
+  assert(await page.locator('#hubHome').isVisible(),'Search must not open a result');
+ }
+ await result.first().tap();assert(!(await page.locator('#hubHome').isVisible()),'Explicit selection opens result');
+ await page.evaluate(()=>localStorage.setItem('aozHubManualLang','ru'));await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
+
  const find=async(q,label)=>{await input.fill(q);return result.filter({hasText:label}).first()};
  await input.fill('щит');
  const matches=await result.count();assert(matches>1);
