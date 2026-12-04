@@ -10,15 +10,16 @@ test('News refuses unauthorized actions, translates one locale, and rechecks opt
  globalThis.fetch=async(url,i)=>{
  const u=new URL(url), action=u.pathname.split('/').at(-1), b=i.body&&JSON.parse(i.body);
  if(u.hostname==='api.cloudflare.com'){
-  translations++;assert.match(b.messages[1].content,/__AOZLINK_0__/);assert.ok(!b.messages[1].content.includes(fixture));
-  return Response.json({success:true,result:{response:JSON.stringify({title:'New link: __AOZLINK_0__',description:''})}});
+  translations++;assert.match(u.pathname,/@cf\/meta\/m2m100-1.2b$/);
+  assert.equal(b.source_lang,'ru');assert.ok(!b.text.includes(fixture));
+  return Response.json({success:true,result:{translated_text:b.target_lang==='ar'?'رابط جديد':'New link'}});
  }
  if(u.hostname==='api.telegram.org'){record.push(b);return Response.json({ok:true});}
  switch(action){
  case 'aoz_admin_access':return Response.json({owner:b.p_actor==='1',promo:true});
- case 'aoz_news_preview':return Response.json({counts:{ru:1,en:1},total:2,audienceToken:'a'.repeat(32),missingLanguages:[]});
+ case 'aoz_news_preview':return Response.json({counts:{ru:1,en:1,ar:1},total:2,audienceToken:'a'.repeat(32),missingLanguages:[]});
  case 'aoz_news_translate_claim':return Response.json({state:'claimed',attempt:'a'});
- case 'aoz_news_translate_finish':assert.equal(b.p_text,'New link: '+fixture);return Response.json(true);
+ case 'aoz_news_translate_finish':assert.ok(['New link','رابط جديد'].some(x=>b.p_text===x+'\n\n'+fixture));return Response.json(true);
  case 'aoz_news_batch':return Response.json({lease:'lease',category:'v1',messages:{ru:'Новость',en:'News'},recipients:['11','12','13']});
  case 'aoz_subscribers': {
   const id=u.searchParams.get('telegram_id').split('.').at(-1);
@@ -42,8 +43,9 @@ test('News refuses unauthorized actions, translates one locale, and rechecks opt
  env.AOZ_NEWS_CLOUDFLARE_CONFIRMED='false';
  assert.equal((await run(1,'news_translate',msg)).status,503);assert.equal(translations,0);
  env.AOZ_NEWS_CLOUDFLARE_CONFIRMED='true';
- assert.equal((await (await run(1,'news_translate',msg)).json()).text,'New link: '+fixture);
- assert.equal(translations,1);
+ assert.equal((await (await run(1,'news_translate',msg)).json()).text,'New link\n\n'+fixture);
+ assert.equal((await (await run(1,'news_translate',{...msg,targetLanguage:'ar'})).json()).text,'رابط جديد\n\n'+fixture);
+ assert.equal(translations,2);
  assert.equal((await run(1,'news_batch',{confirm:true,campaign:'12345678-1234-1234-1234-123456789abc'})).status,200);
  assert.deepEqual(record.map(x=>[x.chat_id,x.text]),[['11','China V1\n\nНовость'],['12','China V1\n\nNews']]);
  assert.equal(record[1].reply_markup.inline_keyboard[0][0].url,'https://t.me/AOZV3CommunityBot?startapp=unsub_v1');

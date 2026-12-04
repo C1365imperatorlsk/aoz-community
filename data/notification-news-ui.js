@@ -126,12 +126,13 @@ globalThis.AOZNewsUI=(()=>{
     mark(37);
    });
   }
-  const pushPreview=()=>run(async()=>{
+  const refreshPreview=async()=>{
    const data=capture();invalidate();if(!data.original){mark(11);return}
    const r=await call('news_preview',data);if(!r?.ok){fails(r);return}
    draft={payload:data,total:Number(r.total)||0,audienceToken:r.audienceToken||'',counts:r.counts||{},missingLanguages:Array.isArray(r.missingLanguages)?r.missingLanguages:editable.filter(k=>Number(r.counts?.[k])>0&&k!==data.sourceLanguage&&!data.translations[k]),previews:r.previews||{}};
    renderPreview();mark(draft.total?-1:39);
-  });
+  };
+  const pushPreview=()=>run(refreshPreview);
   const queue=async()=>{const d=draft;if(!d?.total||!d?.audienceToken||d.missingLanguages.length||busy)return;
    if(!await confirm(words()[24]+' '+fmt(d.total)+'?')||d!==draft||!isOpen)return;
    return run(async()=>{const r=await call('news_queue',{...d.payload,audienceToken:d.audienceToken,confirm:true});
@@ -145,12 +146,17 @@ globalThis.AOZNewsUI=(()=>{
    for(const targetLanguage of previous.missingLanguages){
     if(!isOpen||!editable.includes(targetLanguage))break;
     const {category,sourceLanguage,original}=previous.payload;
-    let r;try{r=await call('news_translate',{category,sourceLanguage,original,targetLanguage})}catch{failed=true;break}
-    if(!r?.ok||typeof r.text!=='string'||!r.text.trim()||r.text.length>maxLength){failed=true;break}
+    let r;try{r=await call('news_translate',{category,sourceLanguage,original,targetLanguage})}catch{failed=true;continue}
+    if(!isOpen)break;
+    if(!r?.ok||typeof r.text!=='string'||!r.text.trim()||r.text.length>maxLength){
+     failed=true;
+     if(r?.error==='translation_unavailable'||r?.error==='translation_quota')break;
+     continue;
+    }
     translations[targetLanguage]=r.text.trim();changed=true;firstLanguage ||= targetLanguage;
    }
-   if(changed){invalidate();transWrap.open=true;translateTo.value=firstLanguage;showTranslation();}
-   mark();
+   if(changed&&isOpen){transWrap.open=true;translateTo.value=firstLanguage;showTranslation();await refreshPreview();}
+   else mark();
    if(failed)live.textContent=machineLabels()[1];
   });
   const previewBtn=btn('acNewsPreviewButton',pushPreview),translateBtn=btn('acNewsTranslate',autoTranslate),queueBtn=btn('acNewsQueue',queue),refresh=btn('acNewsRefresh',()=>run(async()=>{mark();await load()})),head=el('h2'),historyTitle=el('h3');

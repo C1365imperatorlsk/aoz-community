@@ -170,25 +170,51 @@ Deno.serve(async(req:Request)=>{
      return reply({ok:false,error:"translation_unavailable"},503);
     const provider=createTranslationProvider(name=>Deno.env.get(name),fetch);
     if(!provider)return reply({ok:false,error:"translation_unavailable"},503);
-    const key=await digest(JSON.stringify(["news-v1",sourceLanguage,targetLanguage,original.trim()]));
+    // Use the translation model's direct text response for non-Chinese locales.
+    // Keep the reviewed Traditional Chinese target mapping for the zh audience.
+    const direct=sourceLanguage!=="zh"&&targetLanguage!=="zh";
+    const key=await digest(JSON.stringify([direct?"news-m2m-v2":"news-v1",sourceLanguage,targetLanguage,original.trim()]));
     const claim=await rpc("aoz_news_translate_claim",{p_actor:id,p_key:key});
     if(claim.state==="ready")return reply({ok:true,text:claim.text});
     if(claim.state!=="claimed")return reply({ok:false,error:"translation_"+claim.state},409);
     const links:string[]=[];
-    const input=original.trim().replace(/https?:\/\/[^\s<>"']+/gi,(url:string)=>"__AOZLINK_"+(links.push(url)-1)+"__");
+    const linkPattern=/https?:\/\/[^\s<>"']+/gi;
     let translated:string|null=null;
     try{
-     const result=await provider({from:sourceLanguage,to:targetLanguage,title:input,description:""});
-     if(result.outcome==="ready"){
-      const raw=result.title;
-      const matches=[...raw.matchAll(/__AOZLINK_(\d+)__/g)];
-      if(!/https?:\/\//i.test(raw)&&matches.length===links.length
-       &&links.every((_,index)=>matches.filter(m=>m[1]===String(index)).length===1)){
-       const text=raw.replace(/__AOZLINK_(\d+)__/g,(_,n)=>links[Number(n)]);
-       if(text.trim()&&text.length<=1000)translated=text;
+     if(direct){
+      // Never send links to the translation model, and never substitute generated links.
+      const input=original.trim().replace(linkPattern,(url:string)=>{links.push(url);return "";}).trim();
+      if(input){
+       const account=Deno.env.get("CLOUDFLARE_ACCOUNT_ID")!.trim(), cfToken=Deno.env.get("CLOUDFLARE_API_TOKEN")!.trim();
+       const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+account+"/ai/run/@cf/meta/m2m100-1.2b",{
+        method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+cfToken},
+        body:JSON.stringify({text:input,source_lang:sourceLanguage,target_lang:targetLanguage}),
+        redirect:"error",signal:AbortSignal.timeout(8000)
+       });
+       if(response.ok){
+        const value=await response.json(), raw=value?.result?.translated_text??value?.translated_text;
+        if(value?.success!==false&&typeof raw==="string"&&raw.trim()&&!/https?:\/\//i.test(raw)){
+         const text=[raw.trim(),...links].join("\n\n");
+         if(text.length<=1000)translated=text;
+        }
+       }
+       if(!translated)console.warn("aoz_news_translation_result",JSON.stringify({model:"m2m100",status:response.status,target:targetLanguage}));
+      }else if(links.length)translated=links.join("\n\n");
+     }else{
+      const input=original.trim().replace(linkPattern,(url:string)=>"__AOZLINK_"+(links.push(url)-1)+"__");
+      const result=await provider({from:sourceLanguage,to:targetLanguage,title:input,description:""});
+      if(result.outcome==="ready"){
+       const raw=result.title;
+       const matches=[...raw.matchAll(/__AOZLINK_(\d+)__/g)];
+       if(!/https?:\/\//i.test(raw)&&matches.length===links.length
+        &&links.every((_,index)=>matches.filter(m=>m[1]===String(index)).length===1)){
+        const text=raw.replace(/__AOZLINK_(\d+)__/g,(_,n)=>links[Number(n)]);
+        if(text.trim()&&text.length<=1000)translated=text;
+       }
       }
+      if(!translated)console.warn("aoz_news_translation_result",JSON.stringify({model:"gemma",outcome:result.outcome,target:targetLanguage}));
      }
-    }catch{ /* Failed calls are never retried automatically. */ }
+    }catch{console.warn("aoz_news_translation_result",JSON.stringify({stage:"exception",target:targetLanguage}));}
     const saved=await rpc("aoz_news_translate_finish",{p_actor:id,p_key:key,p_attempt:claim.attempt,p_text:translated});
     return saved&&translated!==null?reply({ok:true,text:translated}):reply({ok:false,error:"translation_failed"},502);
    }
