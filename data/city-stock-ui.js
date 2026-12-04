@@ -30,6 +30,27 @@ const CityStockUI = (() => {
     } catch {}
     return {values,approximate};
   }
+  // These two imported balances are not construction inputs.
+  function overview({node,lang,fmt,game,storage}) {
+    const words = CityStockWords[lang] || CityStockWords.en;
+    const labels = lang === 'ru' ? ['Топливо (канистры)',words[7]] : words.slice(6,8);
+    const element = node('dl','cpSmartList cpInventoryOverview');
+    element.dataset.cityInventoryOverview = '';
+    const refresh = () => {
+      let rows = {};
+      try { rows = load(storage,game); } catch {}
+      element.replaceChildren();
+      for (const [i,id] of ['fuel','xp'].entries()) {
+        const row = rows[id], label = node('dt','',labels[i]), amount = node('dd');
+        amount.dataset.cityInventoryBalance = id;
+        amount.append(node('bdi','',row ? (row.approx ? '≈ ' : '') + fmt(row.n) : '—'));
+        if (row) amount.dataset.value = String(row.n);
+        element.append(label,amount);
+      }
+    };
+    refresh();
+    return {element,refresh};
+  }
   function install({node,button,lang,fmt,game,storage,names,current,onSave}) {
     const [title,guideTitle,path,top,bottom,speed,...rest] = CityStockWords[lang] || CityStockWords.en;
     const labels = [...names.slice(0,4),...rest.slice(0,7)];
@@ -135,5 +156,5 @@ const CityStockUI = (() => {
     showSaved();
     return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
   }
-  return {install,effective};
+  return {install,effective,overview};
 })();

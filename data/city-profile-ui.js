@@ -452,22 +452,6 @@ const CityProfileUI = (() => {
         renderCloud();
       }
       if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
-      if (typeof CityImportUI !== 'undefined') {
-        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile,
-          canWrite: () => writable, commit: (action, changes) => editLocally(() => {
-            if (root.hidden || data.version !== gameForFields) return 'changed';
-            return commitDetails(action, changes);
-          })});
-        section.append(smartImport.element);
-      }
-      if (typeof CityStockUI !== 'undefined') {
-        const scope = storage;
-        const id = accountId;
-        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),
-          current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
-          onSave:renderResult});
-        section.append(stockImport.element);
-      }
       const hall = node('div', 'cpFields');
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main,
         value => editField(current => CityProfile.setLevel(current, 'main', value, meta), render));
@@ -475,6 +459,7 @@ const CityProfileUI = (() => {
       select(hall, words.target, 'target', Array.from({length: meta.main.max - min + 1}, (_, i) => [min + i, fmt(min + i)]), p.target,
         value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }));
       section.append(hall);
+      result = node('div', 'cpResult'); section.append(result); renderResult();
       const buildings = node('details', 'cpBuildings'); buildings.open = p.levels.main === null;
       buildings.append(node('summary', '', words.levels), node('p', 'cpHint', words.levelsHint));
       const fields = node('div', 'cpFields');
@@ -503,7 +488,26 @@ const CityProfileUI = (() => {
         label.append(input, error); inputs.append(label);
       });
       resources.append(inputs); section.append(resources);
-      result = node('div', 'cpResult'); section.append(result); renderResult();
+      const provisions = typeof CityStockUI === 'undefined' || typeof CityStockUI.overview !== 'function' ? null : CityStockUI.overview({
+        node,lang:stockLocale(),fmt,game:gameForFields,storage
+      });
+      if (provisions) section.append(provisions.element);
+      if (typeof CityImportUI !== 'undefined') {
+        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile,
+          canWrite: () => writable, commit: (action, changes) => editLocally(() => {
+            if (root.hidden || data.version !== gameForFields) return 'changed';
+            return commitDetails(action, changes);
+          })});
+        section.append(smartImport.element);
+      }
+      if (typeof CityStockUI !== 'undefined') {
+        const scope = storage;
+        const id = accountId;
+        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),
+          current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
+          onSave:()=>{renderResult(); provisions?.refresh();}});
+        section.append(stockImport.element);
+      }
       const backup = node('details', 'cpTransfer'); backup.append(node('summary', '', words.backup));
       const actions = node('div', 'cpActions'), file = node('input');
       file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
