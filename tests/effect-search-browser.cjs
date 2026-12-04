@@ -104,6 +104,20 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await input.fill('боевые эффекты');
  assert.equal(await result.count(),30);
  assert.match(await page.locator('.at-resultcount').innerText(),/\d{3}/);
+ await input.fill('возрождение в Треугольной войне');
+ assert.match(await result.first().textContent(),/Монета возрождения/);
+ assert.equal(await result.filter({hasText:/Временное возрождение|Рекомбинантный луч/}).count(),0);
+ await result.first().tap();
+ assert.match(await page.locator('.at-reference[open]').innerText(),/Один раз за бой/);
+ await page.keyboard.press('Escape');
+ const phone=await find('Алмазный телефон',/Алмазный телефон/);await phone.tap();
+ await page.frameLocator('#hub-artifacts iframe').locator('.art-picker-trigger').filter({hasText:/Алмазный телефон/}).waitFor();
+ const disaster=await find('приказ бедствия',/Приказ бедствия/);await disaster.tap();
+ await page.frameLocator('#hub-decorations iframe').locator('#scope .picker button[aria-current="true"]').filter({hasText:/Владыка катастроф/}).waitFor();
+ const gear=await page.evaluate(()=>document.querySelector('#hubOfficer').aozEffectEntries());
+ assert.equal(gear.filter(r=>r.option.mode===7).length,48);
+ assert.equal(gear.filter(r=>r.option.mode==='basic').length,33);
+ assert.equal(gear.filter(r=>r.option.mode===7).reduce((n,r)=>n+r.stats.length,0),158);
  const prev=await find('мэрия',/Мэрия/);assert(await prev.isVisible());
  for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
   await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);

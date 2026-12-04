@@ -122,7 +122,7 @@ function installOfficerPlanner(){
  if(current[7]){const ab=button('oh-active-card','',()=>openTool(3)),icon=officerArtIcon(current[7]);if(icon)ab.append(icon);const copy=node('span','oh-break-copy');copy.append(node('strong','',t[14]),node('small','',an(current[7])+' · '+u[21]));ab.append(copy,node('span','oh-break-arrow','›'));section.append(ab)}
  const grid=node('div','oh-grid');const equipped=officerEquipmentData.eq.some(x=>x.owner===selected),skins=D.skins.some(x=>x[1]===selected);grid.append(tile('xp',u[4],u[14],1),tile('skill',u[5],u[15],10),tile('star',u[6],u[16],4),tile('equip',u[7],u[17],7,equipped),tile('skin',u[8],u[18],5,skins),tile('power',u[9],u[19],11));section.append(grid);
  const more=node('div','oh-toolnav');if(officerLearnableData.map.some(m=>m[0]===selected&&m[2].length))more.append(button('oh-chip',e[2],()=>openTool(9)));more.append(button('oh-chip',u[13]+' · '+e[14],()=>openTool(6)));section.append(more);
- const bs=D.basic.find(x=>x[0]===current[6]);if(bs){const detail=node('details','epBreakdown');const summary=node('summary','oh-skill-summary');const icon=officerArtIcon(bs[0]);if(icon)summary.append(icon);summary.append(node('span','',u[22]+' · '+bn(bs[0])));detail.append(summary);const effect=officerAuditData.basic.find(a=>a[0]===bs[0]);if(effect){const mw=(globalThis.aozPreviewTables?.["officerMechanicWords"]??officerMechanicWords[L])||officerMechanicWords.en;detail.append(node('p','epSmall',mw[13]));for(let j=0;j<effect[1].length;j++){const gid=effect[1][j],val=effect[2][Math.min(j,effect[2].length-1)];row(detail,officerAuditLabel(gid,L),gid===50397507?officerDecimal(val*0.001):officerEffectText(gid,val))}}section.append(detail)}
+ const bs=D.basic.find(x=>x[0]===current[6]);if(bs){const detail=node('details','epBreakdown');detail.dataset.officerBasic='true';const summary=node('summary','oh-skill-summary');const icon=officerArtIcon(bs[0]);if(icon)summary.append(icon);summary.append(node('span','',u[22]+' · '+bn(bs[0])));detail.append(summary);const effect=officerAuditData.basic.find(a=>a[0]===bs[0]);if(effect){const mw=(globalThis.aozPreviewTables?.["officerMechanicWords"]??officerMechanicWords[L])||officerMechanicWords.en;detail.append(node('p','epSmall',mw[13]));for(let j=0;j<effect[1].length;j++){const gid=effect[1][j],val=effect[2][Math.min(j,effect[2].length-1)];row(detail,officerAuditLabel(gid,L),gid===50397507?officerDecimal(val*0.001):officerEffectText(gid,val))}}section.append(detail)}
 
  root.append(section);return;
  }
@@ -153,6 +153,48 @@ function installOfficerPlanner(){
 
  // Search adapter: reuse the existing catalog and its normal activation flow.
  root.aozSearchEntries=()=>[...D.roster.map((r,i)=>({title:r[1],aliases:officerHubSearchRU[i]||'',id:r[0]})),...D.skins.map(([id,owner],i)=>({id,mode:5,title:(globalThis.aozPreviewTables?.officerLocalizedNames||officerLocalizedNames[lang()]||officerLocalizedNames.en)[1][i],aliases:D.roster.find(r=>r[0]===owner)?.[1]||''})),...officerEquipmentData.eq.map(x=>({id:x.id,mode:7,title:(globalThis.aozPreviewTables?.["officerEquipmentNames"]??officerEquipmentNames[lang()])?.[x.id-68681730]||x.name,aliases:[x.name,officerEquipmentNames.ru?.[x.id-68681730],D.roster.find(r=>r[0]===x.owner)?.[1]].filter(Boolean).join(' ')}))];
- root.aozSearchOpen=(id,mode)=>{if(mode===5){const skin=D.skins.find(x=>x[0]===id);if(!skin||!D.roster.some(r=>r[0]===skin[1]))return false;catalogScroll=0;activate(skin[1]);state.skin=id;state.mode=5;render();top();return true}if((mode===8||mode===3)&&Array.isArray(id)){const [ownerOrItem,skill]=id;if(mode===8){const item=officerEquipmentData.eq.find(x=>x.id===ownerOrItem&&x.levels.at(-1)?.[5]?.includes(skill));if(!item)return false;catalogScroll=0;activate(item.owner);state.eqOwner=item.owner;state.eqId=item.id;state.eqSkill=skill;state.mode=8;render();top();return true}const officer=D.roster.find(x=>x[0]===ownerOrItem&&x[7]===skill);if(!officer)return false;catalogScroll=0;activate(officer[0]);state.active=skill;state.mode=3;render();top();return true}if(mode===7){const item=officerEquipmentData.eq.find(x=>x.id===id);if(!item||!D.roster.some(r=>r[0]===item.owner))return false;catalogScroll=0;activate(item.owner);state.eqOwner=item.owner;state.eqId=id;state.eqSkill=null;state.mode=7;render();top();return true}if(!D.roster.some(r=>r[0]===id))return false;catalogScroll=0;activate(id);state.mode=-1;render();top();return true};
+ const indexedStats=new Map();
+ for(const [tag,ids] of [
+ ['damage',[50397213,50397215,50397217,50397245,50397246,50397247,50397254,50397267,50397353,50397422,50397423,50397424,50397450,50462916]],
+ ['defense',[50397214,50397216,50397218,50397255,50397262,50397275,50397276,50397277,50397279,50397333,50397335,50397336,50397337,50462920,50462937,50462940]],
+ ['buff',[50397285,50397286,50462874]],
+ ['debuff',[50397426,50397427,50397428,50397430,50397493]]])for(const id of ids)indexedStats.set(id,tag);
+ function combatStats(entries){
+  const L=lang(), names=globalThis.aozPreviewTables?.officerLocalizedNames||officerLocalizedNames[L]||officerLocalizedNames.en;
+  const stats=(base, ids, gear)=>{const valid=[...new Set(ids)].filter(id=>indexedStats.has(id));if(!valid.length)return;
+   const text=id=>gear?officerAttributeLabel(id,L):officerAuditLabel(id,L);
+   const labels=valid.map(text).filter(Boolean);
+   entries.push({...base,extra:labels.join(' '),stats:valid,passive:true,tags:[...new Set(['buff',...valid.map(id=>indexedStats.get(id))])]});
+  };
+  for(const r of D.roster){const basic=officerAuditData.basic.find(x=>x[0]===r[6]);if(!basic)continue;const title=names[2][D.basic.findIndex(x=>x[0]===r[6])];if(title)stats({k:'officer',title:title+' · '+r[1],option:{adapter:true,id:r[0],mode:'basic'}},basic[1],false);}
+  for(const item of officerEquipmentData.eq){const title=(globalThis.aozPreviewTables?.officerEquipmentNames||officerEquipmentNames[L]||officerEquipmentNames.en)[item.id-68681730]||item.name;
+   stats({k:'officer',title,option:{adapter:true,id:item.id,mode:7}},item.levels.flatMap(row=>row[6].map(([id])=>id)),true);}
+ }
+ const economyEffects=new Set([50397203,50397205,50397207,50397209,50397212,50397221,50397244]);
+ const eligibleLearnable=(owner,row)=>{
+  const specific=officerLearnableData.map.find(r=>r[0]===owner[0])?.[1]||[];
+  return specific.length?specific.includes(row[0]):row[1]===owner[3]&&row[2]>0;
+ };
+ function specializedEffects(){
+  const L=lang(), A=officerLearnableData, labels=globalThis.aozPreviewTables?.["officerLearnableData.labels"]||A.labels[L]||A.labels.en;
+  const rows=[], extras=(id)=>[indexedStats.get(id)].filter(Boolean);
+  for(const [i,row] of A.rows.entries()){
+   const stat=officerLearnableEffects1724[i];if(economyEffects.has(stat))continue;
+   const owners=D.roster.filter(r=>eligibleLearnable(r,row));if(!owners.length||!labels[i])continue;
+   const add=(owner)=>rows.push({k:'officer',title:labels[i]+' · '+owner[1],extra:[A.labels.en[i],A.labels.ru[i],officerAuditLabel(stat,L)].filter(Boolean).join(' '),stats:[stat],passive:true,tags:extras(stat),option:{adapter:true,id:[owner[0],row[0]],mode:10}});
+   for(const owner of owners)add(owner);
+  }
+  const seen=new Set();
+  for(const row of officerExtraStats){
+   const [variant,group,stat]=row;
+   if(seen.has(group)||economyEffects.has(stat)||!officerLearnableData.map.some(r=>r[2].includes(group)))continue;seen.add(group);
+   const title=officerAuditLabel(stat,L);
+   if(!title)continue;
+   rows.push({k:'officer',title,extra:[officerAuditLabel(stat,'ru'),officerAuditLabel(stat,'en')].join(' '),stats:[stat],passive:true,tags:extras(stat),option:{adapter:true,id:[group,variant],mode:9}});
+  }
+  return rows;
+ }
+ root.aozEffectEntries=()=>{const rows=[];combatStats(rows);return rows.concat(specializedEffects());};
+ root.aozSearchOpen=(id,mode)=>{if(mode===10&&Array.isArray(id)){const owner=D.roster.find(r=>r[0]===id[0]),skill=officerLearnableData.rows.find(r=>r[0]===id[1]);if(!owner||!skill||!eligibleLearnable(owner,skill))return false;catalogScroll=0;activate(owner[0]);state.learnOwner=owner[0];state.learnId=skill[0];state.mode=10;render();top();return true}if(mode===9&&Array.isArray(id)){const variant=officerExtraStats.find(r=>r[1]===id[0]&&r[0]===id[1]);const owner=D.roster.find(r=>(officerLearnableData.map.find(x=>x[0]===r[0])?.[2]||[]).includes(id[0]));if(!variant||!owner)return false;catalogScroll=0;activate(owner[0]);state.attrOwner=owner[0];state.attrGroup=variant[1];state.attrVariant=variant[0];state.mode=9;render();top();return true}if(mode==='basic'){if(!D.roster.some(r=>r[0]===id))return false;catalogScroll=0;activate(id);state.mode=-1;render();const card=root.querySelector('[data-officer-basic]');if(card){card.open=true;card.scrollIntoView({block:'start'});}return true}if(mode===5){const skin=D.skins.find(x=>x[0]===id);if(!skin||!D.roster.some(r=>r[0]===skin[1]))return false;catalogScroll=0;activate(skin[1]);state.skin=id;state.mode=5;render();top();return true}if((mode===8||mode===3)&&Array.isArray(id)){const [ownerOrItem,skill]=id;if(mode===8){const item=officerEquipmentData.eq.find(x=>x.id===ownerOrItem&&x.levels.at(-1)?.[5]?.includes(skill));if(!item)return false;catalogScroll=0;activate(item.owner);state.eqOwner=item.owner;state.eqId=item.id;state.eqSkill=skill;state.mode=8;render();top();return true}const officer=D.roster.find(x=>x[0]===ownerOrItem&&x[7]===skill);if(!officer)return false;catalogScroll=0;activate(officer[0]);state.active=skill;state.mode=3;render();top();return true}if(mode===7){const item=officerEquipmentData.eq.find(x=>x.id===id);if(!item||!D.roster.some(r=>r[0]===item.owner))return false;catalogScroll=0;activate(item.owner);state.eqOwner=item.owner;state.eqId=id;state.eqSkill=null;state.mode=7;render();top();return true}if(!D.roster.some(r=>r[0]===id))return false;catalogScroll=0;activate(id);state.mode=-1;render();top();return true};
  hubScreens.officer='hubOfficer';const previous=hubLabels;hubLabels=()=>{previous();render()};render();hubTiles('homeCalcTiles',hubCalcs);hubTiles('allCalcTiles',hubCalcs);
 }

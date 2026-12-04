@@ -57,7 +57,13 @@ const AOZEffectSearch=(()=>{
  const terms=['catalog',...Object.keys(families),'gold'];
  const translated=Object.fromEntries(terms.map((t,i)=>[t,new Set(Object.values(keywords).map(row=>canon(row.split('|')[i]).replace(/[^\p{L}\p{N}]+/gu,' ').trim()))]));
  const isCatalog=q=>translated.catalog.has(q)||listQuery.test(q);
- const hasCategory=(tag,q)=>translated[tag]?.has(q)||families[tag]?.test(q);
+ let lastCategoryQuery='',categoryMatches=new Set();
+ const embeddedTerm=(q,t)=>t.length>=2&&(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(t)?q.includes(t):(' '+q+' ').includes(' '+t+' '));
+ const hasCategory=(tag,q)=>{
+  if(q!==lastCategoryQuery){lastCategoryQuery=q;categoryMatches=new Set(Object.keys(families).filter(k=>families[k].test(q)||[...translated[k]].some(t=>embeddedTerm(q,t))));}
+  return categoryMatches.has(tag);
+ };
+
  const purple={
  ru:'фиолетовый щит',en:'purple shield',es:'escudo morado',vi:'khiên tím',ar:'درع بنفسجي',zh:'紫色護盾','zh-hans':'紫色护盾',hr:'ljubičasti štit',it:'scudo viola',pt:'escudo roxo',de:'lila Schild',nl:'paars schild',fr:'bouclier violet',ja:'紫のシールド',ko:'보라색 보호막',th:'โล่สีม่วง',tr:'mor kalkan',pl:'fioletowa tarcza',ms:'perisai ungu',id:'perisai ungu'
  };
@@ -174,7 +180,7 @@ const AOZEffectSearch=(()=>{
  const excluded=/щит (?:города|альянса|от разведки)|peace shield|city shield|alliance shield|escudo de ciudad/u;
  function bulkScore(q,entry){
   const tags=entry.tags;if(!tags?.length||excluded.test(q))return 0;
-  if(isCatalog(q))return 105;
+  if(isCatalog(q))return entry.passive?75:105;
   if(empressCloneQuery(q))return String(entry.option?.titanTalent)==='1,12'?145:0;
 
   if(translated.gold.has(q)||/золот[а-я]* бомб|gold(?:en)? bomb|bomba dorada|bombe doree|金色炸弹|金色炸彈/u.test(q))return entry.skill===100859982?144:0;
@@ -190,7 +196,7 @@ const AOZEffectSearch=(()=>{
   const scopedKey=officerQuery.test(q)?'officer':/самолет|warplane|aircraft|avi[oó]n/u.test(q)?'plane':/биолаб|biolab/u.test(q)?'biolab':/остров|island/u.test(q)?'island':/артефакт|artifact|artefact/u.test(q)?'artifacts':/титан|titan/u.test(q)?'titan':null;
   if(scopedKey&&entry.k!==scopedKey)return 0;
   const precise=matched.some(t=>!['damage','defense','buff','debuff','heal'].includes(t));
-  return (precise?94:49)+Math.min(matched.length,3)*2+(scopedKey?9:0);
+  return (precise?94:49)+Math.min(matched.length,3)*2+(scopedKey?9:0)-(entry.passive?12:0);
  }
  function decorate(entries, extraIsland=[]){
   for(const row of entries){
@@ -209,7 +215,23 @@ const AOZEffectSearch=(()=>{
     if(bioTags[n])row.tags=bioTags[n].split(' ');
    }
   }
-  const titleByIsland=new Map(entries.filter(x=>x.k==='island'&&x.option?.adapter).map(x=>[x.option.id,x.title]));
+  const islandRows=entries.filter(x=>x.k==='island'&&x.option?.adapter);
+  const titleByIsland=new Map(islandRows.map(x=>[x.option.id,x.title]));
+  const byOwner=new Map(islandRows.map(x=>[x.option.id,x]));
+  const bulk=new Map();
+  for(const [owner,skill,title,extra] of extraIsland){
+   if(!title||islandTags[skill]||!byOwner.has(owner))continue;
+   const corpus=cleanWords(extra+' '+title);
+   if(/resource|gather|research|limit|march size|attack speed up construction|recruit|добыч|строит|найм|наем|вместим/u.test(corpus))continue;
+   const tags=[];
+   if(/damage|attack|атака|урон/u.test(corpus))tags.push('damage');
+   if(/defense|defence|health|\bhp\b|защит|здоров/u.test(corpus))tags.push('defense');
+   if(!tags.length)continue;
+   const v=bulk.get(owner)||{tags:new Set(['buff']),names:new Set()};
+   for(const t of tags)v.tags.add(t);v.names.add(title);if(extra)v.names.add(extra);bulk.set(owner,v);
+  }
+  for(const [id,v] of bulk){const row=byOwner.get(id);row.tags=[...v.tags];row.passive=true;row.extra+=' '+[...v.names].join(' ');}
+
   for(const [owner,skill,title,extra] of extraIsland){
    if(!islandTags[skill]||skill===50397468||!titleByIsland.has(owner)||!title)continue;
    entries.push({k:'island',title:title+' · '+titleByIsland.get(owner),extra,tags:islandTags[skill].split(' '),effectKey:'island:'+skill,option:{adapter:true,id:owner}});
@@ -220,6 +242,49 @@ const AOZEffectSearch=(()=>{
   ru:['Боевые способности','Навык войск','Городское оружие','Оборона стены'],en:['Combat abilities','Troop ability','City weapon','Wall defense'],es:['Habilidades de combate','Habilidad de tropa','Arma urbana','Defensa de muralla'],vi:['Kỹ năng chiến đấu','Kỹ năng lính','Vũ khí thành phố','Phòng thủ tường thành'],ar:['قدرات القتال','قدرة القوات','سلاح المدينة','دفاع السور'],zh:['戰鬥能力','部隊能力','城市武器','城牆防禦'],'zh-hans':['战斗能力','部队能力','城市武器','城墙防御'],hr:['Borbene sposobnosti','Sposobnost postrojbe','Gradsko oružje','Obrana zidina'],it:['Abilità di combattimento','Abilità delle truppe','Arma cittadina','Difesa delle mura'],pt:['Habilidades de combate','Habilidade da tropa','Arma da cidade','Defesa da muralha'],de:['Kampffähigkeiten','Truppenfähigkeit','Stadtwaffe','Mauerverteidigung'],nl:['Gevechtsvaardigheden','Troepenvaardigheid','Stadswapen','Muurverdediging'],fr:['Aptitudes de combat','Aptitude des troupes','Arme urbaine','Défense des remparts'],ja:['戦闘能力','部隊能力','都市兵器','城壁防衛'],ko:['전투 능력','부대 능력','도시 무기','성벽 방어'],th:['ความสามารถต่อสู้','ทักษะกองทัพ','อาวุธเมือง','ป้องกันกำแพง'],tr:['Savaş yetenekleri','Birlik yeteneği','Şehir silahı','Duvar savunması'],pl:['Umiejętności bojowe','Umiejętność wojsk','Broń miejska','Obrona murów'],ms:['Keupayaan tempur','Keupayaan tentera','Senjata bandar','Pertahanan tembok'],id:['Kemampuan tempur','Kemampuan pasukan','Senjata kota','Pertahanan tembok']
  };
  const referenceGroup=l=>(referenceCopy[l]||referenceCopy.en)[0];
+ const modeTerms={
+ ru:'Треугольная война|Дуэль доминирования|Подземная фабрика|Испытания|Святилище альянса|Кровавое поле|Битва в пустошах|Полярное вторжение|Отчаянная охота|Навык командира',
+ en:'Triangle War|Duel of Dominance|Underground Factory|Trials|Alliance Sanctuary|Ironblood Battlefield|Wasteland Showdown|Polar Invasion|Desperate Hunt|Commander skill',
+ es:'Guerra triangular|Duelo de Dominio|Fábrica subterránea|Pruebas|Santuario de la alianza|Campo de sangre|Duelo del páramo|Invasión polar|Caza desesperada|Habilidad del comandante',
+ vi:'Chiến tranh Tam giác|Đấu trường Thống trị|Nhà máy ngầm|Thử thách|Thánh điện liên minh|Chiến trường đẫm máu|Đối đầu hoang mạc|Xâm lược vùng cực|Cuộc săn tuyệt vọng|Kỹ năng chỉ huy',
+ ar:'حرب المثلث|مبارزة الهيمنة|المصنع تحت الأرض|التجارب|ملاذ التحالف|ساحة الدم والحديد|مواجهة الأراضي القاحلة|الغزو القطبي|الصيد اليائس|مهارة القائد',
+ zh:'三角戰爭|支配對決|地下工廠|試煉|聯盟聖所|鐵血戰場|荒地對決|極地入侵|絕境狩獵|指揮官技能',
+ 'zh-hans':'三角战争|支配对决|地下工厂|试炼|联盟圣所|铁血战场|荒地对决|极地入侵|绝境狩猎|指挥官技能',
+ hr:'Trokutasti rat|Dvoboj dominacije|Podzemna tvornica|Kušnje|Svetište saveza|Krvavo bojište|Obračun u pustari|Polarna invazija|Očajnički lov|Zapovjednikova vještina',
+ it:'Guerra triangolare|Duello del dominio|Fabbrica sotterranea|Prove|Santuario dell’alleanza|Campo di battaglia sanguinario|Scontro nella landa|Invasione polare|Caccia disperata|Abilità del comandante',
+ pt:'Guerra triangular|Duelo de Dominação|Fábrica subterrânea|Provas|Santuário da aliança|Campo de sangue|Confronto no ermo|Invasão polar|Caçada desesperada|Habilidade do comandante',
+ de:'Dreieckskrieg|Duell der Dominanz|Unterirdische Fabrik|Prüfungen|Allianzheiligtum|Eisenblut-Schlachtfeld|Ödland-Duell|Polarinvasion|Verzweifelte Jagd|Kommandantenfähigkeit',
+ nl:'Driehoeksoorlog|Dominantieduel|Ondergrondse fabriek|Beproevingen|Alliantieheiligdom|IJzerbloeds slagveld|Confrontatie in de woestenij|Polaire invasie|Wanhopige jacht|Commandantsvaardigheid',
+ fr:'Guerre triangulaire|Duel de domination|Usine souterraine|Épreuves|Sanctuaire de l’alliance|Champ de bataille sanglant|Affrontement des terres désolées|Invasion polaire|Chasse désespérée|Compétence du commandant',
+ ja:'三角戦争|支配の決闘|地下工場|試練|同盟聖域|鉄血戦場|荒野決戦|極地侵攻|絶望の狩り|司令官スキル',
+ ko:'삼각 전쟁|지배 결투|지하 공장|시련|동맹 성소|철혈 전장|황무지 결전|극지 침공|필사의 사냥|지휘관 스킬',
+ th:'สงครามสามเหลี่ยม|ศึกชิงอำนาจ|โรงงานใต้ดิน|บททดสอบ|วิหารพันธมิตร|สนามรบเหล็กและเลือด|ศึกแดนร้าง|บุกขั้วโลก|ล่าสิ้นหวัง|สกิลผู้บัญชาการ',
+ tr:'Üçgen Savaşı|Hâkimiyet Düellosu|Yeraltı Fabrikası|Sınavlar|İttifak Mabedi|Demir Kan Savaş Alanı|Çorak Toprak Hesaplaşması|Kutup İstilası|Umutsuz Av|Komutan becerisi',
+ pl:'Wojna Trójkąta|Pojedynek Dominacji|Podziemna fabryka|Próby|Sanktuarium sojuszu|Krwawe pole bitwy|Starcie na pustkowiu|Inwazja polarna|Rozpaczliwe łowy|Umiejętność dowódcy',
+ ms:'Perang Segi Tiga|Duel Dominasi|Kilang bawah tanah|Ujian|Santuari pakatan|Medan perang besi dan darah|Pertarungan tanah tandus|Pencerobohan kutub|Pemburuan terdesak|Kemahiran komander',
+ id:'Perang Segitiga|Duel Dominasi|Pabrik bawah tanah|Ujian|Suaka aliansi|Medan perang besi dan darah|Pertarungan tanah tandus|Invasi kutub|Perburuan putus asa|Kemampuan komandan'
+ };
+ const dawnTerms={ru:'Руины рассвета',en:'Dawn Ruins',es:'Ruinas del alba',vi:'Tàn tích bình minh',ar:'أطلال الفجر',zh:'黎明遺跡','zh-hans':'黎明遗迹',hr:'Ruševine zore',it:'Rovine dell’alba',pt:'Ruínas do alvorecer',de:'Morgenruinen',nl:'Dageraadruïnes',fr:'Ruines de l’aube',ja:'暁の遺跡',ko:'새벽 유적',th:'ซากปรักหักพังแห่งรุ่งอรุณ',tr:'Şafak Harabeleri',pl:'Ruiny świtu',ms:'Runtuhan fajar',id:'Reruntuhan fajar'};
+ for(const [lang,label] of Object.entries(dawnTerms))modeTerms[lang]+='|'+label;
+ const modes=['triangle','dominance','factory','trials','alliance','ironblood','wasteland','polar','hunt','commander','dawn'];
+ const byMode=Object.fromEntries(modes.map((k,i)=>[k,new Set(Object.values(modeTerms).map(s=>cleanWords(s.split('|')[i])))]));
+ const modeAliases={triangle:/\bdelta\b|битв.{0,5}дельта|треуголь/u,dominance:/дуэл.{0,10}доминирован|\bdod\b/u,factory:/подземн.{0,12}фабрик/u};
+ let lastModeQuery='',cachedMode=null;
+ function requestedMode(q){
+  if(q===lastModeQuery)return cachedMode;
+  lastModeQuery=q;cachedMode=modes.find(k=>modeAliases[k]?.test(q)||[...byMode[k]].some(label=>embeddedTerm(q,label)))||null;
+  return cachedMode;
+ }
+ function modeRows(lang){
+  const data=typeof AOZCombatModeRows!=='undefined'?AOZCombatModeRows:(typeof require==='function'?require('./effect-source-modes.js'):[]);
+  const copy=(modeTerms[lang]||modeTerms.en).split('|'), ruMode=modeTerms.ru.split('|'), enMode=modeTerms.en.split('|');
+  const vocab=(keywords[lang]||keywords.en).split('|');
+  return data.map(([mode,id,en,ru,tags,traits,dr,de])=>{
+   const j=modes.indexOf(mode),title=(lang==='ru'&&ru)||en,source=copy[j];
+   const detail=(lang==='ru'?dr:lang==='en'?de:'')||tags.map(k=>vocab[terms.indexOf(k)]).filter(Boolean).join(' · ');
+   return {k:'combatRef',effectKey:id,modeScope:mode,title,source,extra:[en,ru,source,ruMode[j],enMode[j]].join(' '),traits,tags,option:{reference:{title,source,detail,owners:[]}}};
+  });
+ }
  function referenceNames(lang){
   const copy=referenceCopy[lang]||referenceCopy.en;
   const aliases=(keywords[lang]||keywords.en).split('|');
@@ -227,6 +292,13 @@ const AOZEffectSearch=(()=>{
    const title=lang==='ru'?ru:en, source=copy[family+1];
    const detail=lang==='ru'?summary[1]:lang==='en'?summary[0]:tags.map(k=>aliases[terms.indexOf(k)]).filter(Boolean).join(' · ');
    return {k:'combatRef',skill:id,title,extra:[en,ru,source,...owners].join(' '),traits,tags,source,option:{reference:{title,source,detail,owners}}};
+  });
+ }
+ function bonusRows(lang){
+  const data=typeof AOZCombatStatOwners!=='undefined'?AOZCombatStatOwners:(typeof require==='function'?require('./effect-source-stats.js'):[]);
+  return data.filter(([k,id])=>k!=='artifacts'||![101711876,101711877,101711878].includes(id)).map(([k,id,type,ru,en,names,tags,bonus])=>{
+   const target=lang==='ru'?ru:names[lang]||en;
+   return {k,skill:id,passive:true,title:target,extra:[en,ru,...bonus.flat()].join(' '),tags,option:{adapter:true,id,mode:{type,target,en}}};
   });
  }
  function additional(lang, titles={}){
@@ -259,13 +331,37 @@ const AOZEffectSearch=(()=>{
     if(title)a.push({k:'titan',skill:101384194+who*3+i,title,extra:titles.awakeningAliases?.(i,who)||'',tags:tags.split(' '),option:{titanAwakening:[who,i]}});
    }
   }
+  if(titles.titanEquipment)for(const who of [0,1]){
+   for(let i=0;i<12;i++){
+    const title=titles.titanEquipment(i,who), defense=[1,3,5,9,11].includes(i);
+    if(title)a.push({k:'titan',title,extra:'',passive:true,tags:!who&&[6,7].includes(i)?['debuff']:['buff',defense?'defense':'damage'],option:{titanBonus:[who,i,'equipment']}});
+   }
+   for(let i=0;i<(who?4:3);i++){
+    const title=titles.titanSkin(i,who);
+    if(title)a.push({k:'titan',title,extra:'',passive:true,tags:['buff','damage'],option:{titanBonus:[who,i,'skins']}});
+   }
+  }
   if(titles.sources)for(const [id,en,ru,tags,traits] of [
    [50397363,'Abundant Energy','Изобилие энергии',['buff'],['battleStart']],
    [50397364,'Blaster Cannon','Бластерная пушка',['damage'],['rearRow']],
    [50397447,'Corrupted Poison Fog','Ядовитый туман',['control','debuff'],[]],
-   [50397362,'Bio Zombie Damage Taken Reduction','Снижение урона по биозомби',['defense'],[]]
-  ])a.push({k:'biolab',skill:id,title:lang==='ru'?ru:en,extra:en+' '+ru,tags,traits,option:{adapter:true,id:[null,'genes',null]}});
-  if(titles.sources)a.push(...referenceNames(lang));
+   [50397362,'Bio Zombie Damage Taken Reduction','Снижение урона по биозомби',['defense'],[]],
+   [50397368,'Adrenaline Reagent','Адреналиновый реагент',['buff','damage','defense'],[]]
+  ])a.push({k:'biolab',skill:id,title:lang==='ru'?ru:en,extra:en+' '+ru,tags,traits,option:{adapter:true,id:id===50397368?[201326792,'health',null]:[null,'genes',null]}});
+  if(titles.sources){
+   const bonuses=bonusRows(lang);
+   a.push(...referenceNames(lang),...bonuses,...modeRows(lang));
+   for(const [owner,skill,en,ru,tags,traits] of [
+    [69074949,50397526,'Disaster Command','Приказ бедствия',['debuff','defense'],['battleStart','twentySeconds','troops']],
+    [69074946,50462955,'Ultimate Soundwave','Мощная звуковая волна',['buff','damage'],['troops']],
+    [69074949,50397527,'Disaster Halo','Аура бедствия',['buff','defense'],['area','troops']],
+    [69074946,50462954,'Rock Halo','Аура рок-звезды',['buff','damage'],['area','troops']],
+    [69074950,50397530,'Everfrost Halo','Аура вечной мерзлоты',['buff','damage'],['area','troops']]
+   ]){const base=bonuses.find(row=>row.k==='decorations'&&row.skill===owner);if(base){
+    const title=(lang==='ru'?ru:en)+' · '+base.title;
+    a.push({k:'decorations',skill,title,extra:[ru,en,base.title].join(' '),tags,traits,option:base.option});
+   }}
+  }
   if(titles.sources)a.push({k:'decorations',effectId:'winter-queen',skill:69074950,title:winterPicker[lang]||(playerTerms[lang]||playerTerms.en)[4],extra:'Ultimate-Winter Queen Лучшая королева холода Frost Nova',tags:['debuff','damage'],option:{adapter:true,id:69074950,mode:winterPicker[lang]||playerTerms.en[4]}});
   return a;
  }
@@ -364,7 +460,7 @@ const AOZEffectSearch=(()=>{
   const seen=observations(q), gates=seen.filter(x=>exclusiveObservation.includes(x));
   if(!seen.length)return baseline;
   const id=idFor(entry), talent=entry.option?.titanTalent;
-  const traits=entry.traits||observedTraits[entry.skill]||specialTraits[id]||specialTraits[entry.effectKey]||(talent?specialTraits['titan:'+talent.join(':')]:null)||[];
+  const traits=entry.traits||(entry.stats?.includes(50462940)?['resistsMisfire']:entry.stats?.includes(50397285)?['woundedCapacity']:null)||observedTraits[entry.skill]||specialTraits[id]||specialTraits[entry.effectKey]||(talent?specialTraits['titan:'+talent.join(':')]:null)||[];
   const found=seen.filter(x=>traits.includes(x));
   const matchedGate=gates.filter(x=>traits.includes(x));
   const noGate=gates.length&&!matchedGate.length;
@@ -406,8 +502,18 @@ const AOZEffectSearch=(()=>{
  function score(query,entry){
   const q=cleanWords(query);
   const base=scoreBase(q,entry);
-  const intent=visualIntent(q);
+  const intent=visualIntent(q), scoped=requestedMode(q);
+  if(scoped){
+   if(entry?.modeScope!==scoped)return 0;
+   const ranked=evidenceRank(q,entry,base);
+   return ranked?ranked+24:(observations(q).some(k=>exclusiveObservation.includes(k))?0:54);
+  }
+  if(entry?.modeScope){
+   const ranked=evidenceRank(q,entry,base);
+   return ranked?Math.max(1,ranked-45):0;
+  }
   if(intent&&intent!=='purple')return base;
+  if(entry?.passive&&intent==='purple')return 0;
   return evidenceRank(q,entry,base);
  }
  function describe(entry,lang,query){
@@ -425,6 +531,6 @@ const AOZEffectSearch=(()=>{
   if(id.includes('missile')||id==='plane-bomb')return w[6];
   return w[4]+' · '+w[2];
  }
- return Object.freeze({score,describe,additional,decorate,appearanceNotice,referenceGroup,visualQueries:l=>(playerTerms[l]||playerTerms.en).slice(0,3),queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
+ return Object.freeze({score,describe,additional,decorate,appearanceNotice,referenceGroup,requestedMode,visualQueries:l=>(playerTerms[l]||playerTerms.en).slice(0,3),queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
 })();
 if(typeof module!=='undefined')module.exports=AOZEffectSearch;

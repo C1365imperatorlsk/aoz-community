@@ -63,7 +63,7 @@ for(const l of langs){
  const [bugs,queen,pistol]=e.visualQueries(l);
  assert(e.score(bugs,caseMeta[0])>140,l+' summon');
  assert.equal(e.score(pistol,caseMeta[1]),0,l+' disrupter is not misfire');
- assert(e.score(queen,descriptive.find(x=>x.k==='decorations'))>140,l+' queen');
+ assert(e.score(queen,descriptive.find(x=>x.effectId==='winter-queen'))>140,l+' queen');
  assert.equal(descriptive.filter(x=>e.score(pistol,x)>130).length,2,l+' two causes');
  assert(e.appearanceNotice(pistol,l,descriptive).length>8,l+' warning');
 }
@@ -75,7 +75,7 @@ const audited=e.additional('ru',{sources:true,roster:[[218103812,100859984],[218
  gear:[[68681756,101515279],[68681741,101515273]],equipment:n=>String(n),awakening:(i,w)=>w+':'+i});
 const aircraft=e.decorate([101449736,101449731,101449738].map(id=>({k:'plane',option:{adapter:true,id,mode:2}})));
 const pick=id=>[...audited,...aircraft].find(row=>row.skill===id);
-assert.equal(audited.filter(x=>x.k==='combatRef').length,19);
+assert.equal(audited.filter(x=>x.k==='combatRef'&&!x.modeScope).length,19);
 assert.equal(audited.filter(x=>x.option.titanAwakening).length,6);
 assert(e.score('ракета бьет самый многочисленный отряд',pick(100859986))>130);
 assert.equal(e.score('ракета бьет самый многочисленный отряд',pick(101449731)),0);
@@ -86,3 +86,28 @@ assert(e.score('увеличивает вместимость раненых',pi
 assert(e.score('цепная молния по задней линии',pick(100728843))>130);
 assert.equal(e.score('цепная молния по задней линии',pick(101449738)),0);
 console.log('Compound descriptions and separation of effects from shared animation terms passed');
+
+const owners=require('../data/effect-source-stats.js');
+const modeRows=require('../data/effect-source-modes.js');
+assert.equal(owners.filter(r=>r[0]==='artifacts'&&r[2]==='item').length,52);
+assert.equal(owners.filter(r=>r[0]==='decorations').length,45);
+assert.equal(owners.filter(r=>r[0]==='artifacts'&&r[2]==='set').length,4);
+assert.equal(modeRows.length,158);
+assert.equal(new Set(modeRows.map(x=>x[0])).size,11);
+const byMode=e.additional('ru',{sources:true,titanEquipment:(i,w)=>w+':'+i,titanSkin:(i,w)=>w+':'+i});
+assert.equal(byMode.filter(r=>r.option?.titanBonus?.[2]==='equipment').length,24);
+assert.equal(byMode.filter(r=>r.option?.titanBonus?.[2]==='skins').length,7);
+assert.equal(byMode.filter(r=>r.modeScope).length,158);
+const aid=byMode.find(r=>r.title==='Монета возрождения'), temp=byMode.find(r=>r.title==='Временное возрождение');
+assert(e.score('возрождение в треугольной войне',aid)>100);
+assert.equal(e.score('возрождение в треугольной войне',temp),0);
+assert.equal(e.score('возрождение в дуэли доминирования',aid),0);
+assert(e.score('возрождение в дуэли доминирования',temp)>100);
+assert.match(aid.option.reference.detail,/Один раз за бой/);
+assert.match(temp.option.reference.detail,/на одну атаку/);
+for(const l of langs){
+ const rows=e.additional(l,{sources:true});
+ assert.equal(rows.filter(x=>x.modeScope&&x.option.reference.source).length,158,l);
+ assert.equal(new Set(rows.filter(x=>x.modeScope).map(x=>x.source)).size,11,l);
+}
+console.log('Mode-only separation and owner-backed full stat categories verified');
