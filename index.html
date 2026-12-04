@@ -1,6 +1,6 @@
 <!doctype html><!-- AOZ COMMUNITY HUB | Copyright and use terms: https://t.me/MikhailXOne | Official app: https://t.me/AOZV3CommunityBot?startapp --><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>AOZ Community Hub</title><script src="data/hub-sync-storage.js?v=owner-1"></script>
 <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
-<script src="data/hub-sync-launch.js?v=cloud-1"></script><style>
+<script src="data/hub-sync-launch.js?v=cloud-2"></script><style>
 *{box-sizing:border-box}body{margin:0;background:#0b111a;color:#e7edf5;font:16px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:24px 16px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:24px}h1{font-size:24px;margin:0;letter-spacing:1px}small,p{color:#a8b7c8}small{display:block}section{background:#131e2c;border:1px solid #27384b;border-radius:18px;padding:20px;margin:12px 0}h2{font-size:19px;margin:0 0 18px}label{display:block;font-size:13px;color:#a8b7c8;margin:12px 0 6px}select,button{width:100%;font:inherit;border-radius:10px;padding:12px;border:1px solid #384b61;background:#0b111a;color:#e7edf5}header select{width:auto}button{margin-top:18px;background:#65d4fa;color:#07121b;border:0;font-weight:800;cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.line{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #283649}.line strong{font-variant-numeric:tabular-nums}a{color:#65d4fa}footer{text-align:center;color:#a8b7c8;font-size:12px;margin-top:20px}#result[hidden]{display:none} .tag{color:#65d4fa;font-size:11px;letter-spacing:2px;font-weight:bold;margin-bottom:6px} .warn{color:#ffca78} .req{padding:6px 0} .muted{color:#a8b7c8} 
 #cityPlanner[hidden],#cityModeWrap[hidden]{display:none}#cityPlanner{margin-top:14px;border-top:1px solid #283649;padding-top:8px}.plannerRow{display:grid;grid-template-columns:minmax(0,1fr) 100px;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid #283649}.plannerRow select{padding:9px}.plannerRow label{margin:0;font-size:14px;color:#e7edf5}.plannerRow small{font-size:12px;margin-top:4px}.planSummary{margin:14px 0;padding:12px;border:1px solid #384b61;border-radius:12px}.planSummary h3{margin:0 0 8px;font-size:16px}details{margin:12px 0}summary{cursor:pointer;color:#65d4fa;padding:8px 0}.planSteps li{margin:7px 0}.planSteps{padding-left:24px}.planCosts .line{font-size:14px}
 body{background:radial-gradient(ellipse at 85% 0%,#172e49 0%,#0b111a 45%);min-height:100vh}
@@ -290,6 +290,16 @@ const splash=document.getElementById('aozSplash'),logo=document.getElementById('
 const words={ru:'Загрузка…',en:'Loading…',es:'Cargando…',vi:'Đang tải…',ar:'جارٍ التحميل…',zh:'載入中…',hr:'Učitavanje…',it:'Caricamento…',pt:'Carregando…'};
 let lang='en';try{const manual=HubPreferenceStorage.getItem('aozHubManualLang'),legacy=HubPreferenceStorage.getItem('aozHubLang'),telegram=window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code,browser=[navigator.language,...(navigator.languages||[])];lang=typeof HubLocales==='undefined'?(manual||telegram||browser[0]||'en').toLowerCase().split(/[-_]/)[0]:HubLocales.pick(manual,legacy,telegram,browser)}catch{}
 const id=(()=>{try{return HubLocales.pick(HubPreferenceStorage.getItem('aozHubManualLang'),HubPreferenceStorage.getItem('aozHubLang'),window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code,[navigator.language,...(navigator.languages||[])])}catch{return HubLocales.pick(null,null,window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code,navigator.languages)}})();if(id){const p=JSON.parse(document.getElementById('localPreviewCopy').textContent);if(Object.hasOwn(p,id)){globalThis.aozEarlyCopy=p[id];globalThis.aozPreviewChoices=Object.fromEntries(Object.entries(p).map(([key,v])=>[key,v.flag]));}}status.textContent=globalThis.aozEarlyCopy?.panels.splash||words[lang]||words.en;
+// The verified Telegram shell already displays this same splash.
+try {
+  const host=window.parent;
+  if(host!==window && host.location.origin===location.origin && host.AOZ_HUB_SYNC_TELEGRAM===true &&
+      typeof host.aozHideCloudSplash==='function'){
+    splash.hidden=true;
+    window.aozFinishSplash=()=>host.aozHideCloudSplash(window);
+    return;
+  }
+}catch{}
 // Show on every new document load. Start the visible minimum after a paint,
 // not while the main script is still executing. The app initializes in parallel.
 let ready=false,painted=false,closing=false,closed=false,minimum=0,safety=0,fade=0;

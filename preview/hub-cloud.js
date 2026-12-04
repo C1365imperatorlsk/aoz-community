@@ -2,8 +2,25 @@
 'use strict';
 (async()=>{
   const status=document.getElementById('status');
+  const splash=document.getElementById('aozSplash');
+  const logo=document.getElementById('aozSplashLogo');
   const config=globalThis.AOZ_HUB_SYNC_PREVIEW_CONFIG;
   const ru=/^ru\b/i.test(String(globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language));
+  if(ru)splash.setAttribute('aria-label','Загрузка AOZ Community Hub');
+  const sharp=new Image();
+  sharp.onload=()=>{if(!splash.hidden&&sharp.naturalWidth>0)logo.src=sharp.src};
+  sharp.src='../assets/aoz-splash-512.svg';
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
+  let leaving=false;
+  const hideSplash=source=>{
+    if(!frame||source!==frame.contentWindow||leaving)return;
+    leaving=true;
+    requestAnimationFrame(()=>{
+      if(reduce){splash.hidden=true;return}
+      splash.style.opacity='0';
+      setTimeout(()=>{splash.hidden=true},200);
+    });
+  };
   const say=(r,e)=>{status.textContent=ru?r:e;status.hidden=false};
   const appURL=new URL('../index.html',location.href);
   appURL.search=location.search;
@@ -27,7 +44,15 @@
       doc.addEventListener('load',e=>{if(e.target?.tagName==='IFRAME')try{bind(e.target.contentDocument)}catch{}},true);
       for(const f of doc.querySelectorAll('iframe'))try{bind(f.contentDocument)}catch{}
     }
-    frame.addEventListener('load',()=>{try{bind(frame.contentDocument)}catch{}});
+    frame.addEventListener('load',()=>{
+      try{
+        const doc=frame.contentDocument;
+        if(!doc||doc.URL==='about:blank')return;
+        bind(doc);
+        // Safety net for a cached inner app without the ready callback.
+        hideSplash(frame.contentWindow);
+      }catch{hideSplash(frame.contentWindow)}
+    });
     frame.src=appURL.href;
     document.body.append(frame);
   }
@@ -95,6 +120,7 @@
     };
     globalThis.AOZ_HUB_SYNC_PREVIEW=true;
     globalThis.AOZ_HUB_SYNC_TELEGRAM=true;
+    globalThis.aozHideCloudSplash=hideSplash;
     await sync(true);
     open();
     window.addEventListener('online',()=>void sync());
