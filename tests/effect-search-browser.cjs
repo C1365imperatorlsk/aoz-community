@@ -15,6 +15,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.goto(origin);await page.evaluate(()=>window.aozFinishSplash?.());
  const input=page.locator('.at-searchline input'),result=page.locator('.at-result-item');
  const find=async(q,label)=>{await input.fill(q);return result.filter({hasText:label}).first()};
+ await input.fill('щит');
+ const matches=await result.count();assert(matches>1);
+ await input.press('Enter');
+ assert.equal(await input.inputValue(),'щит');assert.equal(await result.count(),matches);
+ assert(await result.first().isVisible());assert(await page.locator('#hubHome').isVisible());
+ assert.equal(await input.evaluate(el=>el===document.activeElement),false);
  await input.fill('фиолетовый щит с сотами');
  assert.match(await result.first().textContent(),/Мини-бар у воды/);
  assert.match(await result.first().textContent(),/Внешний вид не подтверждён/);

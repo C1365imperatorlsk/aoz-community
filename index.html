@@ -1417,7 +1417,7 @@ function renderSearch(){input.placeholder=L(0);input.setAttribute('aria-label',L
  results.append(more);
 }if(!matches.length)results.append(el('p','at-empty',L(10)))}
 input.addEventListener('input',renderSearch);
-input.addEventListener('keydown',e=>{if(e.key==='Enter'){const b=results.querySelector('.at-result-item');if(b){e.preventDefault();b.click()}}});
+input.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||e.keyCode===229||!norm(input.value))return;e.preventDefault();renderSearch();input.blur();results.scrollIntoView({block:'nearest'});});
 search.addEventListener('keydown',e=>{
  if(e.key!=='Escape'||!input.value)return;
  e.preventDefault();input.value='';renderSearch();input.focus();
