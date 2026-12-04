@@ -445,7 +445,6 @@ const CityProfileUI = (() => {
       section.append(games);
       saveLabel = node('p', 'cpStatus'); saveLabel.setAttribute('role', 'status'); section.append(saveLabel); labelStatus();
       recoverySlot = node('div'); section.append(recoverySlot); recovery(recoverySlot);
-      section.append(node('p', 'cpHint', words.local));
       if (cloudRequest) {
         cloudSlot = node('div', 'cpCloudSlot');
         section.append(cloudSlot);
