@@ -1,3 +1,4 @@
+import { createTranslationProvider } from "../aoz-board-translator/providers.ts";
 // Notifications: Telegram-signed identity, opt-in, owner-only campaign controls.
 const origin="https://c1365imperatorlsk.github.io";
 const headers={"Content-Type":"application/json","Cache-Control":"no-store","Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
@@ -31,14 +32,15 @@ it:["🎁 Nuovo codice regalo!","Versione del gioco:","Riscatta il codice nel gi
 pt:["🎁 Novo código de presente!","Versão do jogo:","Resgate o código no jogo.","Copiar código","Configurações de notificações"]};
 const categories:Record<string,string>={v3:"China V3",v1:"China V1",global:"Global"};
 const fields:Record<string,string>={v3:"v3",v1:"v1",global:"global_codes"};
-function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:m[4],url:"https://t.me/AOZV3CommunityBot?startapp=notifications"}]]}}}
+const optoutLabels:Record<string,string> = {ru:"Отписаться",en:"Unsubscribe",es:"Cancelar suscripción",vi:"Hủy đăng ký",ar:"إلغاء الاشتراك",zh:"取消訂閱",hr:"Otkaži pretplatu",it:"Annulla iscrizione",pt:"Cancelar inscrição"};
+function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:m[4],url:"https://t.me/AOZV3CommunityBot?startapp=notifications"}],[{text:optoutLabels[language]||optoutLabels.en,url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+category}]]}}}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST"||req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
  const token=Deno.env.get("TELEGRAM_BOT_TOKEN"),base=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!token||!base||!service)return reply({ok:false,error:"configuration"},503);
  try{
-  const raw=await req.text();if(raw.length>16000)return reply({ok:false,error:"invalid"},400);
+  const raw=await req.text();if(raw.length>28000)return reply({ok:false,error:"invalid"},400);
   const b=JSON.parse(raw);const id=await identity(b.initData,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
   const rest=async(path:string,method="GET",body?:object,prefer?:string)=>{
    const h:Record<string,string>={apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"};if(prefer)h.Prefer=prefer;
@@ -133,6 +135,13 @@ Deno.serve(async(req:Request)=>{
    const runtime=(globalThis as typeof globalThis & {EdgeRuntime?:{waitUntil:(p:Promise<void>)=>void}}).EdgeRuntime;
    if(runtime?.waitUntil)runtime.waitUntil(task);else await task;
   };
+  if(b.action==="unsubscribe_category"){
+   const category=b.category;
+   if(b.confirm!==true||typeof category!=="string"||!["v1","v3","global","news"].includes(category)
+     ||new URLSearchParams(b.initData).get("start_param")!=="unsub_"+category)return reply({ok:false,error:"invalid"},400);
+   await rpc("aoz_notify_unsubscribe_category",{p_id:id,p_category:category});
+   return reply({ok:true,owner,promo,preferences:await prefs()});
+  }
   if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,promo,preferences})}
   if(b.action==="save"){
    const p=b.preferences;if(!p||!langs.includes(p.language)||!["v3","v1","global_codes","news"].every(k=>typeof p[k]==="boolean"))return reply({ok:false,error:"invalid"},400);
@@ -141,6 +150,104 @@ Deno.serve(async(req:Request)=>{
    await rpc("aoz_notify_save_first",{p_id:id,p_language:p.language,p_v3:p.v3,p_v1:p.v1,p_global:p.global_codes,p_news:p.news,p_consent:b.consent===true});
    if(enabled)await scheduleWelcome();
    return reply({ok:true,owner,promo,preferences:await prefs()})
+  }
+  // The news audience is separate from the message type. Existing subscriptions are read as-is.
+  if(typeof b.action==="string"&&b.action.startsWith("news_")){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   const newsFields:Record<string,string>={...fields,hub:"news"};
+   const categoriesWithHub:Record<string,string>={...categories,hub:"AOZ Community Hub"};
+   const optOut:Record<string,string>={ru:"Отписаться",en:"Unsubscribe",es:"Cancelar suscripción",vi:"Hủy đăng ký",ar:"إلغاء الاشتراك",zh:"取消訂閱",hr:"Otkaži pretplatu",it:"Annulla iscrizione",pt:"Cancelar inscrição"};
+   const newsHistory=()=>rpc("aoz_news_history",{p_actor:id});
+   if(b.action==="news_history")return reply({ok:true,history:await newsHistory()});
+   if(b.action==="news_translate"){
+    const {category,sourceLanguage,targetLanguage,original}=b;
+    if(!Object.hasOwn(newsFields,category)||!langs.includes(sourceLanguage)||!langs.includes(targetLanguage)||targetLanguage===sourceLanguage||
+     typeof original!=="string"||!original.trim()||original.length>1000||original.includes("__AOZLINK_"))
+      return reply({ok:false,error:"invalid"},400);
+    const preview=await rpc("aoz_news_preview",{p_actor:id,p_category:category,p_messages:{[sourceLanguage]:original.trim()}});
+    if(!preview.counts?.[targetLanguage])return reply({ok:false,error:"invalid"},400);
+    if(Deno.env.get("AOZ_NEWS_CLOUDFLARE_CONFIRMED")==="false"||Deno.env.get("AOZ_BOARD_TRANSLATION_PROVIDER")!=="cloudflare")
+     return reply({ok:false,error:"translation_unavailable"},503);
+    const provider=createTranslationProvider(name=>Deno.env.get(name),fetch);
+    if(!provider)return reply({ok:false,error:"translation_unavailable"},503);
+    const key=await digest(JSON.stringify(["news-v1",sourceLanguage,targetLanguage,original.trim()]));
+    const claim=await rpc("aoz_news_translate_claim",{p_actor:id,p_key:key});
+    if(claim.state==="ready")return reply({ok:true,text:claim.text});
+    if(claim.state!=="claimed")return reply({ok:false,error:"translation_"+claim.state},409);
+    const links:string[]=[];
+    const input=original.trim().replace(/https?:\/\/[^\s<>"']+/gi,(url:string)=>"__AOZLINK_"+(links.push(url)-1)+"__");
+    let translated:string|null=null;
+    try{
+     const result=await provider({from:sourceLanguage,to:targetLanguage,title:input,description:""});
+     if(result.outcome==="ready"){
+      const raw=result.title;
+      const matches=[...raw.matchAll(/__AOZLINK_(\d+)__/g)];
+      if(!/https?:\/\//i.test(raw)&&matches.length===links.length
+       &&links.every((_,index)=>matches.filter(m=>m[1]===String(index)).length===1)){
+       const text=raw.replace(/__AOZLINK_(\d+)__/g,(_,n)=>links[Number(n)]);
+       if(text.trim()&&text.length<=1000)translated=text;
+      }
+     }
+    }catch{ /* Failed calls are never retried automatically. */ }
+    const saved=await rpc("aoz_news_translate_finish",{p_actor:id,p_key:key,p_attempt:claim.attempt,p_text:translated});
+    return saved&&translated!==null?reply({ok:true,text:translated}):reply({ok:false,error:"translation_failed"},502);
+   }
+   if(b.action==="news_preview"||b.action==="news_queue"){
+    const {category,sourceLanguage,original,translations}=b;
+    if(!Object.hasOwn(newsFields,category)||!langs.includes(sourceLanguage)||typeof original!=="string"||!original.trim()||original.length>1000)
+     return reply({ok:false,error:"invalid"},400);
+    const messages:Record<string,string>={};
+    if(translations!=null){
+     if(typeof translations!=="object"||Array.isArray(translations)||Object.keys(translations).length>langs.length)
+      return reply({ok:false,error:"invalid"},400);
+     for(const [lang,value] of Object.entries(translations)){
+      if(!langs.includes(lang)||typeof value!=="string"||value.length>1000)return reply({ok:false,error:"invalid"},400);
+      if(value.trim())messages[lang]=value.trim();
+     }
+    }
+    messages[sourceLanguage]=original.trim();
+    const common={p_actor:id,p_category:category,p_messages:messages};
+    if(b.action==="news_preview"){
+     const result=await rpc("aoz_news_preview",common);
+     return result.error?reply({ok:false,error:result.error},400):reply({ok:true,...result});
+    }
+    if(b.confirm!==true||typeof b.audienceToken!=="string"||! /^[a-f0-9]{32}$/.test(b.audienceToken))
+     return reply({ok:false,error:"invalid"},400);
+    const result=await rpc("aoz_news_queue",{...common,p_preview:b.audienceToken});
+    return result.error?reply({ok:false,error:result.error},409):reply({ok:true,...result});
+   }
+   if(b.action==="news_batch"){
+    const campaign=b.campaign;
+    if(b.confirm!==true||typeof campaign!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(campaign))
+     return reply({ok:false,error:"invalid"},400);
+    const job=await rpc("aoz_news_batch",{p_actor:id,p_id:campaign});
+    if(job.error)return reply({ok:false,error:job.error},409);
+    if(!job.lease)return reply({ok:true,history:await newsHistory()});
+    try{
+     for(const target of job.recipients){
+      let status="uncertain";
+      try{
+       const u=await read(target), locale=langs.includes(u?.language)?u.language:"en";
+       const translated=job.messages?.[locale];
+       if(!u?.consent_at||u.blocked_at||!u[newsFields[job.category]]||typeof translated!=="string")status="skipped";
+       else{
+        const deep=job.category==="hub"?"news":job.category;
+        const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+         chat_id:target,text:categoriesWithHub[job.category]+"\n\n"+translated,link_preview_options:{is_disabled:true},
+         reply_markup:{inline_keyboard:[[{text:optOut[locale],url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+deep}]]}
+        }),signal:AbortSignal.timeout(6000)});
+        const body=await response.json();
+        status=response.ok&&body.ok===true?"sent":body.ok===false?"failed":"uncertain";
+        if(body.error_code===403)await rest("aoz_subscribers?telegram_id=eq."+target,"PATCH",{blocked_at:new Date().toISOString()},"return=minimal");
+       }
+      }catch{console.warn("aoz_news_delivery_uncertain")}
+      await rpc("aoz_news_delivery",{p_actor:id,p_id:campaign,p_lease:job.lease,p_target:target,p_status:status});
+      await new Promise(r=>setTimeout(r,250));
+     }
+    }finally{await rpc("aoz_news_finish",{p_actor:id,p_id:campaign,p_lease:job.lease})}
+    return reply({ok:true,history:await newsHistory()});
+   }
+   return reply({ok:false,error:"invalid"},400);
   }
   if(!promo)return reply({ok:false,error:"owner_only"},403);
   const counts=()=>rpc("aoz_notify_counts"),history=()=>rpc("aoz_notify_history");

@@ -1,0 +1,8 @@
+#acNews [hidden],#acNewsTab[hidden]{display:none!important}
+#acNews textarea{display:block;width:100%;resize:vertical;min-height:76px;margin-top:6px;padding:10px;font:inherit;color:#e7edf5;background:#0b111a;border:1px solid #384b61;border-radius:10px}
+#acNews select{margin-top:6px}#acNews button{white-space:normal}
+#acNewsTranslations{margin-block:12px;padding:10px;border-radius:10px;border:1px solid #384b61}
+#acNewsTranslations summary{cursor:pointer;color:#bcefff}
+#acNewsPreview{margin-block:12px;padding:10px;border:1px solid #384b61;border-radius:10px}
+.acNewsMessage{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;border-radius:8px;background:#0b111a}
+#acNewsStatus:empty{display:none}
