@@ -35,9 +35,9 @@ const {series:S,meta:M}=planeDevelopmentData,L=lang(),u=(globalThis.aozPreviewTa
 const name=id=>names[planeIds.indexOf(id)]||attrs[planeAttributeIds.indexOf(id)]||u[11];
 const attr=id=>attrs[planeAttributeIds.indexOf(id)]||u[11];
 const maxBy={sk:30,eq:55,es:30,skin:18},key=['','','sk','eq','es','skin'][mode],list=M[key],min=key==='skin'?-1:1,max=maxBy[key],storage='aozPlaneDevelopmentV2';
-const plans={};let stored={};try{stored=JSON.parse(localStorage.getItem(storage)||'{}')||{}}catch{}
+const plans={};let stored={};try{stored=JSON.parse((typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).getItem(storage)||'{}')||{}}catch{}
 for(const k of Object.keys(M))for(const r of M[k]){const a=stored[r[0]],lo=k==='skin'?-1:1,hi=maxBy[k];plans[r[0]]=Array.isArray(a)&&a.length===2&&a.every(Number.isInteger)&&a[0]>=lo&&a[0]<=a[1]&&a[1]<=hi?a:[lo,hi]}
-const save=()=>{try{localStorage.setItem(storage,JSON.stringify(plans))}catch{}};
+const save=()=>{try{(typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).setItem(storage,JSON.stringify(plans))}catch{}};
 const sum=(id,a,b)=>S[id].slice(a,b).reduce((n,x)=>n+x,0);
 function costs(k,r,a,b){if(k==='skin')return [sum(r[2],a+1,b+1)];if(k==='eq')return [sum(r[3],a-1,b-1)];return [sum(r[3],a-1,b-1),sum(r[4],a-1,b-1)]}
 const res=k=>k==='sk'?[u[0],t[8]]:k==='eq'?[u[1]]:k==='es'?[u[2],u[3]]:[u[4]];

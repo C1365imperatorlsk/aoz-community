@@ -113,7 +113,7 @@ function save(){
  if(!editorReady||storageBlocked){if(storageBlocked){persist=false;E('Local').textContent=l()[40]}return}
  const settings={...(stored.settings||{}),colorMode,chosenColor,alpha:Number(E('Alpha').value),start:E('Start').value,end:E('End').value};
  const value={...stored,draft:copyState(),templates,favorites,settings,extras:{...(stored.extras||{}),...extra}};
- try{localStorage.setItem(storageKey,JSON.stringify(value));stored=value;persist=true}catch{persist=false}
+ try{(typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).setItem(storageKey,JSON.stringify(value));stored=value;persist=true}catch{persist=false}
  E('Local').textContent=l()[persist?39:40]
 }
 function remember(){wasSimplified=false;undo.push(copyState());if(undo.length>30)undo.shift()}
@@ -154,7 +154,7 @@ E('Save').onclick=()=>{const name=E('TemplateName').value.trim();if(!name||!text
 E('Delete').onclick=()=>{if(E('Saved').value==='')return;templates.splice(Number(E('Saved').value),1);templateList();E('Saved').value='';save();status(persist?46:40)};
 E('New').onclick=()=>{remember();text='';styles=[];t.value='';selected=[0,0];E('Saved').value='';E('TemplateName').value='';render()};
 try{
- const data=JSON.parse(localStorage.getItem(storageKey)||'null');
+ const data=JSON.parse((typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).getItem(storageKey)||'null');
  if(data){
   if(typeof data!=='object'||Array.isArray(data))throw new Error('editor storage');stored=data;
   if(data.draft&&!loadState(data.draft))throw new Error('editor draft');
