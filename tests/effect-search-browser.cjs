@@ -64,6 +64,16 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert.equal(await page.locator('#tWho').inputValue(),'0');
  assert(await page.locator('#etPanel [data-talent-index="6"]').evaluate(x=>x.open));
  const knock=await find('отбрасывание',/Фонтан энергии/);assert(await knock.isVisible());
+ await input.fill('цепная молния по задней линии');
+ assert.match(await result.first().innerText(),/Электромагнит/);
+ await result.first().tap();
+ assert(await page.locator('dialog.at-reference[open]').isVisible());
+ assert.match(await page.locator('dialog.at-reference[open]').innerText(),/задний ряд/);
+ await page.keyboard.press('Escape');assert(await page.locator('dialog.at-reference').isHidden());
+ const awaken=await find('железный барьер',/Железный барьер/);await awaken.tap();
+ assert.equal(await page.locator('#tMode').inputValue(),'awakening');
+ assert(await page.locator('#etPanel [data-equipment-index="1"]').evaluate(x=>x.open));
+
  await input.fill('какие механические тараканы появляются в бою');
  assert(await page.locator('.at-effect-notice').isVisible());
  assert.match(await result.first().innerText(),/Механический голем/i);

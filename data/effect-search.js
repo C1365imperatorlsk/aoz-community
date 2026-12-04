@@ -161,6 +161,7 @@ const AOZEffectSearch=(()=>{
  tag('100859981 100860013 101515273 101515275','shield');
  tag('100860006','damage burn dot');
  tag('101515276','buff damage antiShield');
+ tag('101515279','defense');
  const islandTags={
   50397440:'debuff',50397448:'debuff damage',50397451:'shield defense',50397452:'control dot damage',
   50397453:'debuff defense',50397454:'debuff damage',50397455:'buff',50397456:'buff defense',
@@ -194,7 +195,15 @@ const AOZEffectSearch=(()=>{
  function decorate(entries, extraIsland=[]){
   for(const row of entries){
    const value=row.option?.id;
-   if(row.k==='plane'&&[2,4].includes(row.option?.mode)){row.skill=value;row.tags=skillTags[value]||[]}
+   if(row.k==='plane'&&[2,3,4,5].includes(row.option?.mode)){
+    row.skill=value;
+    row.tags=skillTags[value]||(row.option.mode===3?['buff','defense']:{68616195:['buff','missile','laser'],68616196:['buff','control'],68616197:['buff','laser']}[value]||[]);
+   }
+   if(row.k==='officer'&&row.option?.mode===5){
+    row.skill=value;
+    row.tags={68550658:['buff','damage'],68550659:['buff','shield'],68550660:['buff','damage'],68550661:['defense'],68550662:['buff','damage'],68550663:['damage'],68550664:['buff','defense'],68550665:['heal']}[value]||[];
+   }
+
    if(row.k==='biolab'&&Array.isArray(value)){
     const [pet,tab,branch]=value,n=tab==='skill'?pet:branch;
     if(bioTags[n])row.tags=bioTags[n].split(' ');
@@ -203,9 +212,22 @@ const AOZEffectSearch=(()=>{
   const titleByIsland=new Map(entries.filter(x=>x.k==='island'&&x.option?.adapter).map(x=>[x.option.id,x.title]));
   for(const [owner,skill,title,extra] of extraIsland){
    if(!islandTags[skill]||skill===50397468||!titleByIsland.has(owner)||!title)continue;
-   entries.push({k:'island',title:title+' · '+titleByIsland.get(owner),extra,tags:islandTags[skill].split(' '),option:{adapter:true,id:owner}});
+   entries.push({k:'island',title:title+' · '+titleByIsland.get(owner),extra,tags:islandTags[skill].split(' '),effectKey:'island:'+skill,option:{adapter:true,id:owner}});
   }
   return entries;
+ }
+ const referenceCopy={
+  ru:['Боевые способности','Навык войск','Городское оружие','Оборона стены'],en:['Combat abilities','Troop ability','City weapon','Wall defense'],es:['Habilidades de combate','Habilidad de tropa','Arma urbana','Defensa de muralla'],vi:['Kỹ năng chiến đấu','Kỹ năng lính','Vũ khí thành phố','Phòng thủ tường thành'],ar:['قدرات القتال','قدرة القوات','سلاح المدينة','دفاع السور'],zh:['戰鬥能力','部隊能力','城市武器','城牆防禦'],'zh-hans':['战斗能力','部队能力','城市武器','城墙防御'],hr:['Borbene sposobnosti','Sposobnost postrojbe','Gradsko oružje','Obrana zidina'],it:['Abilità di combattimento','Abilità delle truppe','Arma cittadina','Difesa delle mura'],pt:['Habilidades de combate','Habilidade da tropa','Arma da cidade','Defesa da muralha'],de:['Kampffähigkeiten','Truppenfähigkeit','Stadtwaffe','Mauerverteidigung'],nl:['Gevechtsvaardigheden','Troepenvaardigheid','Stadswapen','Muurverdediging'],fr:['Aptitudes de combat','Aptitude des troupes','Arme urbaine','Défense des remparts'],ja:['戦闘能力','部隊能力','都市兵器','城壁防衛'],ko:['전투 능력','부대 능력','도시 무기','성벽 방어'],th:['ความสามารถต่อสู้','ทักษะกองทัพ','อาวุธเมือง','ป้องกันกำแพง'],tr:['Savaş yetenekleri','Birlik yeteneği','Şehir silahı','Duvar savunması'],pl:['Umiejętności bojowe','Umiejętność wojsk','Broń miejska','Obrona murów'],ms:['Keupayaan tempur','Keupayaan tentera','Senjata bandar','Pertahanan tembok'],id:['Kemampuan tempur','Kemampuan pasukan','Senjata kota','Pertahanan tembok']
+ };
+ const referenceGroup=l=>(referenceCopy[l]||referenceCopy.en)[0];
+ function referenceNames(lang){
+  const copy=referenceCopy[lang]||referenceCopy.en;
+  const aliases=(keywords[lang]||keywords.en).split('|');
+  return referenceRows.map(([id,family,en,ru,tags,traits,summary,owners])=>{
+   const title=lang==='ru'?ru:en, source=copy[family+1];
+   const detail=lang==='ru'?summary[1]:lang==='en'?summary[0]:tags.map(k=>aliases[terms.indexOf(k)]).filter(Boolean).join(' · ');
+   return {k:'combatRef',skill:id,title,extra:[en,ru,source,...owners].join(' '),traits,tags,source,option:{reference:{title,source,detail,owners}}};
+  });
  }
  function additional(lang, titles={}){
   const w=secondary[lang]||secondary.en;
@@ -228,10 +250,23 @@ const AOZEffectSearch=(()=>{
   if(titles.sources){
    const artifactLabels=artifactNames[lang]||artifactNames.en;
    for(const [i,id,tags] of [[0,101711876,['missile','damage']],[1,101711877,['antiShield','buff','defense','damage']],[2,101711878,['buff','damage']]]){
-    a.push({k:'artifacts',title:artifactLabels[i],extra:artifactNames.ru[i]+' '+artifactNames.en[i],tags,option:{adapter:true,id}});
+    a.push({k:'artifacts',title:artifactLabels[i],extra:artifactNames.ru[i]+' '+artifactNames.en[i],tags,skill:id,option:{adapter:true,id}});
    }
   }
-  if(titles.sources)a.push({k:'decorations',effectId:'winter-queen',title:winterPicker[lang]||(playerTerms[lang]||playerTerms.en)[4],extra:'Ultimate-Winter Queen Лучшая королева холода Frost Nova',tags:['debuff','damage'],option:{adapter:true,id:69074950,mode:winterPicker[lang]||playerTerms.en[4]}});
+  if(titles.awakening)for(const [who,tagSets] of [[0,['damage dot','buff','debuff']],[1,['defense','defense','buff damage']]]){
+   for(const [i,tags] of tagSets.entries()){
+    const title=titles.awakening(i,who);
+    if(title)a.push({k:'titan',skill:101384194+who*3+i,title,extra:titles.awakeningAliases?.(i,who)||'',tags:tags.split(' '),option:{titanAwakening:[who,i]}});
+   }
+  }
+  if(titles.sources)for(const [id,en,ru,tags,traits] of [
+   [50397363,'Abundant Energy','Изобилие энергии',['buff'],['battleStart']],
+   [50397364,'Blaster Cannon','Бластерная пушка',['damage'],['rearRow']],
+   [50397447,'Corrupted Poison Fog','Ядовитый туман',['control','debuff'],[]],
+   [50397362,'Bio Zombie Damage Taken Reduction','Снижение урона по биозомби',['defense'],[]]
+  ])a.push({k:'biolab',skill:id,title:lang==='ru'?ru:en,extra:en+' '+ru,tags,traits,option:{adapter:true,id:[null,'genes',null]}});
+  if(titles.sources)a.push(...referenceNames(lang));
+  if(titles.sources)a.push({k:'decorations',effectId:'winter-queen',skill:69074950,title:winterPicker[lang]||(playerTerms[lang]||playerTerms.en)[4],extra:'Ultimate-Winter Queen Лучшая королева холода Frost Nova',tags:['debuff','damage'],option:{adapter:true,id:69074950,mode:winterPicker[lang]||playerTerms.en[4]}});
   return a;
  }
  const shield=/щит|купол|shield|escudo|bouclier|schild|scudo|stit\b|khien|perisai|kalkan|tarcza|درع|حاجز|護盾|护盾|シールド|保護膜|보호막|방어막|โล่/u;
@@ -246,7 +281,101 @@ const AOZEffectSearch=(()=>{
  const blood=/кровав[а-я]* пир|bloodfeast|festin de sangre/u;
  const bloodActivation=/активаци[а-я]* кровн|blood activation/u;
  const officerQuery=/офицер|officer|oficial|ufficial|offizier/u;
- function score(query,entry){
+ // Descriptive queries combine verified behavior, target and timing.
+ // A broad token (damage, defense, shield) does not override a more specific observation.
+ const referenceRows=[[100728834,0,"Home Guard","Защита дома",["defense","buff"],["defending","repeats"],["While defending, periodically reduces damage taken.","При обороне каждые 8 секунд ненадолго снижает получаемый урон."],["Apocalypse Infantry","Basic Infantry","Elite Infantry","Intermediate Infantry","Shielded Infantry","Skilled Infantry","Titan Infantry"]],[100728835,0,"Fire Suppression","Подавляющий огонь",["buff"],[],["After several attacks, briefly increases attack speed.","После определённого числа атак повышает скорость атаки на 3 секунды. В PvE величина бонуса другая."],["Basic Gunner","Death Gatling","Hades Gatling","Intermediate Gunner","Mad Gatling","Skilled Gunner","Specialist Gunner"]],[100728836,0,"Overshoot","Выстрел по заднему ряду",["damage"],[],["After several attacks, fires at one target, prioritizing the rear row.","После определённого числа атак наносит сильный урон одной цели, предпочитая задний ряд в радиусе."],["Basic Rocket Launcher","Blaster Rocket Launcher","Fanatic Terminator","Intermediate Rocket Launcher","Pyromaster","Skilled Rocket Launcher"]],[100728837,0,"Sniper Hit","Снайперское попадание",["damage"],["oneTarget"],["After several attacks, strikes one target for extra damage.","После определённого числа атак наносит одной цели усиленный удар."],["Basic Sniper","Cobra Sniper","Eagle Eye Shot","Intermediate Sniper","Sharpshooter Sniper","Skilled Sniper"]],[100728838,0,"Bulletproof Armor","Бронезащита",["defense"],[],["May block part of incoming damage.","При получении урона с некоторой вероятностью блокирует его часть."],["Basic Tank","Blaze Tank","Death Tank","Destruction Tank","Hell Tank","Intermediate Tank","Strong Tank"]],[100728839,0,"Defensive Stance","Защитная стойка",["defense","buff"],[],["Every eight seconds, briefly reduces damage taken.","Каждые 8 секунд ненадолго снижает получаемый урон."],["Basic Shredder","Hell King","Intermediate Shredder","Strong Shredder","War Shredder","Wasteland King"]],[100728840,0,"Speed Racer","Гонщик",["buff"],[],["Raises attack speed at battle start.","Повышает скорость атаки в начале боя. Продолжительность в PvE отличается."],["Basic War Biker","Demon Raider","Intermediate War Biker","Skilled War Biker","Storm Raider","Swift Raider"]],[100728841,0,"Bomb Launcher","Бомбомёт",["bomb","damage"],[],["Throws several bombs after a series of attacks.","После определённого числа атак выпускает несколько бомб по противнику."],["Basic Cannon","Death Cannon","Doomsday Cannon","Flame Cannon","Intermediate Cannon","Strong Cannon","Uranium Cannon"]],[100728842,0,"Reflective Armor","Отражающая броня",["reflect","defense"],["reflect"],["May reflect part of incoming damage.","При получении урона с некоторой вероятностью отражает его часть."],["Armored Soldier","Heavy Armored Soldier","Ultima Armored Soldier","Ultimate Armored Soldier"]],[100728843,0,"Electromagnetic Conduction","Электромагнитная цепь",["damage"],["chain","rearRow"],["Fires chain lightning after several attacks, prioritizing the rear row.","После определённого числа атак бьёт цепной молнией, предпочитая задний ряд в радиусе. Несколько ударов могут попасть в одну цель."],["Havoc Breaker","Havoc Dominator","Havoc Storm Trooper","Storm Trooper","Superior Storm Trooper"]],[100728844,0,"Shield","Щит",["shield","defense"],["absorb"],["After several attacks, puts a damage-absorbing shield on an ally.","После определённого числа атак накладывает на союзника щит, поглощающий часть урона."],["Advanced Shielder","Immortal Shielder","Light Energy Shielder","Shielder","Supreme Shielder"]],[100728845,0,"Laser","Лазер",["laser","damage"],["laser"],["Fires a laser at up to three targets after a series of attacks.","После определённого числа атак выпускает лазер по максимум трём целям."],["EMP Cannon 1","Enhanced EMP Cannon","Supreme EMP Cannon","Ultima EMP Cannon"]],[269156354,1,"Machine Gun Tower","Пулемётная башня",["damage"],["oneTarget"],["Deals heavy damage to one target at long range.","Наносит большой урон одной цели с большой дистанции."],[]],[269221890,1,"Rocket Turret","Ракетная турель",["missile","damage","area"],["area"],["Fires rockets that damage targets in an area.","Выпускает ракеты, наносящие урон по площади."],[]],[269352962,1,"Laser Tower","Лазерная башня",["damage","laser","debuff"],["laser","oneTarget"],["Damages one target and increases its damage taken; the effect does not stack.","Наносит урон одной цели и увеличивает весь получаемый ею урон. Эффект не складывается."],[]],[100663338,2,"Machine Gun","Пулемёт",["damage"],["oneTarget"],["Fires a machine-gun burst at one target.","Обстреливает одну цель очередью из пулемёта."],["Machine Gun"]],[100663339,2,"Rocket Launch","Пуск ракет",["missile","damage","area"],["area"],["Fires several explosive rockets into the chosen area.","Выпускает несколько ракет в выбранную область, нанося взрывной урон."],["Rocket Turret"]],[100663340,2,"Lightning Orb","Шаровая молния",["damage"],[],["Hits enemies with energy orbs.","Поражает врага энергетическими шарами."],["High Energy Turret"]],[100663341,2,"Missile","Ракета",["missile","damage","area"],["area"],["Fires a missile with a wide blast radius.","Запускает ракету с широким радиусом взрыва."],["Bomb Launchpad"]]];
+ const observedTraits={
+  100859981:['absorb','troops'],
+  100859982:['aerialStrike','commander'],
+  100859984:['misfire','commander','twoSeconds','troops'],
+  100859986:['largest','commander','troops'],
+  100860007:['misfire','commander','twoSeconds','troops'],
+  100860013:['absorb','troops'],
+  100860014:['homing'],
+  101384194:['lightning','repeats'],
+  101384197:['repeats'],
+  101449730:['laser'],
+  101449731:['random'],
+  101449732:['summon','frontline','repeats','tenSeconds'],
+  101449736:['blocksSkills','repeats','tenSeconds'],
+  101449737:['blocksSkills'],
+  101449738:['laser','largest','repeats','tenSeconds','troops'],
+  101646340:['summon','reflect'],
+  101646341:['repeats','tenSeconds','troops'],
+  101646342:['blocksSkills','troops'],
+  101646343:['revive','aircraftTitan','once'],
+  101515273:['absorb','aircraftTitan','battleStart','tenSeconds'],
+  101515275:['absorb','troops','battleStart','tenSeconds'],
+  101515276:['antiShield','troops'],
+  101515279:['woundedCapacity'],
+  101515281:['resistsMisfire'],
+  84148234:['resistsMisfire'],
+  101711876:['largest','commander','troops','repeats','twoSeconds'],
+  101711877:['antiShield','commander','troops','repeats','tenSeconds'],
+  101711878:['aircraftTitan','battleStart','twentySeconds'],
+  69074950:['battleStart','twentySeconds','enemyDefense','troops']
+ };
+ const specialTraits={
+  'energy-shield':['absorb','aircraftTitan','battleStart','tenSeconds'],
+  psionic:['absorb','reflect','troops'],
+  bloodfeast:['absorb','troops'],
+  'blood-activation':['absorb','troops'],
+  'titan:0:6':['area','troops'],
+  'titan:0:12':['knockback'],
+  'titan:1:12':['summon','clone'],
+  'island:50397451':['absorb','troops','battleStart','tenSeconds'],
+  'island:50397457':['antiShield','troops'],
+  'island:50397469':['aerialStrike','troops','battleStart','twentySeconds'],
+  'island:50397452':['repeats','troops']
+ };
+ const observation={
+  chain:/цепн.{0,16}молни|chain lightning|relampago en cadena|连锁闪电|連鎖閃電/u,
+  rearRow:/задн.{0,12}(?:ряд|лини)|rear (?:row|line)|fila trasera|后排|後排/u,
+  lightning:/молни|lightning|relampago|闪电|閃電/u,
+  blocksSkills:/блокир.{0,25}навык|запрещ.{0,25}навык|не (?:может|могут) (?:использовать|применять) (?:свои )?навык|(?:prevent|stop|disable|block|silenc).{0,25}(?:skills?|abilit)|(?:impide|bloquea).{0,24}habilidad|无法施放技能|無法施放技能|技能.{0,5}使用不可|تعطيل المهارات/u,
+  misfire:/осечк|misfire|fallo de disparo|ladehemmung|啞火|哑火|不発|불발|niewypal|обычн.{0,12}атак.{0,30}не (?:работ|стрел)|(?:normal|basic) attacks? (?:stop|disabled|blocked)|bloquea ataques normales/u,
+  resistsMisfire:/(?:сопротив|защит|иммун|resist|immun|resisten|抗性).{0,25}(?:осечк|misfire|fallo de disparo|啞火|哑火)|(?:осечк|misfire|fallo de disparo|哑火).{0,12}(?:resist|анти|сопротив|抗性)/u,
+  largest:/сам(?:ы[ий]|ому|ого|о[ий]) (?:больш|крупн|многочислен)|наибольш.{0,20}(?:числ|колич)|most (?:troops|units)|largest (?:troop|group|stack|unit)|(?:mas|mayor numero de) tropas|部隊數量最多|部队数量最多/u,
+  homing:/самонавод|наведени|homing|autoguiad|teleguiad|追蹤飛彈|追踪导弹/u,
+  random:/случа[ий]н.{0,16}(?:цел|отряд)|random (?:target|unit|troop)|objetiv.{0,14}aleatori|随机目标|隨機目標/u,
+  frontline:/передн.{0,10}(?:ряд|лини)|на передов|front ?(?:line|row)|primera (?:fila|linea)|前排/u,
+  reflect:/отраж.{0,15}урон|reflect.{0,16}damage|reflej.{0,18}dano|反弹伤害|反彈傷害/u,
+  battleStart:/в (?:самом )?начале боя|с начала боя|перв.{0,17}(?:секунд|\bс\b)|battle start|start of (?:the )?battle|first \d+ (?:s|seconds)|al (?:iniciar|comenzar) (?:la )?batalla|primeros? \d+ segundos|战斗开始|戰鬥開始/u,
+  repeats:/кажд.{0,10}(?:\b\d+\b|секунд)|every \d+|cada \d+|每\s*\d+/u,
+  twoSeconds:/\b2 (?:с|сек(?:унд[а-я]*)?|s|seconds?|segundos?)(?: |$)|2\s*秒/u,
+  tenSeconds:/\b10 (?:с|сек(?:унд[а-я]*)?|s|seconds?|segundos?)(?: |$)|10\s*秒/u,
+  twentySeconds:/\b20 (?:с|сек(?:унд[а-я]*)?|s|seconds?|segundos?)(?: |$)|20\s*秒/u,
+  once:/один раз за бой|раз за битву|once per battle|una vez por batalla|每場戰鬥一次|每场战斗一次/u,
+  area:/по области|внутри зоны|в радиусе|area of effect|area around|en el area|范围内|範圍內/u,
+  enemyDefense:/сниж.{0,20}защит.{0,20}(?:враг|противник)|reduc.{0,15}(?:enemy.{0,14}defen|defensa enemiga)|降低敌军防御|降低敵軍防禦/u,
+  woundedCapacity:/вместимост.{0,25}ранен|лимит.{0,20}ранен|wounded (?:cap|capacity|limit)|capacidad de heridos|伤兵容量|傷兵容量/u
+ };
+ let lastObservationQuery='',lastObservations=[];
+ function observations(q){
+  if(q===lastObservationQuery)return lastObservations;
+  lastObservationQuery=q;
+  lastObservations=Object.keys(observation).filter(key=>observation[key].test(q));
+  if(lastObservations.includes('resistsMisfire'))lastObservations=lastObservations.filter(x=>x!=='misfire');
+  return lastObservations;
+ }
+ const exclusiveObservation=['chain','rearRow','resistsMisfire','misfire','blocksSkills','largest','homing','random','frontline','reflect','enemyDefense','woundedCapacity','once','area'];
+ function evidenceRank(q,entry,baseline){
+  if(!entry||(!entry.tags?.length&&!idFor(entry)&&!entry.effectKey))return baseline;
+  const seen=observations(q), gates=seen.filter(x=>exclusiveObservation.includes(x));
+  if(!seen.length)return baseline;
+  const id=idFor(entry), talent=entry.option?.titanTalent;
+  const traits=entry.traits||observedTraits[entry.skill]||specialTraits[id]||specialTraits[entry.effectKey]||(talent?specialTraits['titan:'+talent.join(':')]:null)||[];
+  const found=seen.filter(x=>traits.includes(x));
+  const matchedGate=gates.filter(x=>traits.includes(x));
+  const noGate=gates.length&&!matchedGate.length;
+  if(noGate)return 0;
+  if(gates.includes('chain')&&!traits.includes('chain'))return 0;
+  if(!found.length)return baseline;
+  const precise=matchedGate.length>0||found.length>=2&&Boolean(baseline);
+  if(!precise&&!baseline)return 0;
+  return Math.max(baseline,(precise?123:82)+found.length*7+Math.min(3,matchedGate.length)*5);
+ }
+ function scoreBase(query,entry){
   const q=cleanWords(query), id=idFor(entry), generic=bulkScore(q,entry);
   const intent=visualIntent(q);
   if(intent==='golem')return entry?.skill===101449732?144:entry?.skill===101646340?132:0;
@@ -274,6 +403,13 @@ const AOZEffectSearch=(()=>{
   if(id==='emily'&&/эмили|emily/.test(q))return 120;
   return officerQuery.test(q)&&id!=='psionic'?89:60;
  }
+ function score(query,entry){
+  const q=cleanWords(query);
+  const base=scoreBase(q,entry);
+  const intent=visualIntent(q);
+  if(intent&&intent!=='purple')return base;
+  return evidenceRank(q,entry,base);
+ }
  function describe(entry,lang,query){
   if(!score(query,entry))return '';
   const id=idFor(entry), words=localized[lang]||localized.en,w=secondary[lang]||secondary.en,q=cleanWords(query);
@@ -289,6 +425,6 @@ const AOZEffectSearch=(()=>{
   if(id.includes('missile')||id==='plane-bomb')return w[6];
   return w[4]+' · '+w[2];
  }
- return Object.freeze({score,describe,additional,decorate,appearanceNotice,visualQueries:l=>(playerTerms[l]||playerTerms.en).slice(0,3),queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
+ return Object.freeze({score,describe,additional,decorate,appearanceNotice,referenceGroup,visualQueries:l=>(playerTerms[l]||playerTerms.en).slice(0,3),queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
 })();
 if(typeof module!=='undefined')module.exports=AOZEffectSearch;

@@ -70,3 +70,19 @@ for(const l of langs){
 assert.equal(e.appearanceNotice('осечка','ru',descriptive),'');
 assert(e.appearanceNotice('escudo morado','es',[entry]).includes('Posibles fuentes'));
 console.log('20 visual-query locales: golem, Winter Queen, misfire, and caveat');
+
+const audited=e.additional('ru',{sources:true,roster:[[218103812,100859984],[218103850,100860007],[218103841,100859986]],officer:(n,id)=>String(id),
+ gear:[[68681756,101515279],[68681741,101515273]],equipment:n=>String(n),awakening:(i,w)=>w+':'+i});
+const aircraft=e.decorate([101449736,101449731,101449738].map(id=>({k:'plane',option:{adapter:true,id,mode:2}})));
+const pick=id=>[...audited,...aircraft].find(row=>row.skill===id);
+assert.equal(audited.filter(x=>x.k==='combatRef').length,19);
+assert.equal(audited.filter(x=>x.option.titanAwakening).length,6);
+assert(e.score('ракета бьет самый многочисленный отряд',pick(100859986))>130);
+assert.equal(e.score('ракета бьет самый многочисленный отряд',pick(101449731)),0);
+assert(e.score('блокирует применение навыков',pick(101449736))>130);
+assert.equal(e.score('блокирует применение навыков',pick(100859984)),0);
+assert(e.score('ракета по случайным целям',pick(101449731))>130);
+assert(e.score('увеличивает вместимость раненых',pick(101515279))>130);
+assert(e.score('цепная молния по задней линии',pick(100728843))>130);
+assert.equal(e.score('цепная молния по задней линии',pick(101449738)),0);
+console.log('Compound descriptions and separation of effects from shared animation terms passed');
