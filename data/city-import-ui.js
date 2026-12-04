@@ -6,8 +6,7 @@ const CityImportUI = (() => {
     const statName = stat => display?.stats[stat.id] || stat.labels[lang] || stat.labels.en;
     const sectionName = (key, names) => display?.sections[key] || names[lang] || names.en;
     const section = node('section', 'cpSmart');
-    const actions = node('div', 'cpActions'), file = node('input'), video = node('input');
-    const vw = previewCopy?.video || cityVideoWords[lang];
+    const actions = node('div', 'cpActions'), file = node('input');
     const status = node('p', 'cpHint cpSmartStatus'), output = node('div', 'cpSmartOutput');
     let controller, reviewing = false;
     const text = (key, args = {}) => w[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
@@ -18,15 +17,9 @@ const CityImportUI = (() => {
     const choose = button(w.choose, () => file.click());
     choose.dataset.cityOcrChoose = '';
     choose.classList.add('cpSmartPrimary');
-    video.type = 'file'; video.accept = 'video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm'; video.hidden = true;
-    video.dataset.cityVideo = '';
-    const chooseVideo = button(vw.choose, () => video.click());
-    chooseVideo.dataset.cityVideoChoose = '';
-    actions.append(choose, chooseVideo);
-    section.append(node('h3', '', w.title), node('p', 'cpHint', w.hint),
-      node('p', 'cpHint', vw.hint), node('p', 'cpHint cpVideoBetaHint', vw.arabicBetaHint), file, video, actions, status, output);
-    function setDisabled(disabled) { choose.disabled = chooseVideo.disabled = disabled; }
-    const videoText = (key, args = {}) => vw[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
+    actions.append(choose);
+    section.append(node('h3', '', w.title), node('p', 'cpHint', w.hint), file, actions, status, output);
+    function setDisabled(disabled) { choose.disabled = disabled; }
     function stop() { controller?.abort(); controller = null; }
     function restore() {
       stop(); reviewing = false; output.replaceChildren();
@@ -69,22 +62,12 @@ const CityImportUI = (() => {
     function preview(result) {
       if (result.rows.length) { reviewing = true; output.replaceChildren(); }
       else restore();
-      const isVideo = Boolean(result.video);
       const sources = [...new Set(result.observations.filter(Boolean).map(image => image.lang))];
-      const arabicVideoBeta = isVideo && sources.includes('ar');
-      const validRows = result.rows.filter(row => isVideo ? CitySmartImport.completeEntry(row.readings[0]?.entry) : row.readings.some(reading => reading.entry));
+      const validRows = result.rows.filter(row => row.readings.some(reading => reading.entry));
       const certainCount = validRows.length;
       say('counts', {n: fmt(certainCount)});
-      if (result.rejected.length) output.append(node('p', 'warn', isVideo ? videoText('ignored', {n: fmt(result.rejected.length)}) : text('ignored', {n: fmt(result.rejected.length)})));
-      if (isVideo) {
-        if (arabicVideoBeta) {
-          const warning = node('p', 'warn cpVideoBetaReview', vw.arabicBetaReview);
-          warning.dataset.cityArabicBeta = '';
-          output.append(warning);
-        }
-        if (result.video.missingIds.length) output.append(node('p', 'warn', videoText('missing', {n: fmt(result.video.missingIds.length)})));
-        if (result.video.truncated || result.retryError) output.append(node('p', 'warn', vw.partial));
-      } else if (result.observations.some(image => image?.unmatched)) output.append(node('p', 'warn', w.partial));
+      if (result.rejected.length) output.append(node('p', 'warn', text('ignored', {n: fmt(result.rejected.length)})));
+      if (result.observations.some(image => image?.unmatched)) output.append(node('p', 'warn', w.partial));
       if (!result.rows.length) return;
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
@@ -119,11 +102,11 @@ const CityImportUI = (() => {
         group.append(node('summary', '', sectionName(key, names) + ' · ' + fmt(rows.length)));
         for (const row of rows) {
           const {stat, conflict} = row, reading = row.readings[0];
-          const review = row.review || arabicVideoBeta;
+          const review = row.review;
           const box = node('fieldset', review ? 'cpSmartRow cpSmartReviewRow' : 'cpSmartRow');
           box.dataset.cityOcrStat = stat.id;
           const legend = node('legend', '', statName(stat)); box.append(legend);
-          if (review) box.append(node('p', 'warn', conflict ? (isVideo ? vw.conflict : w.conflict) : reading.entry ? w.review : w.noValue));
+          if (review) box.append(node('p', 'warn', conflict ? w.conflict : reading.entry ? w.review : w.noValue));
           const include = node('input');
           include.type = 'checkbox';
           include.checked = !review;
@@ -154,7 +137,7 @@ const CityImportUI = (() => {
           check.append(include, node('span', '', w.check)); box.append(check);
           const value = () => {
           const entry = CitySmartImport.readValue(input.value, stat.unit, lang)?.entry || null;
-          return isVideo && !CitySmartImport.completeEntry(entry) ? null : entry;
+          return entry;
         };
           function validate() {
             input.setAttribute('aria-invalid', String((include.checked || input.value !== '') && !value()));
@@ -168,40 +151,28 @@ const CityImportUI = (() => {
         form.append(group);
       }
       const buttons = node('div', 'cpActions');
-      const cancel = button(w.cancel, () => { restore(); say(); (isVideo ? chooseVideo : choose).focus(); });
+      const cancel = button(w.cancel, () => { restore(); say(); choose.focus(); });
       buttons.append(confirm, cancel);
       form.append(buttons);
       output.append(form);
       update();
     }
-    async function importSelection(input, isVideo) {
+    async function importSelection(input) {
       const selected = [...input.files]; input.value = '';
       if (!selected.length || !canWrite() || choose.disabled) return;
       stop(); reviewing = false; output.replaceChildren();
       const {files, fileBytes, batchBytes} = CityImportOCR.limits;
-      const invalid = isVideo
-        ? selected.length !== 1 || !selected[0].size || selected[0].size > CityVideoImport.limits.bytes
-        : selected.length > files || selected.some(item => item.size > fileBytes) ||
+      const invalid = selected.length > files || selected.some(item => item.size > fileBytes) ||
           selected.reduce((total, item) => total + item.size, 0) > batchBytes;
-      if (invalid) { restore(); if (isVideo) status.textContent = vw.size; else say('size'); return; }
+      if (invalid) { restore(); say('size'); return; }
       const run = new AbortController();
       controller = run;
       setDisabled(true);
       const progress = node('progress');
-      progress.max = selected.length; progress.value = 0; progress.setAttribute('aria-label', isVideo ? vw.choose : w.title);
-      output.append(progress, button(w.cancel, () => { restore(); say(); (isVideo ? chooseVideo : choose).focus(); }));
-      if (isVideo) status.textContent = vw.start;
+      progress.max = selected.length; progress.value = 0; progress.setAttribute('aria-label', w.title);
+      output.append(progress, button(w.cancel, () => { restore(); say(); choose.focus(); }));
       try {
-        const result = isVideo ? await CityVideoImport.importDetails(selected[0], {
-          preferred: lang, game, signal: run.signal,
-          // Keep the UI serial until real-device memory and responsiveness are verified.
-          parallelWorkers: 1,
-          onProgress({phase, done, total}) {
-            if (controller !== run) return;
-            progress.max = Math.max(1, total); progress.value = Math.min(done, total);
-            status.textContent = videoText(phase === 'ocr' ? 'reading' : 'extracting', {done: fmt(Math.min(done, total)), total: fmt(total)});
-          }
-        }) : await CityImportOCR.scan(selected, {preferred: lang, game, signal: run.signal,
+        const result = await CityImportOCR.scan(selected, {preferred: lang, game, signal: run.signal,
           onProgress(i, n) {
             if (controller !== run) return;
             progress.value = i;
@@ -211,15 +182,13 @@ const CityImportUI = (() => {
       } catch (error) {
         if (controller === run) {
           restore();
-          if (isVideo) status.textContent = ['video-size', 'video-duration', 'video-dimensions'].includes(error?.message) ? vw.size : vw.failed;
-          else say('failed');
+          say('failed');
         }
       } finally {
         if (controller === run) { controller = null; setDisabled(!canWrite()); }
       }
     }
-    file.onchange = () => importSelection(file, false);
-    video.onchange = () => importSelection(video, true);
+    file.onchange = () => importSelection(file);
     restore();
     return {element: section, stop, hasDraft: () => reviewing || Boolean(controller),
       cancel() { if (controller) { restore(); say(); } }};

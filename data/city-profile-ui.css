@@ -67,3 +67,6 @@
 .at-nav .cityBetaNav>.cityBetaBadge{position:absolute;inset-block-start:0;inset-inline-end:1px;padding:1px 2px;font-size:8px;line-height:1;z-index:1}
 #hubCity .cpVideoBetaHint{color:#e5c893;overflow-wrap:anywhere}
 #hubCity .cpVideoBetaReview{border-inline-start:3px solid #bc934e;padding-inline-start:8px;overflow-wrap:anywhere}
+
+/* No video beta badge while the video importer is unavailable. */
+.cityBetaBadge { display: none !important; }
