@@ -71,6 +71,71 @@ const AOZEffectSearch=(()=>{
 
  const looksPurple=q=>visual.test(q)||purplePhrases.some(phrase=>q.includes(phrase));
  const hasShield=q=>shield.test(q)||translated.shield.has(q)||purplePhrases.some(phrase=>q.includes(phrase));
+ const playerTerms={
+ ru:['механические тараканы','летающая женщина','перечеркнутый пистолет','Возможные источники. Механика подтверждена, внешний вид нет.','Лучшая королева холода','Осечка: обычные атаки не работают, навыки работают.'],
+ en:['mechanical cockroaches','flying woman','crossed out pistol','Possible sources. The effects are verified, but their appearance is not.','Ultimate-Winter Queen','Misfire: normal attacks are disabled; skills still work.'],
+ es:['cucarachas mecánicas','mujer voladora','pistola tachada','Posibles fuentes. El efecto está confirmado, pero no su aspecto.','Reina del Invierno Suprema','Fallo de disparo: bloquea ataques normales, no habilidades.'],
+ vi:['gián máy','người phụ nữ bay','súng lục bị gạch','Nguồn có thể gây hiệu ứng. Cơ chế đã xác nhận, hình ảnh thì chưa.','Nữ hoàng Mùa đông tối thượng','Trục trặc: không thể tấn công thường nhưng vẫn dùng được kỹ năng.'],
+ ar:['صراصير آلية','امرأة طائرة','مسدس مشطوب','مصادر محتملة. التأثير مؤكد، لكن مظهره غير مؤكد.','ملكة الشتاء العظمى','تعطل الإطلاق: تتوقف الهجمات العادية وتظل المهارات متاحة.'],
+ zh:['機械蟑螂','飛行女子','劃掉的手槍','可能來源。效果已確認，但外觀尚未確認。','終極冰雪女王','啞火：無法普攻，但仍可施放技能。'],
+ 'zh-hans':['机械蟑螂','飞行女子','划掉的手枪','可能来源。效果已确认，但外观尚未确认。','终极冰雪女王','哑火：无法普攻，但仍可释放技能。'],
+ hr:['mehanički žohari','leteća žena','prekriženi pištolj','Mogući izvori. Učinak je potvrđen, ali izgled nije.','Vrhovna Zimska kraljica','Zatajenje: zaustavlja obične napade, a vještine i dalje rade.'],
+ it:['scarafaggi meccanici','donna volante','pistola barrata','Possibili fonti. L’effetto è confermato, l’aspetto no.','Regina dell’Inverno Suprema','Inceppamento: blocca gli attacchi normali, non le abilità.'],
+ pt:['baratas mecânicas','mulher voadora','pistola riscada','Fontes possíveis. O efeito foi confirmado, mas a aparência não.','Rainha do Inverno Suprema','Falha de disparo: impede ataques normais, mas não habilidades.'],
+ de:['mechanische Kakerlaken','fliegende Frau','durchgestrichene Pistole','Mögliche Quellen. Die Wirkung ist bestätigt, das Aussehen nicht.','Ultimative Winterkönigin','Ladehemmung: Normale Angriffe fallen aus, Fähigkeiten bleiben verfügbar.'],
+ nl:['mechanische kakkerlakken','vliegende vrouw','doorgestreept pistool','Mogelijke bronnen. De werking is bevestigd, het uiterlijk niet.','Ultieme Winterkoningin','Hapering: gewone aanvallen werken niet, vaardigheden wel.'],
+ fr:['cafards mécaniques','femme volante','pistolet barré','Sources possibles. L’effet est confirmé, mais pas son apparence.','Reine de l’hiver ultime','Raté de tir : les attaques normales sont bloquées, pas les compétences.'],
+ ja:['機械ゴキブリ','空飛ぶ女性','斜線の入ったピストル','考えられる発生源です。効果は確認済みですが、見た目は未確認です。','究極の冬の女王','不発：通常攻撃はできませんが、スキルは使えます。'],
+ ko:['기계 바퀴벌레','날아다니는 여자','빗금 친 권총','가능한 출처입니다. 효과는 확인됐지만 외형은 확인되지 않았습니다.','궁극의 겨울 여왕','불발: 일반 공격은 막히지만 스킬은 사용할 수 있습니다.'],
+ th:['แมลงสาบจักรกล','ผู้หญิงบินได้','ปืนพกถูกขีดฆ่า','แหล่งที่เป็นไปได้ ยืนยันผลแล้ว แต่ยังไม่ยืนยันรูปลักษณ์','ราชินีเหมันต์ขั้นสูงสุด','ปืนขัดข้อง: โจมตีปกติไม่ได้ แต่ยังใช้สกิลได้'],
+ tr:['mekanik hamamböcekleri','uçan kadın','üstü çizili tabanca','Olası kaynaklar. Etki doğrulandı, görünümü doğrulanmadı.','Nihai Kış Kraliçesi','Ateşleme arızası: Normal saldırıları engeller, becerileri engellemez.'],
+ pl:['mechaniczne karaluchy','latająca kobieta','przekreślony pistolet','Możliwe źródła. Efekt potwierdzono, ale nie jego wygląd.','Najwyższa Królowa Zimy','Niewypał: blokuje zwykłe ataki, ale nie umiejętności.'],
+ ms:['lipas mekanikal','wanita terbang','pistol dipangkah','Sumber yang mungkin. Kesan disahkan, tetapi rupanya belum.','Ratu Musim Sejuk Terunggul','Salah tembak: serangan biasa disekat, tetapi kemahiran masih boleh digunakan.'],
+ id:['kecoak mekanis','wanita terbang','pistol dicoret','Kemungkinan sumber. Efeknya terkonfirmasi, tetapi tampilannya belum.','Ratu Musim Dingin Tertinggi','Gagal tembak: serangan biasa terblokir, tetapi kemampuan masih bisa digunakan.']
+ };
+ const winterPicker={"ru":"Лучшая королева холода","zh-hans":"终极·寒冬女王","tr":"Ultimate-Winter Kraliçesi","th":"สุดยอดราชินีเหมันต์","pl":"Ostateczna-Zimowa Królowa","nl":"Ultieme winterse koningin","ms":"Ratu Musim Sejuk","ko":"궁극의 겨울 여왕","ja":"究極・冬の女王","id":"Ratu Musim Dingin Utama","fr":"Reine d'hiver ultime","de":"Ultimative Winterkönigin"};
+ const winterDetails={
+ ru:'С 1-го уровня: −5% защиты вражеских войск в первые 20 с.',
+ en:'From level 1: enemy troop defense −5% in the first 20 s.',
+ es:'Desde el nivel 1: −5% de defensa enemiga durante los primeros 20 s.',
+ vi:'Từ cấp 1: giảm 5% phòng thủ địch trong 20 giây đầu.',
+ ar:'من المستوى 1: ينخفض دفاع قوات العدو 5% خلال أول 20 ثانية.',
+ zh:'等級 1 起：開戰後前 20 秒，敵軍防禦降低 5%。',
+ 'zh-hans':'等级 1 起：开战后前 20 秒，敌军防御降低 5%。',
+ hr:'Od 1. razine: obrana neprijateljskih postrojbi −5% prvih 20 s.',
+ it:'Dal livello 1: −5% alla difesa nemica per i primi 20 s.',
+ pt:'A partir do nível 1: −5% de defesa inimiga nos primeiros 20 s.',
+ de:'Ab Stufe 1: −5 % gegnerische Truppenverteidigung in den ersten 20 s.',
+ nl:'Vanaf niveau 1: −5% verdediging voor vijandelijke troepen in de eerste 20 s.',
+ fr:'Dès le niveau 1 : −5 % de défense des troupes ennemies pendant les 20 premières secondes.',
+ ja:'レベル1から：開戦後20秒間、敵部隊の防御力−5%。',
+ ko:'레벨 1부터: 전투 시작 후 20초 동안 적군 방어력 −5%.',
+ th:'ตั้งแต่เลเวล 1: พลังป้องกันของทหารศัตรู −5% ใน 20 วินาทีแรก',
+ tr:'1. seviyeden itibaren: İlk 20 sn düşman birliklerinin savunması −%5.',
+ pl:'Od poziomu 1: −5% obrony wojsk wroga przez pierwsze 20 s.',
+ ms:'Dari tahap 1: pertahanan tentera musuh −5% dalam 20 saat pertama.',
+ id:'Mulai level 1: pertahanan pasukan musuh −5% selama 20 detik pertama.'
+ };
+ const playerHints=Object.values(playerTerms).map(row=>row.slice(0,3).map(cleanWords));
+ function visualIntent(q){
+  const i=[0,1,2].find(i=>playerHints.some(row=>q.includes(row[i])));
+  if(i!==undefined)return ['golem','winter','misfire'][i];
+  if(/таракан|mechanical bugs?|cucarach|cafard|scarafagg|kakerlak|karaluch/u.test(q))return 'golem';
+  if(/морозн.{0,8}королев|зимн.{0,8}королев|ледян.{0,8}королев|королев.{0,9}холода|winter queen|frost queen|snow queen|reina del (?:invierno|hielo)|冰雪女王/u.test(q)&&!hasShield(q))return 'winter';
+  if(/(?:зачеркнут|перечеркнут|перечеркнута|зачеркнута).{0,18}(?:пистолет|ружье|оружие)|(?:пистолет|ружье).{0,18}(?:перечеркнут|зачеркнут)|crossed.{0,10}(?:gun|pistol)|pistola tachada/u.test(q))return 'misfire';
+  if(hasShield(q)&&looksPurple(q)&&!other.test(q))return 'purple';
+  return '';
+ }
+ const definiteMisfire=q=>/осечк|misfire|fallo de disparo|ladehemmung|啞火|哑火|不発|불발|niewypal/u.test(q)&&!/сопротив|resist|устойчив|immun/u.test(q);
+ function appearanceNotice(query,lang,entries){
+  const intent=visualIntent(cleanWords(query));
+  if(!intent||!entries.some(e=>{
+   const id=idFor(e);
+   return intent==='purple'?['energy-shield','force-field'].includes(id):intent==='golem'?[101449732,101646340].includes(e.skill):
+    intent==='misfire'?[100859984,100860007].includes(e.skill):id==='winter-queen';
+  }))return '';
+  return (playerTerms[lang]||playerTerms.en)[3];
+ }
  const skillTags={};
  const tag=(keys,tags)=>{for(const k of keys.split(' '))skillTags[k]=tags.split(' ')};
  tag('84082690 84148229 84148235 84148237 100859976 100860000 101515271 101515272 101515274 101515277 101515280 101515281 84148234 84148236','defense');
@@ -166,6 +231,7 @@ const AOZEffectSearch=(()=>{
     a.push({k:'artifacts',title:artifactLabels[i],extra:artifactNames.ru[i]+' '+artifactNames.en[i],tags,option:{adapter:true,id}});
    }
   }
+  if(titles.sources)a.push({k:'decorations',effectId:'winter-queen',title:winterPicker[lang]||(playerTerms[lang]||playerTerms.en)[4],extra:'Ultimate-Winter Queen Лучшая королева холода Frost Nova',tags:['debuff','damage'],option:{adapter:true,id:69074950,mode:winterPicker[lang]||playerTerms.en[4]}});
   return a;
  }
  const shield=/щит|купол|shield|escudo|bouclier|schild|scudo|stit\b|khien|perisai|kalkan|tarcza|درع|حاجز|護盾|护盾|シールド|保護膜|보호막|방어막|โล่/u;
@@ -182,6 +248,14 @@ const AOZEffectSearch=(()=>{
  const officerQuery=/офицер|officer|oficial|ufficial|offizier/u;
  function score(query,entry){
   const q=cleanWords(query), id=idFor(entry), generic=bulkScore(q,entry);
+  const intent=visualIntent(q);
+  if(intent==='golem')return entry?.skill===101449732?144:entry?.skill===101646340?132:0;
+  if(intent==='winter'){
+   if(/остров|island|isla|島|岛/u.test(q)&&!playerHints.some(row=>q.includes(row[1])))return entry?.k==='island'&&entry?.option?.id===402653280?143:0;
+   return id==='winter-queen'?143:0;
+  }
+  if(intent==='misfire'||definiteMisfire(q))return entry?.skill===100859984?143:entry?.skill===100860007?142:0;
+
   if(hasCategory('antiShield',q)||translated.gold.has(q))return generic;
   if(!id||isCatalog(q))return generic||((id&&isCatalog(q))?105:0);
   if(id==='plane-missile')return hasCategory('missile',q)?(officerQuery.test(q)?0:techContext.test(q)?118:100):generic;
@@ -203,6 +277,8 @@ const AOZEffectSearch=(()=>{
  function describe(entry,lang,query){
   if(!score(query,entry))return '';
   const id=idFor(entry), words=localized[lang]||localized.en,w=secondary[lang]||secondary.en,q=cleanWords(query);
+  if([100859984,100860007].includes(entry?.skill)&&(visualIntent(q)==='misfire'||definiteMisfire(q)))return (playerTerms[lang]||playerTerms.en)[5];
+  if(id==='winter-queen')return winterDetails[lang]||winterDetails.en;
   if(!id)return '';
   const warning=looksPurple(q)?' · '+words[1]:'';
   if(id==='energy-shield')return words[0]+warning;
@@ -213,6 +289,6 @@ const AOZEffectSearch=(()=>{
   if(id.includes('missile')||id==='plane-bomb')return w[6];
   return w[4]+' · '+w[2];
  }
- return Object.freeze({score,describe,additional,decorate,queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
+ return Object.freeze({score,describe,additional,decorate,appearanceNotice,visualQueries:l=>(playerTerms[l]||playerTerms.en).slice(0,3),queries:lang=>Object.freeze([...(keywords[lang]||keywords.en).split('|'),purple[lang]||purple.en,(clonePhrases[lang]||clonePhrases.en)[0]])});
 })();
 if(typeof module!=='undefined')module.exports=AOZEffectSearch;

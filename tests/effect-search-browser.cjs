@@ -64,6 +64,22 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert.equal(await page.locator('#tWho').inputValue(),'0');
  assert(await page.locator('#etPanel [data-talent-index="6"]').evaluate(x=>x.open));
  const knock=await find('отбрасывание',/Фонтан энергии/);assert(await knock.isVisible());
+ await input.fill('какие механические тараканы появляются в бою');
+ assert(await page.locator('.at-effect-notice').isVisible());
+ assert.match(await result.first().innerText(),/Механический голем/i);
+ await result.first().tap();
+ assert.equal(await page.locator('#hubPlane .epJump select').inputValue(),'101449732');
+ await input.fill('летающая женщина морозная королева');
+ assert(await page.locator('.at-effect-notice').isVisible());
+ assert.match(await result.first().innerText(),/Лучшая королева холода/i);
+ await result.first().tap();
+ const queen=page.frameLocator('#hub-decorations iframe');
+ await queen.locator('#scope .picker button[aria-current="true"]').filter({hasText:'Лучшая королева холода'}).waitFor();
+ await input.fill('значок перечёркнутого пистолета');
+ assert(await page.locator('.at-effect-notice').isVisible());
+ assert.match(await result.first().innerText(),/Осечка.*обычные атаки/s);
+ assert.equal(await result.locator('.at-effect-description').count(),2);
+
  await input.fill('на поле боя появляется копия императрицы');await submit.tap();
  assert.match(await result.first().textContent(),/Деление/);
  await result.first().tap();

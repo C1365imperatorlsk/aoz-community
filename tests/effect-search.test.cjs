@@ -56,3 +56,17 @@ assert.equal(e.score('щит города',forceField),0);
 assert.equal(e.score('щит',meta[3]),0);
 assert(sections.some(x=>x.k==='artifacts'&&e.score('ракета',x)>0));
 console.log('All 20 languages: catalogue, shield, missile, revival and Gold Bomb aliases passed');
+
+const descriptive=e.additional('ru',{sources:true,roster:[[218103812,100859984],[218103850,100860007]],officer:(_,n)=>String(n)});
+const caseMeta=e.decorate([{k:'plane',title:'Mechanical Golem',option:{id:101449732,mode:2}},{k:'plane',title:'EMP Disruptor',option:{id:101449736,mode:2}}]);
+for(const l of langs){
+ const [bugs,queen,pistol]=e.visualQueries(l);
+ assert(e.score(bugs,caseMeta[0])>140,l+' summon');
+ assert.equal(e.score(pistol,caseMeta[1]),0,l+' disrupter is not misfire');
+ assert(e.score(queen,descriptive.find(x=>x.k==='decorations'))>140,l+' queen');
+ assert.equal(descriptive.filter(x=>e.score(pistol,x)>130).length,2,l+' two causes');
+ assert(e.appearanceNotice(pistol,l,descriptive).length>8,l+' warning');
+}
+assert.equal(e.appearanceNotice('осечка','ru',descriptive),'');
+assert(e.appearanceNotice('escudo morado','es',[entry]).includes('Posibles fuentes'));
+console.log('20 visual-query locales: golem, Winter Queen, misfire, and caveat');
