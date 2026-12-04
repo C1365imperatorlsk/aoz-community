@@ -82,21 +82,21 @@ const HubSyncClient = ((HubSyncState) => {
         return account;
       });
     }
-    function migrate(readLegacy){
+    function migrate(readLegacy,{accountScoped=false}={}){
       return serialize(async()=>{
         const id=identity(), key=accountStore(id,'claimed');
         if(storage.getItem(key)!==null)return false;
         const owner=storage.getItem('aozHubCloud_v1:legacy-owner');
-        if(owner!==null&&owner!==id)throw Error('legacy-owned-by-other-account');
+        if(!accountScoped&&owner!==null&&owner!==id)throw Error('legacy-owned-by-other-account');
         const known=readLocal(), source=HubSyncState.snapshot(readLegacy);
         // Record ownership before recording values; a retry for the same account is safe.
-        storage.setItem('aozHubCloud_v1:legacy-owner',id);
+        if(!accountScoped)storage.setItem('aozHubCloud_v1:legacy-owner',id);
         for(const [k,value] of Object.entries(source))if(!own(known,k))scoped.setItem(k,value);
         storage.setItem(key,'1');
         return true;
       });
     }
-    function sync({allowUpload=false,pick={},recreate=false}={}){
+    function sync({allowUpload=false,pick={},recreate=false,create=false}={}){
       return serialize(async()=>{
         const id=identity(), local=readLocal(), base=journal(id);
         const fetched=await call('read');
@@ -115,7 +115,7 @@ const HubSyncClient = ((HubSyncState) => {
         const values=HubSyncState.validate(merged);
         if(!values)throw Error('settings-too-large');
         let next=remote;
-        if(!same(values,current)||recreate){
+        if(!same(values,current)||recreate||(create&&!remote)){
           if(!allowUpload)return {status:'upload-needed',changed:[]};
           const sent=await call('write',{expectedRevision:remote?.revision??null,mutationId:uuid(),data:values});
           if(sent.status==='conflict')return {status:'retry',changed:[]};
