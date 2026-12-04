@@ -32,8 +32,9 @@ it:["🎁 Nuovo codice regalo!","Versione del gioco:","Riscatta il codice nel gi
 pt:["🎁 Novo código de presente!","Versão do jogo:","Resgate o código no jogo.","Copiar código","Configurações de notificações"]};
 const categories:Record<string,string>={v3:"China V3",v1:"China V1",global:"Global"};
 const fields:Record<string,string>={v3:"v3",v1:"v1",global:"global_codes"};
+const openHub:Record<string,string>={"ru":"Открыть HUB","en":"Open HUB","es":"Abrir HUB","vi":"Mở HUB","ar":"فتح HUB","zh":"開啟 HUB","hr":"Otvori HUB","it":"Apri HUB","pt":"Abrir HUB"};
 const optoutLabels:Record<string,string> = {ru:"Отписаться",en:"Unsubscribe",es:"Cancelar suscripción",vi:"Hủy đăng ký",ar:"إلغاء الاشتراك",zh:"取消訂閱",hr:"Otkaži pretplatu",it:"Annulla iscrizione",pt:"Cancelar inscrição"};
-function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:m[4],url:"https://t.me/AOZV3CommunityBot?startapp=notifications"}],[{text:optoutLabels[language]||optoutLabels.en,url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+category}]]}}}
+function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:openHub[language]||openHub.en,url:"https://t.me/AOZV3CommunityBot?startapp"}],[{text:optoutLabels[language]||optoutLabels.en,url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+category}]]}}}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
  if(req.method!=="POST"||req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
@@ -156,7 +157,6 @@ Deno.serve(async(req:Request)=>{
    if(!owner)return reply({ok:false,error:"owner_only"},403);
    const newsFields:Record<string,string>={...fields,hub:"news"};
    const categoriesWithHub:Record<string,string>={...categories,hub:"AOZ Community Hub"};
-   const openHub:Record<string,string>={"ru":"Открыть HUB","en":"Open HUB","es":"Abrir HUB","vi":"Mở HUB","ar":"فتح HUB","zh":"開啟 HUB","hr":"Otvori HUB","it":"Apri HUB","pt":"Abrir HUB"};
    const optOut:Record<string,string>={ru:"Отписаться",en:"Unsubscribe",es:"Cancelar suscripción",vi:"Hủy đăng ký",ar:"إلغاء الاشتراك",zh:"取消訂閱",hr:"Otkaži pretplatu",it:"Annulla iscrizione",pt:"Cancelar inscrição"};
    const newsHistory=()=>rpc("aoz_news_history",{p_actor:id});
    if(b.action==="news_history")return reply({ok:true,history:await newsHistory()});
