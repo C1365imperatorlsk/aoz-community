@@ -49,3 +49,17 @@ test('screen timer takes precedence and bio does not spend regular boosts',()=>{
  assert.equal(z.slots[0].times[0].needed,120);assert.equal(z.slots[0].times[0].missing,30);assert.equal(z.slots[0].times[0].estimated,false);
  assert.equal(z.slots[1].times.length,0);
 });
+test('recruitment requirements follow the goal without changing the resource total',()=>{
+ const u=rdata.units.find(x=>x.prerequisites.length);
+ const z=Core.calculate(v([recruit('tech',u.id,5)]),{levels:{main:41,garage:41},stock:{food:999999}},adapter);
+ assert.deepEqual(z.slots[0].requirements,u.prerequisites);
+ assert.equal(z.slots[0].verification,true);
+ require('../data/expansion/recruitment-names.js');
+ const ids='en ru es vi ar zh zh-hans hr it pt de nl fr ja ko th tr pl ms id'.split(' ');
+ for(const lang of ids)for(const row of rdata.units){
+   assert(AOZRecruitmentLabel(row,lang));
+   for(const p of row.prerequisites)assert(AOZRecruitmentRequirementName(p,lang));
+ }
+ assert.equal(AOZRecruitmentRequirementName({id:83886410},'es'),'Escudo');
+ assert.equal(AOZRecruitmentRequirementName({id:83886410},'ru'),'Щит');
+});

@@ -61,6 +61,7 @@
        if(row.unavailable)card.append(node('p','gc-warn',t[12]));
        else if(row.incomplete||row.assumptions.length||row.times.some(x=>x.partial))card.append(node('p','gc-warn',t[11]));
        if(row.verification||row.assumptions.length)card.append(node('p','gc-note',t[13]));
+       if(row.requirements.length)card.append(node('p','gc-note',t[18]+': '+row.requirements.map(r=>opts.requirement(r)+' '+fmt(r.level)).join(' · ')));
        const details=node('details','gc-goal-detail');
        details.open=expanded.has(g.id);
        details.ontoggle=()=>{if(details.open)expanded.add(g.id);else expanded.delete(g.id)};

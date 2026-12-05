@@ -161,7 +161,7 @@ const CityImportUI = (() => {
       const selected = [...input.files]; input.value = '';
       if (!selected.length || !canWrite() || choose.disabled) return;
       stop(); reviewing = false; output.replaceChildren();
-      const {files, fileBytes, batchBytes} = CityImportOCR.limits;
+      const {files, fileBytes, batchBytes} = CityOCRLoader.limits;
       const invalid = selected.length > files || selected.some(item => item.size > fileBytes) ||
           selected.reduce((total, item) => total + item.size, 0) > batchBytes;
       if (invalid) { restore(); say('size'); return; }
@@ -172,6 +172,8 @@ const CityImportUI = (() => {
       progress.max = selected.length; progress.value = 0; progress.setAttribute('aria-label', w.title);
       output.append(progress, button(w.cancel, () => { restore(); say(); choose.focus(); }));
       try {
+        await CityOCRLoader.details(run.signal);
+        if(controller!==run||run.signal.aborted)return;
         const result = await CityImportOCR.scan(selected, {preferred: lang, game, signal: run.signal,
           onProgress(i, n) {
             if (controller !== run) return;

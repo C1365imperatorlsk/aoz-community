@@ -90,7 +90,7 @@
       if(localUnknown)for(const k of resources)uncertain.add(k);
       const short=Object.values(rows).some(r=>r.missing===null||r.missing>0||r.lowerBound);
       slots.push({item,rows,tasks,times,blockedPrior,unavailable:r.unavailable===true,
-        verification:r.verification===true,assumptions:r.assumptions||[],incomplete:localUnknown,short});
+        verification:r.verification===true,requirements:r.requirements||[],assumptions:r.assumptions||[],incomplete:localUnknown,short});
       blockedPrior=blockedPrior||localUnknown||short||r.unavailable===true||r.verification===true;
     }
     const totals=Object.fromEntries(resources.filter(k=>spent[k]>0).map(k=>[k,{needed:spent[k],have:stock[k],remaining:remaining[k],missing:stock[k]===null?null:Math.max(0,spent[k]-stock[k]),lowerBound:uncertain.has(k),approximate:!!snapshot.approximate?.[k]}]));

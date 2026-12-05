@@ -125,6 +125,8 @@ const CityStockUI = (() => {
       pick.disabled = true; stop.hidden = false; languageList.open=false;
       status.textContent = text(ui.counts,{n:'…'});
       try {
+        await CityOCRLoader.stock(controller.signal);
+        if(job!==controller||controller.signal.aborted||!current())return;
         const result = await readStock(files,controller.signal,(i,n)=>{
           if (job === controller) status.textContent = fmt(Math.min(i+1,n)) + ' / ' + fmt(n);
         },language);

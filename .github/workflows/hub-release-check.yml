@@ -26,6 +26,6 @@ jobs:
       - name: Browser regression with mocked Telegram and cloud endpoints
         run: |
           export AOZ_CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"
-          for suite in hub-cloud-retry-browser production-client-20 hub-picker-browser effect-search-browser notification-news-browser notification-category-optout-browser; do
-            node "tests/$suite.cjs" || exit
+          for suite in hub-cloud-retry-browser city-smart-import-browser.test.js production-client-20 hub-picker-browser effect-search-browser notification-news-browser notification-category-optout-browser; do
+            if [[ "$suite" == *.js ]]; then node "tests/$suite" || exit; else node "tests/$suite.cjs" || exit; fi
           done

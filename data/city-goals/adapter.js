@@ -35,7 +35,7 @@
      };
      const cost=u?recruitCore.quote(u,{quantity:item.quantity}).cost:null;
      return {steps,times,cost,assumptions:assumed,incomplete:!!(plan.missing.length||plan.cycles.length||plan.review.length),
-       verification:!!u?.prerequisites?.length};
+       requirements:u?.prerequisites??[],verification:!!u?.prerequisites?.length};
    }
    return Object.freeze({quote});
  }

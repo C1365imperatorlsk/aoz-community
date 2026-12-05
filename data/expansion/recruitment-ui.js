@@ -164,7 +164,7 @@
           ? Number(parts[1])*86400+Number(parts[2])*3600+Number(parts[3])*60+Number(parts[4]) : null;
         const invalidObserved=Boolean(observed.trim()&&(!seen||seen<1));
         observedField.input.setAttribute('aria-invalid',String(invalidObserved));
-        requirements.textContent=u?[groupName(u.buildingId)+' '+number.format(u.buildingLevel),...u.prerequisites.map(p=>resolve(p.names||p.name,loc)+' '+number.format(p.level))].join(' · '):'';
+        requirements.textContent=u?[groupName(u.buildingId)+' '+number.format(u.buildingLevel),...u.prerequisites.map(p=>globalThis.AOZRecruitmentRequirementName(p,loc)+' '+number.format(p.level))].join(' · '):'';
         const invalid=invalidObserved||!n||(!chosenCap&&cap.trim()!=='')||(chosenSpeed===null&&speed.trim()!=='');
         count.input.setAttribute('aria-invalid',String(!n));
         bonus.input.setAttribute('aria-invalid',String(chosenSpeed===null&&speed.trim()!==''));

@@ -27,3 +27,131 @@ globalThis.AOZRecruitmentLabel=(()=>{
   return unit?.names?.[locale]||(i>=0?rows[locale]?.split('|')[i]:null)||unit?.names?.en||unit?.name||'';
  };
 })();
+
+/* The four unlock names use the existing technology catalog translations. */
+globalThis.AOZRecruitmentRequirementName=(()=>{
+ const ids=[83886407,83886408,83886409,83886410];
+ const names={
+ "ru": [
+  "Броня",
+  "Лазер",
+  "Магнитная граната",
+  "Щит"
+ ],
+ "en": [
+  "Armor",
+  "Laser",
+  "Magnet Grenade",
+  "Shield"
+ ],
+ "es": [
+  "Blindaje",
+  "Láser",
+  "Granada magnética",
+  "Escudo"
+ ],
+ "vi": [
+  "Giáp",
+  "Laser",
+  "Lựu đạn từ tính",
+  "Khiên"
+ ],
+ "ar": [
+  "درع",
+  "ليزر",
+  "قنبلة مغناطيسية",
+  "درع"
+ ],
+ "zh": [
+  "裝甲",
+  "雷射",
+  "磁力手榴彈",
+  "護盾"
+ ],
+ "hr": [
+  "Oklop",
+  "Laser",
+  "Magnetska granata",
+  "Štit"
+ ],
+ "it": [
+  "Corazza",
+  "Laser",
+  "Granata magnetica",
+  "Scudo"
+ ],
+ "pt": [
+  "Blindagem",
+  "Laser",
+  "Granada magnética",
+  "Escudo"
+ ],
+ "de": [
+  "Rüstung",
+  "Laser",
+  "Magnetgranate",
+  "Schild"
+ ],
+ "nl": [
+  "pantser",
+  "Laser",
+  "Magneetgranaat",
+  "Schild"
+ ],
+ "fr": [
+  "Armeur",
+  "Laser",
+  "Grenade magnétique",
+  "Bouclier"
+ ],
+ "zh-hans": [
+  "装甲",
+  "雷射",
+  "磁力手榴弹",
+  "护盾"
+ ],
+ "ja": [
+  "装甲",
+  "レーザー",
+  "磁気手榴弾",
+  "シールド"
+ ],
+ "ko": [
+  "장갑",
+  "레이저",
+  "자기 수류탄",
+  "보호막"
+ ],
+ "th": [
+  "เกราะ",
+  "เลเซอร์",
+  "ระเบิดมือแม่เหล็ก",
+  "โล่"
+ ],
+ "tr": [
+  "Zırh",
+  "Lazer",
+  "Mıknatıs Grenade",
+  "Kalkan"
+ ],
+ "pl": [
+  "Zbroja",
+  "Laser",
+  "Granat magnetyczny",
+  "Tarcza"
+ ],
+ "ms": [
+  "Perisai",
+  "Laser",
+  "Granat Magnetik",
+  "Perisai"
+ ],
+ "id": [
+  "Armor",
+  "Laser",
+  "Magnet Granat",
+  "Perisai"
+ ]
+};
+ return (requirement,lang)=>names[lang]?.[ids.indexOf(requirement.id)]||requirement.names?.[lang]||requirement.name;
+})();
