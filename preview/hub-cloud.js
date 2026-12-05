@@ -72,6 +72,7 @@
   guestButton.onclick=()=>{abandoned=true;client?.close();guest();};
   let client,account,frame,busy=false,dirty=false,timer,interacted=false,attempts=0,hold=false;
   const delays=[800,2000,5000],bootDefaults=new Map();
+  const pauseUntilEdit=Symbol();
   const visible=()=>document.visibilityState!=='hidden';
   function later(delay=500){
     clearTimeout(timer);
@@ -84,7 +85,12 @@
       ['unavailable','local-changed','busy','rate-limited'].includes(error?.message);
   }
   function scheduleRetry(){
-    if(attempts>=delays.length){hold=true;if(dirty)say(1,true);else hideStatus();return}
+    if(attempts>=delays.length){
+      // Keep a failed read quiet when nothing was saved, but let a later edit retry.
+      hold=dirty?true:pauseUntilEdit;
+      if(dirty)say(1,true);else hideStatus();
+      return;
+    }
     later(delays[attempts++]);
   }
   const wired=new WeakSet();
@@ -198,7 +204,7 @@
           }catch{/* A value the cloud cannot accept still belongs in the local profile. */}
           if(needsSync){
             dirty=true;attempts=0;
-            if(statusCode===1){hold=false;hideStatus();}
+            if(statusCode===1||hold===pauseUntilEdit){hold=false;hideStatus();}
             if(!hold)later();
           }
         }else if(v===null)localStorage.removeItem(deviceKey(k));
