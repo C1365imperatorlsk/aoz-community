@@ -128,12 +128,16 @@ const HubSyncClient = ((HubSyncState) => {
       if(entries[0]&&JSON.stringify(entries[0])===size)return;
       storage.setItem(key,JSON.stringify([record,...entries.slice(0,1)]));
     }
-    function sync({allowUpload=false,pick={},reviewToken=null,recreate=false,create=false}={}){
+    function sync({allowUpload=false,pick={},reviewToken=null,recreate=false,create=false,canHydrate=null}={}){
       return serialize(async()=>{
         const id=identity(), local=readLocal(), base=journal(id);
         const fetched=await call('read');
-        if(!same(local,readLocal()))throw Error('local-changed');
         const remote=fetched.profile;
+        // Initial hydration is optional after the player starts interacting.
+        // Do not write, replace, or select a snapshot in that case.
+        if(canHydrate&&!canHydrate()&&(!same(local,remote?.data??{})||!same(local,readLocal())))
+          return {status:'deferred',changed:[]};
+        if(!same(local,readLocal()))throw Error('local-changed');
         if(remote?.data===null&&!recreate){review=null;return {status:'deleted',changed:[]}}
         const current=remote?.data??{};
         const pending=HubSyncState.merge(base?.data??null,local,current);
@@ -163,6 +167,7 @@ const HubSyncClient = ((HubSyncState) => {
           if(!sent.profile?.data||!same(sent.profile.data,values))throw Error('invalid-remote');
           next=sent.profile;
         }
+        if(next&&canHydrate&&!canHydrate()&&!same(local,values))return {status:'deferred',changed:[]};
         if(next)apply(id,next,local,values);
         return {status:'synced',linked:Boolean(next?.data),resolved,changed:HubSyncState.keys.filter(k=>values[k]!==local[k])};
       });

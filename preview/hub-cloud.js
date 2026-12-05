@@ -11,16 +11,18 @@
   sharp.onload=()=>{if(!splash.hidden&&sharp.naturalWidth>0)logo.src=sharp.src};
   sharp.src='../assets/aoz-splash-512.svg';
   const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
-  let leaving=false;
+  let leaving=false,abandoned=false,openedMetric=false;
+  globalThis.aozClaimOpenMetric=()=>{if(openedMetric)return false;openedMetric=true;return true;};
   const hideSplash=source=>{
     if(!frame||source!==frame.contentWindow||leaving)return;
-    leaving=true;
+    leaving=true;guestButton.hidden=true;
     requestAnimationFrame(()=>{
       if(reduce){splash.hidden=true;return}
       splash.style.opacity='0';
       setTimeout(()=>{splash.hidden=true},200);
     });
   };
+  const guestButton=document.getElementById('syncGuest');
   const retryButton=document.getElementById('syncRetry');
   const statusText=document.getElementById('syncStatusText');
   const reviewBox=document.getElementById('syncReview');
@@ -65,6 +67,9 @@
     target.searchParams.set('aozLocal','1');target.hash=location.hash;location.replace(target.href);
   };
   if(!config?.publicBeta){guest();return}
+  guestButton.textContent=AOZSyncStatusCopy(globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language)[9];
+  guestButton.hidden=false;
+  guestButton.onclick=()=>{abandoned=true;client?.close();guest();};
   let client,account,frame,busy=false,dirty=false,timer,interacted=false,attempts=0,hold=false;
   const delays=[800,2000,5000],bootDefaults=new Map();
   const visible=()=>document.visibilityState!=='hidden';
@@ -72,7 +77,7 @@
     clearTimeout(timer);
     if(!busy&&!hold&&visible()&&navigator.onLine!==false)timer=setTimeout(()=>void sync(),delay);
   }
-  function retryNow(){if(busy)return;attempts=0;hold=false;void sync();}
+  function retryNow(){if(busy)return;attempts=0;hold=false;void sync(false,null,statusCode===8);}
   retryButton.onclick=retryNow;
   function transient(error){
     return ['AbortError','TimeoutError','TypeError'].includes(error?.name)||
@@ -109,9 +114,9 @@
     document.body.append(frame);
   }
   function reload(){
-    if(frame){interacted=false;bootDefaults.clear();frame.contentWindow.location.reload();}
+    if(frame){interacted=false;bootDefaults.clear();if(frame.contentDocument?.URL!=='about:blank')frame.contentWindow.location.reload();}
   }
-  async function sync(initial=false,choice=null){
+  async function sync(initial=false,choice=null,reloadOnChange=false){
     if(busy||hold&&!initial)return;
     clearTimeout(timer);
     if(!initial&&navigator.onLine===false){say(1,true);return}
@@ -121,8 +126,10 @@
     dirty=false;
     let wait=false,again=false;
     try {
-      const result=await client.sync({allowUpload:initial||changedHere||Boolean(choice),...choice});
+      const result=await client.sync({allowUpload:initial||changedHere||Boolean(choice),canHydrate:initial?()=>!interacted&&!abandoned:null,...choice});
       switch(result.status){
+        case 'deferred':
+          clearReview();dirty=dirty||changedHere;hold=true;say(8,true);break;
         case 'retry': clearReview();dirty=dirty||changedHere;wait=true;break;
         case 'review':
           review=result;reviewDraft=Object.create(null);
@@ -136,7 +143,7 @@
           if(dirty){say(0,true);again=true;}
           else if(changedHere||result.resolved)say(3);
           else hideStatus();
-          if(result.changed.length&&frame&&(result.resolved||!interacted)&&!dirty)reload();
+          if(result.changed.length&&frame&&(result.resolved||reloadOnChange||!interacted)&&!dirty)reload();
           break;
       }
     }catch(error){
@@ -157,7 +164,7 @@
   }
   try {
     client=HubSyncClient.create({storage:localStorage,request:config.request,credential:config.credential});
-    account=await client.connect();
+    account=await client.connect();if(abandoned)return;
     const signed=config.credential();
     globalThis.AOZHubDeviceRecoveryIdentity=()=>{
       if(config.credential()!==signed)return null;
@@ -194,8 +201,8 @@
     globalThis.AOZ_HUB_SYNC_PREVIEW=true;
     globalThis.AOZ_HUB_SYNC_TELEGRAM=true;
     globalThis.aozHideCloudSplash=hideSplash;
-    await sync(true);
     open();
+    void sync(true);
     window.addEventListener('online',()=>{if(!hold)retryNow();});
     document.addEventListener('visibilitychange',()=>{
       if(!visible()&&dirty&&!hold)void sync();
@@ -203,6 +210,6 @@
     });
   }catch{
     // Nothing is uploaded or exposed from an unverified session.
-    guest();
+    if(!abandoned)guest();
   }
 })();
