@@ -196,7 +196,7 @@ function teMap(root,spirit,mode,label){
  draw();return draw;
 }
 const titanSkinPortraits={
- empress:['valkyrie','crimson-blade','wings-of-judgement','scarlet-scorpion'],
+ empress:['valkyrie','crimson-blade-portrait','wings-of-judgement','scarlet-scorpion'],
  spirit:['reload-mecha','ghost-sword','guardian-wings']
 };
 function titanSkinSummary(head,side,i,name,pill,cost,unit){
