@@ -15,8 +15,7 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
   const {tiers,stats}=setBonusSeries(data.sets[s.id]);
   assert.deepEqual(tiers,s.stars);
   const grouped=localizedSet(s.id,'en').groups.flatMap(g=>g.ids);
-  const unverified=new Set([50462950,50462951]);
-  assert.deepEqual(grouped.sort(),stats.map(e=>e.id).filter(id=>!unverified.has(id)).sort());
+  assert.deepEqual(grouped.sort(),stats.map(e=>e.id).sort());
   assert.equal(new Set(languages.map(lang=>localizedSet(s.id,lang).description)).size,languages.length);
  }
  assert.deepEqual(setBonusSeries(data.sets[101711875]),{tiers:[4,6,8,10,12,13,14,15],stats:[
@@ -52,7 +51,17 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
    assert.equal(await card.locator('.artifact-card').count(),s.items.length,lang);
    assert.equal(await block.evaluate(e=>e.nextElementSibling?.className),'artifact-grid',lang);
    assert.equal(await block.locator('h4').count(),words.groups.length,lang);
-   const containers=block.locator('.art-set-bonus,.art-set-thresholds');
+   const effect=({101711876:50462950,101711877:50462951})[s.id];
+   if(effect){
+    const multiplier=block.locator(`[data-effect="${effect}"]`);
+    assert.equal(words.groups.find(group=>group.ids.includes(effect))?.unit,'multiplier',lang);
+    assert.equal(await multiplier.locator('h4').innerText(),words.groups.find(group=>group.ids.includes(effect)).label,lang);
+    const nf=new Intl.NumberFormat(({zh:'zh-TW'})[lang]??lang);
+    assert.deepEqual(await multiplier.locator('dd').allTextContents(),[3,6,9,12,15,18,21,24].map(value=>'×'+nf.format(value)),lang);
+    if(s.id===101711877)assert.match(await block.locator('[data-effect="50397255"] [data-stars="10"] dd').innerText(),/^\+[6٦]%$/);
+    assert.equal(await block.locator('.art-set-requirement').count(),1,lang);
+   }
+   const containers=block.locator('.art-set-bonus');
    for(const group of await containers.all()){
     assert.deepEqual(await group.locator('.art-set-tier').evaluateAll(els=>els.map(e=>+e.dataset.stars)),s.stars,lang);
    }
@@ -76,6 +85,16 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
    await set.locator('.artifact-card').first().click();
    assert(await p.locator('.art-picker-trigger').isVisible(),'individual calculator remains navigable');
   }
+ }
+ await p.addInitScript(()=>localStorage.setItem('aozHubManualLang','ru'));
+ await p.goto(origin);
+ await p.evaluate(()=>{window.aozFinishSplash?.();hubShow('artifacts');});
+ const frame=p.frameLocator('#hub-artifacts iframe');
+ await frame.locator('button[data-mode="sets"]').click();
+ for(const [index,id] of [[2,50462950],[3,50462951]]){
+  const card=frame.locator('.artset').nth(index);
+  await card.locator(':scope > summary').click();
+  assert.equal(await card.locator(`[data-effect="${id}"] [data-stars="10"] dd`).innerText(),'×12');
  }
  assert.deepEqual(errors,[]);
  console.log('Seven set descriptions and 67 thresholds, Russian values, item navigation and no overflow on all 20 locales');

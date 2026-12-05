@@ -1,4 +1,4 @@
-import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=2';
+import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=3';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=set-bonuses-2';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));

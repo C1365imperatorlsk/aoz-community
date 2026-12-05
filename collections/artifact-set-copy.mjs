@@ -73,33 +73,33 @@ id:[
 'Bintang pada setiap artefak','Serangan, pertahanan, dan HP pasukan','Pengurangan kerusakan yang diterima pasukan jarak dekat','Pengurangan serangan musuh jarak menengah dan jauh','HP dan pertahanan pasukan','Serangan Titan dan pesawat tempur','Serangan, pertahanan, dan HP zombi biokimia','Bonus tambahan dalam pertempuran antarnegara','Batas pasukan armada',
 'Meningkatkan serangan, pertahanan, dan HP semua pasukanmu.','Pasukan jarak dekatmu menerima lebih sedikit kerusakan. Serangan pasukan musuh jarak menengah dan jauh berkurang.','Saat melawan komandan lain, turret menyerang kelompok musuh terbesar setiap 2 detik. Kerusakan bergantung pada jumlah pasukanmu yang masih hidup.','Meningkatkan HP dan pertahanan pasukanmu. Saat melawan komandan, kawanan menyerang tiga kelompok musuh secara acak setiap 10 detik. Kerusakan bergantung pada pasukanmu yang bertahan. Kawanan mengutamakan sasaran berperisai dan menimbulkan kerusakan 20% lebih besar pada mereka.','Meningkatkan serangan kedua Titan dan pesawat tempur selama 20 detik pertama pertempuran.','Meningkatkan serangan, pertahanan, dan HP zombi biokimia. Bonus 20% lebih besar dalam pertempuran antarnegara.','Meningkatkan jumlah maksimum pasukan dalam armada.'],
 };
-const damageFactorNote={
- ru:'Коэффициент урона пока не указан.',
- en:'The damage multiplier is not listed yet.',
- es:'El multiplicador de daño aún no está indicado.',
- vi:'Chưa có hệ số sát thương.',
- ar:'معامل الضرر غير معروض حاليًا.',
- zh:'暫未列出傷害倍率。',
- 'zh-hans':'暂未列出伤害倍率。',
- hr:'Množitelj štete još nije naveden.',
- it:'Il moltiplicatore del danno non è ancora indicato.',
- pt:'O multiplicador de dano ainda não está indicado.',
- de:'Der Schadensmultiplikator ist noch nicht angegeben.',
- fr:'Le multiplicateur de dégâts n’est pas encore indiqué.',
- nl:'De schadevermenigvuldiger is nog niet vermeld.',
- ja:'ダメージ倍率は未掲載です。',
- ko:'피해 배율은 아직 표시되지 않습니다.',
- th:'ยังไม่แสดงตัวคูณความเสียหาย',
- tr:'Hasar çarpanı henüz belirtilmemiştir.',
- pl:'Mnożnik obrażeń nie jest jeszcze podany.',
- ms:'Pengganda kerosakan belum dinyatakan.',
- id:'Pengali kerusakan belum ditampilkan.',
+const damageFactorLabel={
+ ru:'Множитель урона',
+ en:'Damage multiplier',
+ es:'Multiplicador de daño',
+ vi:'Hệ số sát thương',
+ ar:'معامل الضرر',
+ zh:'傷害倍率',
+ 'zh-hans':'伤害倍率',
+ hr:'Množitelj štete',
+ it:'Moltiplicatore del danno',
+ pt:'Multiplicador de dano',
+ de:'Schadensmultiplikator',
+ fr:'Multiplicateur de dégâts',
+ nl:'Schadevermenigvuldiger',
+ ja:'ダメージ倍率',
+ ko:'피해 배율',
+ th:'ตัวคูณความเสียหาย',
+ tr:'Hasar çarpanı',
+ pl:'Mnożnik obrażeń',
+ ms:'Pengganda kerosakan',
+ id:'Pengali kerusakan',
 };
 const definitions={
  101711874:[9,[[1,'ratio',[50397254,50397255,50397279]]]],
  101711875:[10,[[2,'ratio',[50397384]],[3,'ratio',[50397427,50397428]]]],
- 101711876:[11,[]],
- 101711877:[12,[[4,'ratio',[50397255,50397279]]]],
+ 101711876:[11,[[null,'multiplier',[50462950]]]],
+ 101711877:[12,[[4,'ratio',[50397255,50397279]],[null,'multiplier',[50462951]]]],
  101711878:[13,[[5,'ratio',[50397512]]]],
  101711879:[14,[[6,'ratio',[50397353,50397354,50397355]],[7,'ratio',[50397381,50397382,50397383]]]],
  101711881:[15,[[8,'count',[50462870]]]],
@@ -107,5 +107,5 @@ const definitions={
 export function localizedSet(id,lang){
  const [description,groups]=definitions[id];
  const words=copy[lang]??copy.en;
- return {description:words[description],requirement:words[0],damageNote:id===101711876||id===101711877?(damageFactorNote[lang]??damageFactorNote.en):null,groups:groups.map(([label,unit,ids])=>({label:words[label],unit,ids}))};
+ return {description:words[description],requirement:words[0],groups:groups.map(([label,unit,ids])=>({label:unit==='multiplier'?(damageFactorLabel[lang]??damageFactorLabel.en):words[label],unit,ids}))};
 }

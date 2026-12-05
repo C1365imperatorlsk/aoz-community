@@ -1,4 +1,4 @@
-import {localizedSet} from './artifact-set-copy.mjs?v=1';
+import {localizedSet} from './artifact-set-copy.mjs?v=2';
 
 // The set's first column is the threshold for each member, not total stars.
 export function setBonusSeries(milestones){
@@ -15,21 +15,11 @@ export function setBonusSeries(milestones){
 export function renderSetBonuses(id,milestones,{el,lang,nf,starMark='★'}){
  const {tiers,stats}=setBonusSeries(milestones);
  if(!tiers.length)return null;
- const {description,requirement,damageNote,groups}=localizedSet(id,lang);
+ const {description,requirement,groups}=localizedSet(id,lang);
  const section=el('section',null,'art-set-bonuses');
  section.append(el('p',description,'art-set-description'));
- if(damageNote)section.append(el('p',damageNote,'art-set-requirement'));
  section.append(el('p',requirement,'art-set-requirement'));
  const series=new Map(stats.map(({id,values})=>[id,values]));
- if(!groups.length){
-  const list=el('ul',null,'art-set-tier-grid art-set-thresholds');
-  tiers.forEach(star=>{
-   const cell=el('li',nf.format(star)+' '+starMark,'art-set-tier');
-   cell.dataset.stars=String(star);
-   list.append(cell);
-  });
-  section.append(list);
- }
  for(const {label,unit,ids} of groups){
   const values=series.get(ids[0]);
   if(!values||ids.some(id=>tiers.some((_,i)=>series.get(id)?.[i]!==values[i])))throw Error('Invalid shared set progression');
@@ -41,7 +31,7 @@ export function renderSetBonuses(id,milestones,{el,lang,nf,starMark='★'}){
   tiers.forEach((star,i)=>{
    const cell=el('div',null,'art-set-tier');
    cell.dataset.stars=String(star);
-   const value=values[i],display=value===null?'—':sign+(unit==='ratio'?nf.format(value/10)+'%':nf.format(value));
+   const value=values[i],display=value===null?'—':unit==='multiplier'?'×'+nf.format(value):sign+(unit==='ratio'?nf.format(value/10)+'%':nf.format(value));
    cell.append(el('dt',nf.format(star)+' '+starMark),el('dd',display));
    grid.append(cell);
   });

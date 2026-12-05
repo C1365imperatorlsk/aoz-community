@@ -27,6 +27,6 @@
   const launch=new URLSearchParams(String(window.Telegram?.WebApp?.initData||''));
   if(!launch.has('hash')||!launch.has('user')||launch.get('start_param')==='citypilot')return;
   const route=new URL('preview/hub-cloud.html'+location.search+location.hash,location.href);
-  route.searchParams.set('aozBoot','13');
+  route.searchParams.set('aozBoot','14');
   location.replace(route.href);
 })();
