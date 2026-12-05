@@ -1,5 +1,6 @@
+import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=1';
 import {plan,formatStage} from './artifacts-core.mjs';
-import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs';
+import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=set-bonuses-2';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
 const [{artifacts,sets},progress]=pack, panel=document.querySelector('#art-panel'),nav=document.querySelector('nav'),lookup=new Map(artifacts.map(x=>[x.id,x]));
 const requestedLang=new URL(location.href).searchParams.get('lang')||navigator.language;
@@ -95,10 +96,10 @@ function render(){
   for(const s of sets){
    const box=el('details',null,'artset'),grid=el('div',null,'artifact-grid');
    for(const id of s.items)grid.append(card(lookup.get(id)));
-   box.append(el('summary',title(s)+' · '+s.items.length),grid,el('p',t.threshold+' · '+s.stars.join(' · ')+(zhHans?' 星':' ★'),'tier'));
-   for(const [star,effects] of progress.sets[s.id]??[]){
-    const details=el('details');details.append(el('summary',star+(zhHans?' 星':' ★')),effectRows(effects));box.append(details)
-   }
+   box.append(el('summary',title(s)+' · '+s.items.length));
+   const bonuses=renderSetBonuses(progress.sets[s.id]??[],{el,effectRows,words:t,starMark:zhHans?'星':'★'});
+   if(bonuses)box.append(bonuses);
+   box.append(grid);
    stack.append(box)
   }
   return;
