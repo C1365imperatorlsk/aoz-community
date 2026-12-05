@@ -75,7 +75,7 @@
       const panel=node('div','exp-panel exp-recruit'),head=node('header','exp-hero');
       const portrait=node('img','exp-portrait');portrait.alt='';portrait.hidden=true;
       const heroCopy=node('div','exp-hero-copy'), heroUnit=node('p','exp-hero-unit');
-      heroCopy.append(node('p','exp-muted',l[14]),node('h1','',l[0]),heroUnit);
+      heroCopy.append(node('h1','',l[0]),heroUnit);
       head.append(heroCopy,portrait);panel.append(head);
       const form=node('div','exp-card'),unitLabel=node('label','exp-field'),select=node('select');
       select.dataset.recruitUnit='';
@@ -132,6 +132,11 @@
       const cityToggle=button(l[7],()=>{useCity=!useCity;city=useCity?(opts.snapshot?.()||null):null;update()});
       cityToggle.dataset.recruitCity='';
       actions.append(cityToggle,button(l[21],()=>opts.openCity?.()));
+      const addGoal=opts.addGoal&&opts.goalLabel?button(opts.goalLabel(),()=>{
+        if(!opts.addGoal?.(draftGoal))addGoal.setAttribute('aria-invalid','true');
+      }):null;
+      let draftGoal=null;
+      if(addGoal){addGoal.dataset.recruitAddGoal='';actions.append(addGoal);}
       const info=node('p','exp-muted',l[22]);info.style.marginTop='8px';
       const stockStatus=node('p','exp-muted');stockStatus.style.marginTop='6px';stockStatus.setAttribute('role','status');
       const universalWrap=node('label','exp-bonus'),universalInput=node('input');
@@ -167,6 +172,8 @@
         count.input.setAttribute('aria-invalid',String(!n));
         bonus.input.setAttribute('aria-invalid',String(chosenSpeed===null&&speed.trim()!==''));
         capacity.input.setAttribute('aria-invalid',String(!chosenCap&&cap.trim()!==''));
+        draftGoal=null;
+        if(addGoal){addGoal.disabled=true;addGoal.removeAttribute('aria-invalid');}
         timing.replaceChildren(); resources.replaceChildren();
         if(invalid||!u){timing.append(node('p','exp-muted',n?l[16]:l[23]));resources.hidden=true;return}
         resources.hidden=false;
@@ -176,6 +183,9 @@
         let q;
         try{q=core.quote(u,{quantity:n,speedPercent:sp,displayedCapacity:chosenCap,stock:city?.stock,speedups,includeUniversal:universal,observedTotalSeconds:seen})}
         catch{timing.append(node('p','exp-muted',l[16]));resources.hidden=true;return}
+        draftGoal={kind:'recruit',unit:u.id,quantity:n,...(chosenSpeed===null?{}:{speed:chosenSpeed}),
+          ...(seen===null?{}:{observed:seen}),...(chosenCap===null?{}:{capacity:chosenCap})};
+        if(addGoal)addGoal.disabled=false;
         const metrics=node('div','exp-summary');
         function add(label,val){const d=node('div');d.append(node('span','exp-muted',label),node('strong','',val));metrics.append(d)}
         add(l[8],'≈ '+duration(q.baseSeconds));

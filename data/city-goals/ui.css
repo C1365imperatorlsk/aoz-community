@@ -1,0 +1,22 @@
+.gc-panel{display:grid;gap:10px;min-width:0;border:1px solid #35556c;border-radius:16px;padding:12px;background:#111f30;color:#edf6fc}
+.gc-panel>*{min-width:0}.gc-panel h3,.gc-panel h4,.gc-panel p,.gc-panel dl,.gc-panel dd{margin:0}
+.gc-panel h3{font-size:1.08rem}.gc-panel h4{font-size:.96rem;overflow-wrap:anywhere}
+.gc-panel .gc-header{padding:8px 9px;background:linear-gradient(115deg,#203f59,#182c42);border-radius:11px}
+.gc-panel p,.gc-panel .gc-switch{font-size:.83rem;color:#b9cfe1;line-height:1.38;overflow-wrap:anywhere}
+.gc-panel .gc-header p{margin-top:4px}.gc-panel .gc-warn{color:#f4cb84}
+.gc-panel .gc-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:stretch}
+.gc-panel .gc-button{width:auto;min-width:0;flex:1 1 100px;margin:0;padding:5px 8px;background:#1c3a52;color:#eef7ff;border:1px solid #507491;border-radius:9px;font:inherit;font-size:.78rem;min-height:38px;white-space:normal;overflow-wrap:anywhere}
+.gc-panel .gc-button:disabled{opacity:.38}
+.gc-panel .gc-switch{display:flex;align-items:center;gap:7px;padding:4px 0}
+.gc-panel .gc-switch input{width:17px;height:17px;margin:0}
+.gc-panel .gc-list{display:grid;gap:8px;list-style:none;padding:0;margin:0}
+.gc-panel .gc-card,.gc-panel .gc-total{display:grid;gap:7px;padding:9px;border:1px solid #37516a;border-radius:11px;background:#13273b}
+.gc-panel .gc-card-head{display:flex;gap:8px;align-items:center}
+.gc-panel .gc-order{display:grid;place-items:center;min-width:23px;height:23px;padding-inline:4px;border-radius:50%;background:#24506b;color:white;font-size:.74rem}
+.gc-panel .gc-matrix{display:grid;gap:2px}
+.gc-panel .gc-metric{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;padding:4px 0;border-block-start:1px solid #304c64;font-size:.76rem;line-height:1.25;overflow-wrap:anywhere}
+.gc-panel .gc-metric dd{text-align:end}.gc-panel .gc-detail{font-size:.8rem;color:#c9ddee}
+.gc-panel .gc-moves .gc-button{flex:1 1 70px;min-height:36px}
+.gc-panel :focus-visible{outline:2px solid #92d7ef;outline-offset:2px}
+.gc-panel .gc-goal-detail>summary{cursor:pointer;min-height:31px;padding:5px 7px;border-radius:7px;background:#1d384e;font-size:.81rem;color:#e5f4ff}
+.gc-panel .gc-goal-content{display:grid;gap:6px;padding-block-start:6px}

@@ -1,10 +1,10 @@
 const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage: deviceStorage,
-      cloudRequest, telegramCredential, telegramLink, stockLocale = lang}) {
+      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang}) {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
-    let pending = null, fileRequest = 0, readingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt;
+    let pending = null, fileRequest = 0, readingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
     function load() {
       const loaded = CityProfile.load(storage, meta);
       ({data, state: status, writable, baseline, raw: currentRaw} = loaded);
@@ -186,6 +186,7 @@ const CityProfileUI = (() => {
       label.append(input); parent.append(label); return input;
     }
     function renderResult() {
+      goalView?.render();
       const words = w(), p = profile(), names = resourceNames();
       result.replaceChildren(node('h3', '', words.result));
       const estimate = CityProfile.estimate(p, meta, table, engines);
@@ -419,6 +420,7 @@ const CityProfileUI = (() => {
     }
     function render() {
       updateScope();
+      goalView=null;
       smartImport?.stop(); stockImport?.stop(); stockImport = null;
       fileRequest++; pending = null; readingFile = false;
       const words = w(), gameForFields = data.version, p = profile(), section = node('section', 'cpPanel');
@@ -435,14 +437,6 @@ const CityProfileUI = (() => {
         root.replaceChildren(section);
         return;
       }
-      const games = node('div', 'cpActions');
-      for (const game of CityProfile.games) {
-        const b = button(game === 'global' ? 'Global' : 'China V1 / V3', () => editLocally(() => {
-          data.version = game; cloudPrompt = null; save(); render(); activate();
-        }));
-        b.dataset.cityGame = game; b.setAttribute('aria-pressed', String(data.version === game)); games.append(b);
-      }
-      section.append(games);
       saveLabel = node('p', 'cpStatus'); saveLabel.setAttribute('role', 'status'); section.append(saveLabel); labelStatus();
       recoverySlot = node('div'); section.append(recoverySlot); recovery(recoverySlot);
       if (cloudRequest) {
@@ -450,7 +444,6 @@ const CityProfileUI = (() => {
         section.append(cloudSlot);
         renderCloud();
       }
-      if (data.version === 'v3') section.append(node('p', 'cpNotice', words.v3));
       const hall = node('div', 'cpFields');
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main,
         value => editField(current => CityProfile.setLevel(current, 'main', value, meta), render));
@@ -459,6 +452,11 @@ const CityProfileUI = (() => {
         value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }));
       section.append(hall);
       result = node('div', 'cpResult'); section.append(result); renderResult();
+      if(goals&&globalThis.AOZCityGoalsUI) {
+        const host=node('section');host.dataset.cityGoals='';
+        section.append(host);
+        goalView=AOZCityGoalsUI.mount(host,{...goals,snapshot:goalsSnapshot,get:getGoals,change:changeGoals});
+      }
       const buildings = node('details', 'cpBuildings'); buildings.open = p.levels.main === null;
       buildings.append(node('summary', '', words.levels), node('p', 'cpHint', words.levelsHint));
       const fields = node('div', 'cpFields');
@@ -559,16 +557,16 @@ const CityProfileUI = (() => {
       });
     }
     render();
-    // Read only the confirmed Global amounts already available in My City.
+    // Keep the player's previously selected storage slot. Calculations use the shared game table.
     function recruitmentSnapshot() {
       if (updateScope()) render();
-      if (!writable || status === 'saveError' || data.version !== 'global' ||
+      if (!writable || status === 'saveError' ||
           (verification?.candidate && !verification.accountId)) return null;
-      const p = data.profiles.global;
+      const game = data.version, p = profile();
       const effective = typeof CityStockUI !== 'undefined'
-        ? CityStockUI.effective(storage, 'global', p.stock) : {values:p.stock, approximate:[]};
+        ? CityStockUI.effective(storage, game, p.stock) : {values:p.stock, approximate:[]};
       let inventory = {};
-      try { inventory = typeof CityStockUI !== 'undefined' ? CityStockUI.read(storage,'global') : {}; } catch {}
+      try { inventory = typeof CityStockUI !== 'undefined' ? CityStockUI.read(storage,data.version) : {}; } catch {}
       const stats = p.systems?.details?.stats || {};
       const speed = key => stats[key]?.unit === 'percent' ? Number(stats[key].value) : null;
       const stock = {}, approximate = {};
@@ -585,7 +583,37 @@ const CityProfileUI = (() => {
       return {stock,approximate,speedups,ordinarySpeed:speed('training.speed'),
         biochemicalSpeed:speed('biochemical.trainingSpeed')};
     }
-    return Object.freeze({render,recruitmentSnapshot});
+    function getGoals(){return profile().systems?.goalQueue ?? null;}
+    function goalsSnapshot(){
+      const snap=recruitmentSnapshot();if(!snap)return null;
+      const p=profile(),stats=p.systems?.details?.stats||{};
+      const known=Object.fromEntries(Object.entries(p.levels).filter(([,v])=>v!==null));
+      const levelState=CityProfile.estimate(p,meta,table,engines);
+      const levels=levelState.state==='ready'?levelState.current:known;
+      if(levelState.state==='invalidLevels')levels.main=null;
+      let construction;
+      try{construction=CityStockUI.read(storage,data.version).construction}catch{}
+      return {...snap,levels,unknownLevels:Object.keys(p.levels).filter(k=>p.levels[k]===null),
+        buildSpeed:stats['construction.speed']?.unit==='percent'?Number(stats['construction.speed'].value):null,
+        recruitSpeed:snap.ordinarySpeed,bioSpeed:snap.biochemicalSpeed,
+        speedups:construction?{...snap.speedups,construction:{n:construction.n,approx:construction.approx}}:snap.speedups};
+    }
+    function changeGoals(command){
+      if(!globalThis.AOZCityGoals||!goalsSnapshot())return false;
+      try{
+        if (storage.getItem(CityProfile.storageKey)!==currentRaw){load();render();return false;}
+        const fresh=AOZCityGoals.edit(getGoals(),command);if(!fresh)return false;
+        const prior=data, game=prior.version, next=JSON.parse(JSON.stringify(prior)), p=next.profiles[game];
+        p.systems??={};p.systems.goalQueue=fresh;
+        // Refuse a write if the City profile sanitizer would drop or move the plan.
+        const roundtrip=CityProfile.parse(CityProfile.serialize(next,meta),meta);
+        if(JSON.stringify(roundtrip?.profiles?.[game]?.systems?.goalQueue)!==JSON.stringify(fresh))return false;
+        data=next;const before=currentRaw;
+        if(!save({ifCurrent:before})){if(currentRaw===before)data=prior;render();return false;}
+        return true;
+      }catch{return false;}
+    }
+    return Object.freeze({render,recruitmentSnapshot,changeGoals});
   }
   return Object.freeze({install});
 })();
