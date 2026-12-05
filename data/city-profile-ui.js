@@ -5,8 +5,7 @@ const CityProfileUI = (() => {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
     let pending = null, fileRequest = 0, readingFile = false, pickingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
-    function load() {
-      const loaded = CityProfile.load(storage, meta);
+    function load(loaded = CityProfile.load(storage, meta)) {
       ({data, state: status, writable, baseline, raw: currentRaw} = loaded);
       original = loaded.raw;
     }
@@ -80,7 +79,13 @@ const CityProfileUI = (() => {
       const b = node('button', 'cpButton', text); b.type = 'button'; b.onclick = action; return b;
     }
     function labelStatus() {
-      saveLabel.textContent = status === 'localRecovered' ? (globalThis.aozEarlyCopy?.sync || citySyncWords[lang()]).localRecovered : w()[statusKeys[status] || 'saveError'];
+      if (status !== 'localRecovered') {
+        saveLabel.textContent = w()[statusKeys[status] || 'saveError'];
+      } else if (deviceStorage.accountScoped) {
+        saveLabel.textContent = cityAccountEditBackedUp[stockLocale()] || cityAccountEditBackedUp.en;
+      } else {
+        saveLabel.textContent = (globalThis.aozEarlyCopy?.sync || citySyncWords[lang()]).localRecovered;
+      }
       saveLabel.className = 'cpStatus' + (warnings.includes(status) ? ' warn' : '');
     }
     function editLocally(edit) {
@@ -100,9 +105,10 @@ const CityProfileUI = (() => {
       pending = null; fileRequest++; readingFile = pickingFile = false; transfer?.replaceChildren();
       if (!writable) { labelStatus(); return false; }
       // The first write over a stored text that was never confirmed valid keeps a pinned copy of it.
-      const condition = accountId ? {ifCurrent: currentRaw} : {};
+      const guarded = accountId || deviceStorage.accountScoped;
+      const condition = guarded ? {ifCurrent: currentRaw} : {};
       const ok = CityProfile.save(storage, data, meta, {baseline, reason: baseline === null ? 'original' : 'overwrite', ...condition, ...options});
-      if (!ok && accountId) {
+      if (!ok && guarded) {
         try {
           if (storage.getItem(CityProfile.storageKey) !== currentRaw &&
               CityProfile.keepBackup(storage, CityProfile.serialize(data, meta), 'sync')) {
@@ -483,8 +489,33 @@ const CityProfileUI = (() => {
       smartImport?.stop(); stockImport?.stop(); stockImport = null;
       fileRequest++; pending = null; readingFile = pickingFile = false;
       const words = w(), gameForFields = data.version, p = profile(), section = node('section', 'cpPanel');
-      const editField = (change, redraw = renderResult) => editLocally(() => {
-        change(data.profiles[gameForFields]); save(); redraw();
+      const editField = (change, readField, redraw = renderResult) => editLocally(() => {
+        if (!writable) return;
+        let refreshed = false;
+        if (deviceStorage.accountScoped) {
+          const latest = CityProfile.load(storage, meta);
+          const displayed = data.profiles[gameForFields];
+          const received = latest.data.profiles[gameForFields];
+          // Reapply only this edit when the fields it depends on haven't changed.
+          if (latest.raw !== currentRaw && latest.raw !== null && latest.writable &&
+              latest.data.version === gameForFields && readField(displayed) === readField(received)) {
+            load(latest);
+            refreshed = true;
+          }
+        }
+        change(data.profiles[gameForFields]);
+        if (!save()) return;
+        if (!refreshed) { redraw(); return; }
+
+        const active = document.activeElement;
+        const stock = active?.dataset?.cityStock;
+        const start = active?.selectionStart, end = active?.selectionEnd;
+        const field = active?.dataset?.cityField;
+        render();
+        const replacement = stock !== undefined ? root.querySelector('[data-city-stock="' + stock + '"]') :
+          field !== undefined ? root.querySelector('[data-city-field="' + field + '"]') : null;
+        replacement?.focus({preventScroll: true});
+        if (Number.isInteger(start) && Number.isInteger(end)) replacement?.setSelectionRange?.(start, end);
       });
       const hero = node('div', 'cpHero');
       hero.append(node('div', 'cpBrand', 'AOZ COMMUNITY HUB'), node('h2', '', words.title), node('p', '', words.lead));
@@ -504,11 +535,12 @@ const CityProfileUI = (() => {
         renderCloud();
       }
       const hall = node('div', 'cpFields');
+      const hallAndTarget = current => current.levels.main + ':' + current.target;
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main,
-        value => editField(current => CityProfile.setLevel(current, 'main', value, meta), render));
+        value => editField(current => CityProfile.setLevel(current, 'main', value, meta), hallAndTarget, render));
       const min = p.levels.main || 1;
       select(hall, words.target, 'target', Array.from({length: meta.main.max - min + 1}, (_, i) => [min + i, fmt(min + i)]), p.target,
-        value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }));
+        value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }, hallAndTarget));
       section.append(hall);
       result = node('div', 'cpResult'); section.append(result); renderResult();
       if(goals&&globalThis.AOZCityGoalsUI) {
@@ -521,7 +553,7 @@ const CityProfileUI = (() => {
       const fields = node('div', 'cpFields');
       for (const k of Object.keys(meta).filter(k => k !== 'main')) {
         const opts = [[null, words.unknown], [0, words.notBuilt], ...Array.from({length: meta[k].max}, (_, i) => i + 1).filter(n => k !== 'workshop' || n >= 13).map(n => [n, fmt(n)])];
-        select(fields, buildingName(k), k, opts, p.levels[k], value => editField(current => CityProfile.setLevel(current, k, value, meta)));
+        select(fields, buildingName(k), k, opts, p.levels[k], value => editField(current => CityProfile.setLevel(current, k, value, meta), current => current.levels[k]));
       }
       buildings.append(fields); section.append(buildings);
       const resources = node('details', 'cpStock'); resources.open = true;
@@ -539,7 +571,7 @@ const CityProfileUI = (() => {
           input.setAttribute('aria-invalid', String(value === null));
           error.hidden = value !== null; error.textContent = value === null ? w().invalidStock : '';
           if (value === null) return;
-          editField(current => { current.stock[i] = value; });
+          editField(current => { current.stock[i] = value; }, current => current.stock[i]);
         };
         label.append(input, error); inputs.append(label);
       });
@@ -589,6 +621,9 @@ const CityProfileUI = (() => {
       section.append(restoreFile);
       actions.append(button(words.export, download), button(words.showCopy, showText));
       transfer = node('div', 'cpImport'); message = node('p', 'cpHint'); message.setAttribute('role', 'status');
+      if (deviceStorage.accountScoped) {
+        backup.append(node('p', 'cpHint', cityAccountImportHint[stockLocale()] || cityAccountImportHint.en));
+      }
       backup.append(actions, file);
       // Every kept copy (newest first) can be restored after confirmation or downloaded.
       CityProfile.backups(storage).forEach((item, i) => {

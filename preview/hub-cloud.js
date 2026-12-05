@@ -195,6 +195,7 @@
       else localStorage.setItem(deviceKey(k),v);
     };
     globalThis.AOZ_HUB_SYNC_STORAGE={
+      accountScoped:true,
       getItem:k=>HubSyncState.keys.includes(k)?(bootDefaults.has(k)?bootDefaults.get(k):client.scoped.getItem(k)):localStorage.getItem(deviceKey(k)),
       setItem:(k,v)=>set(k,String(v)),removeItem:k=>set(k,null)
     };

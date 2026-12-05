@@ -1,8 +1,8 @@
-const {chromium}=require('playwright');const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');const {randomUUID}=require('node:crypto');const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'), home='https://c1365imperatorlsk.github.io/aoz-community/';
 (async()=>{const b=await chromium.launch({executablePath:process.env.AOZ_CHROMIUM,args:['--no-sandbox']});
 try{
-let writes=0, failMode='one', identifyDown=false, remote=null, advanceRemote=false; const c=await b.newContext({viewport:{width:390,height:840},isMobile:true,serviceWorkers:'block'});
+let writes=0, failMode='one', identifyDown=false, remote=null, advanceRemote=false, remoteStock='999'; const c=await b.newContext({viewport:{width:390,height:840},isMobile:true,serviceWorkers:'block'});
 await c.route('**/*',async route=>{
  const r=route.request(),u=new URL(r.url());
  if(u.hostname==='telegram.org')return route.fulfill({contentType:'application/javascript',body:"window.Telegram={WebApp:{platform:'android',initData:'hash=01&user=%7B%22id%22%3A7001%7D',initDataUnsafe:{user:{id:7001,language_code:'ru'}},ready(){},expand(){}}}"});
@@ -13,10 +13,10 @@ await c.route('**/*',async route=>{
   if(x.action==='write'){
    writes++;
    if(failMode==='always'||(failMode==='one'&&writes===1))return route.abort('failed');
-   remote={revision:'57c4bd23-800f-468a-b8db-117e98c1f1f0',updatedAt:new Date().toISOString(),data:x.data};
+   remote={revision:randomUUID(),updatedAt:new Date().toISOString(),data:x.data};
   }
   if(x.action==='read'&&advanceRemote&&remote){
-   const city=JSON.parse(remote.data.aozMyCity_v1);city.profiles.global.stock[0]='999';
+   const city=JSON.parse(remote.data.aozMyCity_v1);city.profiles.global.stock[0]=remoteStock;
    remote={...remote,revision:'5e24f128-a4fd-41a1-9bc1-59af045cd841',data:{...remote.data,aozMyCity_v1:JSON.stringify(city)}};
    advanceRemote=false;
   }
@@ -85,5 +85,29 @@ await p.waitForFunction(()=>document.querySelector('#syncStatusText').textConten
 assert.equal(await m.inputValue(),'7654');assert.equal(writes,8);
 assert.equal(JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock[0],'7654');
 console.log('Cloud save: bounded retry, safe cloud selection, backup of both versions, ephemeral guest mode, explicit verified City JSON recovery');
+const profileKey='aozHubCloud_v1:7001:setting:aozMyCity_v1';
+const inventory=()=>JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock;
+const setNewDeviceSnapshot=async next=>p.evaluate(([key,stock])=>{
+  const snap=JSON.parse(localStorage.getItem(key));
+  snap.profiles.global.stock[0]=stock;
+  localStorage.setItem(key,JSON.stringify(snap));
+},[profileKey,next]);
+const second=f.locator('#hubCity [data-city-stock="1"]');
+await setNewDeviceSnapshot('999');
+assert.equal(await m.inputValue(),'7654','Open form still displays the previous revision');
+await second.fill('777');
+await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+assert.deepEqual(inventory().slice(0,2),['999','777']);
+assert.equal(await m.inputValue(),'999');
+assert.equal(await second.evaluate(input=>input===document.activeElement),true);
+await setNewDeviceSnapshot('888');
+const writesBeforeConflict=writes;
+await m.fill('1234');
+assert.equal(await m.inputValue(),'888');
+assert.equal(inventory()[0],'999');
+assert.equal(writes,writesBeforeConflict);
+const fieldBackups=await f.locator('#hubCity').evaluate(()=>CityProfile.backups(HubPreferenceStorage));
+assert(fieldBackups.some(copy=>JSON.parse(copy.raw).profiles.global.stock[0]==='1234'),'The conflicting edit remains in the device backups');
+console.log('Stale City form: disjoint edits merge and overlapping edits are preserved in a device backup');
 
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

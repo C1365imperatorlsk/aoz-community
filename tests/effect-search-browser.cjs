@@ -6,8 +6,18 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const origin='https://aoz.test', root=path.resolve(__dirname,'..');
  const page=await browser.newPage({viewport:{width:390,height:840},isMobile:true,hasTouch:true});
  page.setDefaultTimeout(5000);
+ const effectPaths=['/data/effect-source-stats.js','/data/effect-source-modes.js','/data/effect-search.js'];
+ const requestedEffects=[];
+ let failStats=true;
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();
+ if(effectPaths.includes(url.pathname)){
+  requestedEffects.push(url.pathname);
+  if(failStats&&url.pathname===effectPaths[0]){
+   failStats=false;
+   return route.abort('failed');
+  }
+ }
  const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
  return route.fulfill({path:file});});
@@ -15,8 +25,22 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await page.goto(origin);await page.evaluate(()=>window.aozFinishSplash?.());
  const input=page.locator('.at-searchline input'),result=page.locator('.at-result-item');
  const submit=page.locator('.at-search-submit');
+ const waitForEffects=()=>page.waitForFunction(()=>typeof AOZEffectSearch!=='undefined'&&
+   typeof AOZCombatModeRows!=='undefined'&&typeof AOZCombatStatOwners!=='undefined');
+ assert.deepEqual(requestedEffects,[],'Search scripts are absent from the initial load');
+ await input.evaluate(el=>{el.value='мэрия';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await result.filter({hasText:'Мэрия'}).first().waitFor();
+ await page.waitForFunction(()=>typeof AOZEffectSearch!=='undefined'&&typeof AOZCombatModeRows!=='undefined');
+ await page.waitForFunction(()=>!document.querySelector('script[src*="effect-source-stats.js"]'));
+ assert.equal(await page.evaluate(()=>typeof AOZCombatStatOwners),'undefined');
+ await input.fill('фиолетовый щит с сотами');
+ await waitForEffects();
+ await result.first().locator('.at-effect-description').waitFor();
+ assert.equal(requestedEffects.filter(url=>url===effectPaths[0]).length,2);
+ assert.equal(requestedEffects.length,4,'Retry fetches only the failed dependency');
  await page.evaluate(()=>localStorage.setItem('aozHubManualLang','es'));await page.reload();
  await page.evaluate(()=>window.aozFinishSplash?.());
+ await input.focus();await waitForEffects();
  for(const action of [
   ()=>input.press('Enter'),
   ()=>input.evaluate(i=>i.form.requestSubmit()),
@@ -33,6 +57,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await result.first().tap();assert(!(await page.locator('#hubHome').isVisible()),'Explicit selection opens result');
  await page.evaluate(()=>localStorage.setItem('aozHubManualLang','ru'));await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
 
+ await input.focus();await waitForEffects();
  const find=async(q,label)=>{await input.fill(q);return result.filter({hasText:label}).first()};
  await input.fill('щит');
  const matches=await result.count();assert(matches>1);
@@ -122,6 +147,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
   await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);
   await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
+  await input.focus();await waitForEffects();
   const [catalog,shield,purple]=await page.evaluate(l=>{const q=AOZEffectSearch.queries(l);return [q[0],q[1],q[18]]},lang);
   await input.fill(purple);
   assert(await result.first().locator('.at-effect-description').isVisible(),lang+' target');
