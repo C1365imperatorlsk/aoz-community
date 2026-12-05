@@ -7,10 +7,17 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const page=await browser.newPage({viewport:{width:390,height:840},isMobile:true,hasTouch:true});
  page.setDefaultTimeout(5000);
  const effectPaths=['/data/effect-source-stats.js','/data/effect-source-modes.js','/data/effect-search.js'];
- const requestedEffects=[];
+ const statPaths=['/data/combat-stat-index.js','/data/combat-stat-search.js'];
+ const requestedEffects=[],requestedStats=[];
  let failStats=true;
+ let releaseIndex;
+ const holdIndex=new Promise(resolve=>{releaseIndex=resolve});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',async route=>{const url=new URL(route.request().url());if(url.origin!==origin)return route.abort();
+ if(statPaths.includes(url.pathname)){
+  requestedStats.push(url.pathname);
+  if(url.pathname===statPaths[0])await holdIndex;
+ }
  if(effectPaths.includes(url.pathname)){
   requestedEffects.push(url.pathname);
   if(failStats&&url.pathname===effectPaths[0]){
@@ -21,23 +28,32 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
  return route.fulfill({path:file});});
- await page.addInitScript(()=>localStorage.setItem('aozHubManualLang','ru'));
+ await page.addInitScript(()=>{
+  if(!localStorage.getItem('aozHubManualLang'))localStorage.setItem('aozHubManualLang','ru');
+ });
  await page.goto(origin);await page.evaluate(()=>window.aozFinishSplash?.());
  const input=page.locator('.at-searchline input'),result=page.locator('.at-result-item');
  const submit=page.locator('.at-search-submit');
  const waitForEffects=()=>page.waitForFunction(()=>typeof AOZEffectSearch!=='undefined'&&
    typeof AOZCombatModeRows!=='undefined'&&typeof AOZCombatStatOwners!=='undefined');
  assert.deepEqual(requestedEffects,[],'Search scripts are absent from the initial load');
+ assert.deepEqual(requestedStats,[],'Combat index is absent from the initial load');
  await input.evaluate(el=>{el.value='мэрия';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await result.filter({hasText:'Мэрия'}).first().waitFor();
  await page.waitForFunction(()=>typeof AOZEffectSearch!=='undefined'&&typeof AOZCombatModeRows!=='undefined');
  await page.waitForFunction(()=>!document.querySelector('script[src*="effect-source-stats.js"]'));
  assert.equal(await page.evaluate(()=>typeof AOZCombatStatOwners),'undefined');
+ await input.fill('Понижение защиты врага в дальнем бою 5,2%');
+ assert.equal(await page.locator('.at-results').getAttribute('aria-busy'),'true');
+ assert.equal(await result.count(),0);
+ releaseIndex();
+ await page.locator('.at-stat-summary strong').waitFor();
  await input.fill('фиолетовый щит с сотами');
  await waitForEffects();
  await result.first().locator('.at-effect-description').waitFor();
  assert.equal(requestedEffects.filter(url=>url===effectPaths[0]).length,2);
  assert.equal(requestedEffects.length,4,'Retry fetches only the failed dependency');
+ assert.deepEqual([...requestedStats].sort(),[...statPaths].sort());
  await page.evaluate(()=>localStorage.setItem('aozHubManualLang','es'));await page.reload();
  await page.evaluate(()=>window.aozFinishSplash?.());
  await input.focus();await waitForEffects();
@@ -59,6 +75,87 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 
  await input.focus();await waitForEffects();
  const find=async(q,label)=>{await input.fill(q);return result.filter({hasText:label}).first()};
+ const statHeadline=page.locator('.at-stat-summary strong');
+ const statNote=page.locator('.at-stat-summary p');
+ const filter=page.locator('.at-filterbar');
+ const melee='Снижение урона для войска ближнего боя от бойцов ближнего, дальнего и среднего боя 3,0%';
+ const enemyDefense='Понижение защиты врага в дальнем бою 5,2%';
+ await input.fill(melee);
+ await statHeadline.waitFor();
+ assert.match(await statNote.textContent(),/нескольких бонусов/);
+ assert.equal(await result.count(),2);
+ assert.match(await result.first().textContent(),/Пулемёт · Уровень 20/);
+ for(const submitQuery of [()=>submit.tap(),()=>input.press('Enter')]){
+  const before=await result.allTextContents();
+  await submitQuery();
+  assert.equal(await input.inputValue(),melee);
+  assert.deepEqual(await result.allTextContents(),before);
+  assert(await page.locator('#hubHome').isVisible());
+ }
+ await filter.getByRole('button',{name:'Самолёты',exact:true}).tap();
+ assert.equal(await result.count(),1);
+ await result.first().tap();
+ assert.equal(await page.locator('#hubPlane .epJump select').inputValue(),'84148237');
+ assert.match(await page.locator('#hubPlane details.epCard[open]').filter({hasText:/Снижение урона ближнему бою/}).innerText(),/Пулемёт.*20/);
+ await input.fill(melee);
+ await result.filter({hasText:'Сильная воля'}).tap();
+ const strongWill=page.frameLocator('#hub-artifacts iframe').locator('.artset[open]').filter({hasText:'Сильная воля'});
+ await strongWill.locator('[data-effect="50397384"] [data-stars="4"]').waitFor();
+
+ for(const [title,level] of [['Зал игровых автоматов',1],['Полярная звезда',11]]){
+  await input.fill(enemyDefense);
+  const target=result.filter({hasText:title});
+  assert.match(await target.textContent(),new RegExp('Уровень '+level));
+  await target.tap();
+  await page.getByRole('heading',{name:title,exact:true}).waitFor();
+ }
+ await input.fill(enemyDefense);
+ await result.filter({hasText:'Узел 200'}).tap();
+ const gene=page.frameLocator('#hubBiolab iframe').locator('#aozGeneSearchTarget');
+ await gene.getByRole('heading',{name:'Узел 200'}).waitFor();
+ assert.match(await gene.textContent(),/Понижение защиты врага в дальнем бою.*8/);
+ await input.fill(enemyDefense);
+ await result.filter({hasText:/Доп. характеристика · Simon/}).tap();
+ assert.match(await page.locator('#hubOfficer').innerText(),/Simon/);
+
+ await input.fill('Бонус к атаке войск 97');
+ await statHeadline.waitFor();
+ assert.match(await statHeadline.textContent(),/Возможное совпадение.*Дополнительная атака/);
+ assert.match(await statNote.textContent(),/не подтверждена/);
+ assert.equal(await result.count(),0);
+ await submit.tap();assert.equal(await input.inputValue(),'Бонус к атаке войск 97');
+ await input.fill('Дополнительная атака × численность войск 97');
+ assert.match(await statNote.textContent(),/Абсолютная величина/);
+ assert(await result.count()>1);
+ assert(!(await result.allTextContents()).join('').includes('%'));
+ await input.fill('Дополнительная атака × численность войск 97%');
+ assert.equal(await result.count(),0);
+ assert.match(await statNote.textContent(),/Единица измерения/);
+ await input.fill('Атака в ближнем бою 12%');
+ await filter.getByRole('button',{name:/командир/i}).tap();
+ await result.filter({hasText:/Храбрость/}).tap();
+ await page.frameLocator('#hubCommander iframe').locator('#bTitle').filter({hasText:'Храбрость'}).waitFor();
+ await input.fill('Снижение урона от войск дальнего боя 4%');
+ const gearSkill=result.filter({hasText:/Сопротивление дальнему бою · Механический захват/});
+ assert.match(await gearSkill.textContent(),/Уровень детали 15/);
+ await gearSkill.tap();
+ await page.locator('#hubOfficer h3').filter({hasText:'Сопротивление дальнему бою'}).waitFor();
+ await input.fill('Защита в дальнем бою 15%');
+ await result.filter({hasText:/^Броня дальнего боя IТехнологии/}).tap();
+ await page.locator('#hubTech .tech-profile h2').filter({hasText:'Броня дальнего боя I'}).waitFor();
+ await input.fill('Атака войск 12%');
+ const titanFilter=filter.getByRole('button',{name:'Титаны',exact:true});
+ await titanFilter.tap();await result.filter({hasText:'Императрица'}).tap();
+ assert.equal(await page.locator('#tWho').inputValue(),'1');
+ assert(await page.locator('#etPanel [data-equipment-index="2"]').evaluate(x=>x.open));
+ await input.fill('Атака войск 12%');
+ await filter.getByRole('button',{name:'Украшения города',exact:true}).tap();
+ await result.filter({hasText:/^Лучший Владыка катастроф/}).tap();
+ await page.frameLocator('#hub-decorations iframe').locator('#scope .picker button[aria-controls="picker-body"]')
+  .filter({hasText:'Лучший Владыка катастроф'}).waitFor();
+ await page.locator('.at-navbtn').first().tap();
+ await page.locator('#hubHome').waitFor();
+
  await input.fill('щит');
  const matches=await result.count();assert(matches>1);
  await input.press('Enter');
@@ -146,6 +243,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const prev=await find('мэрия',/Мэрия/);assert(await prev.isVisible());
  for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
   await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);
+  await page.setViewportSize({width:lang==='ar'?320:390,height:840});
   await page.reload();await page.evaluate(()=>window.aozFinishSplash?.());
   await input.focus();await waitForEffects();
   const [catalog,shield,purple]=await page.evaluate(l=>{const q=AOZEffectSearch.queries(l);return [q[0],q[1],q[18]]},lang);
@@ -157,6 +255,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert(await result.first().isVisible(),lang+' Enter');
   assert.equal(await input.inputValue(),shield,lang+' Enter preserves query');
   await input.fill(catalog);assert.equal(await result.count(),30,lang+' catalog');
+  const localizedReport=await page.evaluate(l=>AOZCombatStats.stats[50397438].labels[l][0],lang);
+  await input.fill(localizedReport+' 5.2%');
+  await statHeadline.waitFor();
+  assert.equal(await statHeadline.textContent(),localizedReport,lang+' report title');
+  assert.equal(await result.count(),16,lang+' verified sources');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
  }
  assert.deepEqual(errors,[]);
  console.log('Appearance qualification, Island, gear, Titan, Bio, aircraft, and existing search passed');

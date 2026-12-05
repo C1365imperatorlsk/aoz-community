@@ -111,3 +111,88 @@ for(const l of langs){
  assert.equal(new Set(rows.filter(x=>x.modeScope).map(x=>x.source)).size,11,l);
 }
 console.log('Mode-only separation and owner-backed full stat categories verified');
+
+const combat=require('../data/combat-stat-search.js');
+const data=require('../data/combat-stat-index.js');
+const index=combat.build(data);
+const report=(text,lang='ru')=>combat.result(index,combat.resolve(index,text),lang);
+assert.equal(fs.readFileSync(require.resolve('../data/combat-stat-index.js'),'utf8'),
+ require('../scripts/build-combat-stat-index.cjs'),'Combat index matches game catalogs');
+
+const melee='Снижение урона для войска ближнего боя от бойцов ближнего, дальнего и среднего боя';
+const enemyDefense='Понижение защиты врага в дальнем бою';
+const reduction=report(melee+' 3,0%');
+assert.deepEqual(reduction.rows.map(row=>row.option.id),[84148237,101711875]);
+assert.match(reduction.rows[0].description,/Пулемёт · Уровень 20/);
+assert.match(reduction.rows[1].description,/У всех артефактов набора 4★/);
+assert.match(reduction.note,/нескольких бонусов/);
+assert.deepEqual(report(melee+' 0,8%').rows,reduction.rows,'A value equal to an upgrade does not select a source');
+assert.deepEqual(report(melee+' 1,8%').rows,reduction.rows);
+assert.equal(combat.resolve(index,'Снижение урона, получаемого войсками ближнего боя от войск ближнего, среднего и дальнего боя 3.0%').id,'50397384');
+
+const defense=report(enemyDefense+' 5,2%');
+assert.match(defense.rows.find(r=>r.option.id===402653270).description,/Уровень 1 · 1/);
+assert.match(defense.rows.find(r=>r.option.id===402653278).description,/Уровень 11 · 3,5/);
+assert.equal(defense.rows.filter(r=>r.k==='biolab').length,4);
+assert.equal(defense.rows.filter(r=>r.option.mode===9).length,10);
+for(const [input,id] of [
+ ['Понижение атаки врага в дальнем бою 5,2%',50397428],
+ ['Уменьшение защиты врага в дальнем бою 5,2%',50397438],
+ ['Урон по войскам дальнего боя 5,2%',50397245],
+ ['Снижение урона от войск дальнего боя 5,2%',50397335],
+ ['Защита в дальнем бою 5,2%',50397277],
+ ['Понижение защиты врага в среднем бою 5,2%',50397437],
+ ['Атака против дальнего боя 5,2%',50397424],
+ ['Reduces defense of enemy long-range troops 5.2%',50397438],
+ ['Enemy Long-range Defence Reduction：５．２％',50397438],
+ ['٥٫٢٪ خفض دفاع العدو بعيدة المدى',50397438],
+ ['Aumento del límite de envío de zombis bioquímicos ٢٬٥٠٠',50462851]
+]){
+ assert.equal(combat.resolve(index,input)?.id,String(id),input);
+}
+assert.equal(combat.resolve(index,'Понижение защиты врага в дальнем бою 52').state,'unitMismatch');
+assert.equal(combat.resolve(index,'Защита дальнего противника 5,2%').state,'missing');
+assert.equal(combat.resolve(index,'Неизвестный бонус к атаке 97').state,'missing');
+assert.equal(combat.resolve(index,'Enemy long-range defense reduction 5.2%','triangle').state,'missing');
+assert.equal(combat.resolve(index,'щит королевы'),null);
+assert.equal(combat.resolve(index,'мэрия'),null);
+
+const candidate=report('Бонус к атаке войск 97');
+assert.match(candidate.title,/Возможное совпадение.*Дополнительная атака/);
+assert.match(candidate.note,/не подтверждена/);
+assert.deepEqual(candidate.rows,[]);
+assert.deepEqual(report('Бонус к атаке войск 97%').rows,[]);
+const absolute=report('Дополнительная атака × численность войск 97');
+assert.match(absolute.note,/Абсолютная величина/);
+assert(absolute.rows.length>1);
+assert(absolute.rows.every(row=>!row.description.includes('%')));
+assert.deepEqual(report('Дополнительная атака × численность войск 97%').rows,[]);
+
+for(const locale of langs){
+ assert.equal(Object.values(combat.words[locale]).length,25);
+ for(const id of [50397384,50397438]){
+  const name=data.stats[id].labels[locale][0];
+  assert.equal(combat.resolve(index,name+' 5,2%')?.id,String(id),locale+' '+name);
+  const output=report(name+' 5,2%',locale);
+  assert.equal(output.title,name);
+  assert(output.rows.every(row=>row.title&&row.description&&!row.description.includes('undefined')));
+ }
+}
+const sourceSections=new Set();
+for(const [id,stat] of Object.entries(data.stats)){
+ for(const source of stat.sources){
+  assert(stat.labels.en?.length,id+' verified label');
+  assert(source.gate.length&&source.scope);
+  assert(source.last===undefined||Number.isFinite(source.first));
+  const target=data.targets[source.target];
+  assert(target?.option?.adapter||target?.option?.titanBonus,id+' concrete target');
+  sourceSections.add(target.k);
+ }
+}
+assert.deepEqual([...sourceSections].sort(),['artifacts','biolab','commander','decorations','island','officer','plane','tech','titan']);
+assert(data.stats[50462871].sources.every(s=>s.scope==='crossServer'));
+const timed=report('Атака титанов и самолёта 3%');
+assert.match(timed.note,/первые 20 секунд боя/);
+assert.deepEqual(timed.rows.map(row=>row.option.id),[101711878]);
+assert(!report('Атака войск 3%').rows.some(row=>row.option.id===101711878));
+console.log('Report identities, units, source gates, 9 sections and the 20 locale dictionaries passed');

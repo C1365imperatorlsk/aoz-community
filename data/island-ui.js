@@ -61,7 +61,14 @@ const specialEffects=()=>[...dockIds,...catalog.map(x=>x.id)].flatMap(owner=>{
 });
 let effectLinks;
 root.aozEffectEntries=()=> (effectLinks??=specialEffects()).map(([owner,id])=>[owner,id,name(id),[islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')]);
-root.aozSearchOpen=id=>{if(!dockIds.includes(id)&&!catalog.some(x=>x.id===id))return false;go('detail',id);return true};
+root.aozSearchOpen=(id,mode)=>{
+ if(mode==='set'){
+  if(!catalog.some(x=>x.set===id&&x.setRows.length))return false;
+  go('set',id);return true;
+ }
+ if(!dockIds.includes(id)&&!catalog.some(x=>x.id===id))return false;
+ go('detail',id);return true;
+};
 return {render,go};
 }
 return {install,words};})();

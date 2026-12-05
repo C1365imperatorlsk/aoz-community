@@ -34,6 +34,12 @@ function render(){
 $('from').onchange=e=>{stock[index][0]=+e.target.value;stock[index][1]=Math.max(...stock[index].slice(0,2));render()};
 $('to').onchange=e=>{stock[index][1]=+e.target.value;render()};
 $('stock').oninput=e=>{stock[index][2]=Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(+e.target.value)||0));const [a,b,owned]=stock[index];$('missing').textContent=t(9)+': '+fmt(Math.max(0,D.badges[index].levels.slice(a,b).reduce((n,r)=>n+r.require,0)-owned))};render();
+window.aozOpenBadge=id=>{
+ const selected=D.badges.findIndex(badge=>badge.id===id);
+ if(selected<0)return false;
+ document.querySelector('nav button[data-view="badges"]').click();
+ index=selected;render();$('bTitle').scrollIntoView({block:'start'});return true;
+};
 const skillRU={"Building Speed": "Скорость строительства", "Load Boost": "Грузоподъёмность", "Harvest": "Урожай", "Food Production": "Производство продовольствия", "Oil Output": "Добыча нефти", "Food Gather": "Сбор продовольствия", "Oil Gather": "Сбор нефти", "Research Time": "Скорость исследований", "Depot Capacity": "Вместимость склада", "Mobility Recovery": "Восстановление мобильности", "Monster Attack Speed": "Скорость марша против монстров", "Steel Production": "Производство стали", "Mineral Output": "Добыча минералов", "Steel Gather": "Сбор стали", "Mineral Gather": "Сбор минералов", "Gather Speed Up": "Ускорение сбора", "Battle Flag": "Боевой флаг", "Mid-Range Attack": "Атака среднего боя", "Long-Range Attack": "Атака дальнего боя", "Melee Attack": "Атака ближнего боя", "Recall All": "Отзыв всех войск", "Mid-Range HP": "Здоровье среднего боя", "Long-Range HP": "Здоровье дальнего боя", "Melee HP": "Здоровье ближнего боя", "Fleet Speed": "Скорость марша", "Mid-Range Defense": "Защита среднего боя", "Long-Range Defense": "Защита дальнего боя", "Melee Defense": "Защита ближнего боя", "Wounded Capacity": "Вместимость госпиталя", "Fast Expansion": "Быстрое расширение", "Battle SOS": "Боевая помощь (SOS)", "Slaughter": "Бойня"};
 const skillName=s=>{
  if(language==='ru'){const match=s.name.match(/ (?:I|II)$/),suffix=match?.[0]||'',stem=s.name.slice(0,s.name.length-suffix.length);return (skillRU[stem]||stem)+suffix}
