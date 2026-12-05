@@ -31,6 +31,6 @@ jobs:
         run: |
           export AOZ_CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"
           AOZ_BOARD_TEST_PLAYWRIGHT=playwright node tests/board09-integration.mjs
-          for suite in hub-cloud-retry-browser hub-cloud-startup-browser city-smart-import-browser.test.js production-client-20 hub-picker-browser effect-search-browser notification-news-browser notification-category-optout-browser; do
+          for suite in hub-cloud-retry-browser hub-cloud-storage-browser hub-cloud-startup-browser city-smart-import-browser.test.js production-client-20 hub-picker-browser effect-search-browser notification-news-browser notification-category-optout-browser; do
             if [[ "$suite" == *.js ]]; then node "tests/$suite" || exit; else node "tests/$suite.cjs" || exit; fi
           done

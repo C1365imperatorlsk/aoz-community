@@ -175,7 +175,8 @@ const HubSyncClient = ((HubSyncState) => {
 
     function close(){closed=true;generation++;account=null;liveCredential='';review=null}
     const confirmedRevision=()=>journal(identity())?.revision??null;
-    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,confirmedRevision,close});
+    const hasLocalChanges=()=>!same(journal(identity())?.data??{},readLocal());
+    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,confirmedRevision,hasLocalChanges,close});
   }
   return Object.freeze({create});
 })(typeof module!=='undefined'?require('./hub-sync-state.js'):HubSyncState);

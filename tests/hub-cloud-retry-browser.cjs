@@ -26,16 +26,32 @@ await c.route('**/*',async route=>{
  return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:false}});
 });
 const p=await c.newPage();await p.goto(home);const f=p.frameLocator('iframe[title="AOZ Community Hub"]');
-const m=f.locator('#hubCity [data-city-stock="0"]');await f.locator('#hubCity').evaluate(()=>{hubShow('city');window.aozFinishSplash?.();});
-await m.fill('20000');await p.locator('#status').waitFor({state:'visible'});
-await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+const m=f.locator('#hubCity [data-city-stock="0"]');
+const status=p.locator('#status');
+const synced=stock=>p.waitForFunction(([stock,index])=>{
+ const base=JSON.parse(localStorage.getItem('aozHubCloud_v1:7001:base')||'null');
+ const raw=base?.data?.aozMyCity_v1;
+ return raw&&JSON.parse(raw).profiles.global.stock[index]===stock;
+},Array.isArray(stock)?stock:[stock,0]);
+await status.waitFor({state:'hidden'});
+await p.evaluate(()=>{
+ window.fixtureBanners=[];
+ const node=document.querySelector('#status');
+ new MutationObserver(()=>{if(!node.hidden)window.fixtureBanners.push(node.textContent);})
+   .observe(node,{attributes:true,childList:true,subtree:true});
+});
+await f.locator('#hubHome').evaluate(()=>hubShow('titan'));
+assert.equal(await f.locator('#hubTitan').isVisible(),true);
+await f.locator('#hubCity').evaluate(()=>{hubShow('city');window.aozFinishSplash?.();});
+await m.fill('20000');await synced('20000');
+assert.deepEqual(await p.evaluate(()=>fixtureBanners),[],'Navigation and successful automatic retry stay quiet');
 assert.equal(writes,2);
 assert.equal(await m.inputValue(),'20000');
 failMode='always';
 await m.fill('30000');await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено на устройстве. Не удалось синхронизировать.',{},{timeout:14000});
 assert.equal(writes,6);assert.equal(await m.inputValue(),'30000');
 failMode='never';await p.locator('#syncRetry').click();
-await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+await synced('30000');await status.waitFor({state:'hidden'});
 assert.equal(writes,7);assert.equal(JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock[0],'30000');
 
 advanceRemote=true;
@@ -81,7 +97,7 @@ assert.equal(await m.inputValue(),'999');assert.equal(writes,7);
 await f.locator('[data-city-json-cancel]').click();
 assert.equal(await m.inputValue(),'999');assert.equal(writes,7);
 await choose();await f.locator('[data-city-json-confirm]').click();
-await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+await synced('7654');await status.waitFor({state:'hidden'});
 assert.equal(await m.inputValue(),'7654');assert.equal(writes,8);
 assert.equal(JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock[0],'7654');
 console.log('Cloud save: bounded retry, safe cloud selection, backup of both versions, ephemeral guest mode, explicit verified City JSON recovery');
@@ -96,7 +112,7 @@ const second=f.locator('#hubCity [data-city-stock="1"]');
 await setNewDeviceSnapshot('999');
 assert.equal(await m.inputValue(),'7654','Open form still displays the previous revision');
 await second.fill('777');
-await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+await synced(['777',1]);await status.waitFor({state:'hidden'});
 assert.deepEqual(inventory().slice(0,2),['999','777']);
 assert.equal(await m.inputValue(),'999');
 assert.equal(await second.evaluate(input=>input===document.activeElement),true);
@@ -109,5 +125,21 @@ assert.equal(writes,writesBeforeConflict);
 const fieldBackups=await f.locator('#hubCity').evaluate(()=>CityProfile.backups(HubPreferenceStorage));
 assert(fieldBackups.some(copy=>JSON.parse(copy.raw).profiles.global.stock[0]==='1234'),'The conflicting edit remains in the device backups');
 console.log('Stale City form: disjoint edits merge and overlapping edits are preserved in a device backup');
+const beforeOffline=writes;
+await p.evaluate(()=>Object.defineProperty(navigator,'onLine',{configurable:true,value:false}));
+await m.fill('40001');
+assert.equal(await status.isVisible(),false);
+await p.waitForFunction(()=>!document.querySelector('#status').hidden &&
+  document.querySelector('#syncStatusText').textContent==='Сохранено на устройстве. Не удалось синхронизировать.',
+  {},{timeout:13000});
+assert.equal(writes,beforeOffline);
+assert.equal(await p.evaluate(key=>JSON.parse(localStorage.getItem(key)).profiles.global.stock[0],profileKey),'40001');
+await p.evaluate(()=>delete navigator.onLine);
+await p.locator('#syncRetry').click();
+await synced('40001');
+await status.waitFor({state:'hidden'});
+console.log('Offline: retained the local edit, warned only after the retry window, and synchronized on demand');
+
+
 
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

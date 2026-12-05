@@ -15,6 +15,7 @@
   globalThis.aozClaimOpenMetric=()=>{if(openedMetric)return false;openedMetric=true;return true;};
   const hideSplash=source=>{
     if(!frame||source!==frame.contentWindow||leaving)return;
+    try{bindFrame(frame.contentDocument);}catch{}
     leaving=true;guestButton.hidden=true;
     requestAnimationFrame(()=>{
       if(reduce){splash.hidden=true;return}
@@ -26,7 +27,7 @@
   const retryButton=document.getElementById('syncRetry');
   const statusText=document.getElementById('syncStatusText');
   const reviewBox=document.getElementById('syncReview');
-  let statusCode=-1,canRetry=false,noticeTimer,review=null,reviewDraft=null;
+  let statusCode=-1,canRetry=false,review=null,reviewDraft=null;
   const language=()=>{
     let tag;
     try{tag=frame?.contentDocument?.getElementById('lang')?.value}catch{}
@@ -55,11 +56,10 @@
     });
   }
   function say(code,retry=false){
-    clearTimeout(noticeTimer);statusCode=code;canRetry=retry;paint();
-    if(code===3)noticeTimer=setTimeout(hideStatus,3000);
+    statusCode=code;canRetry=retry;paint();
   }
   function clearReview(){review=null;reviewDraft=null;reviewBox.hidden=true;reviewBox.replaceChildren();}
-  function hideStatus(){clearReview();clearTimeout(noticeTimer);statusCode=-1;status.hidden=true;retryButton.hidden=true;}
+  function hideStatus(){clearReview();statusCode=-1;status.hidden=true;retryButton.hidden=true;}
   const appURL=new URL('../index.html',location.href);
   appURL.search=location.search;
   const guest=()=>{
@@ -75,7 +75,7 @@
   const visible=()=>document.visibilityState!=='hidden';
   function later(delay=500){
     clearTimeout(timer);
-    if(!busy&&!hold&&visible()&&navigator.onLine!==false)timer=setTimeout(()=>void sync(),delay);
+    if(!busy&&!hold&&visible())timer=setTimeout(()=>void sync(),delay);
   }
   function retryNow(){if(busy)return;attempts=0;hold=false;void sync(false,null,statusCode===8);}
   retryButton.onclick=retryNow;
@@ -84,28 +84,27 @@
       ['unavailable','local-changed','busy','rate-limited'].includes(error?.message);
   }
   function scheduleRetry(){
-    if(attempts>=delays.length){hold=true;say(1,true);return}
-    say(0,true);
+    if(attempts>=delays.length){hold=true;if(dirty)say(1,true);else hideStatus();return}
     later(delays[attempts++]);
+  }
+  const wired=new WeakSet();
+  function bindFrame(doc){
+    if(!doc||wired.has(doc))return;
+    wired.add(doc);
+    for(const type of ['click','change','input','keydown'])doc.addEventListener(type,e=>{if(e.isTrusted)interacted=true},true);
+    doc.addEventListener('change',e=>{if(e.target?.id==='lang')paint();});
+      doc.addEventListener('load',e=>{if(e.target?.tagName==='IFRAME')try{bindFrame(e.target.contentDocument)}catch{}},true);
+      for(const f of doc.querySelectorAll('iframe'))try{bindFrame(f.contentDocument)}catch{}
   }
   function open(){
     if(frame)return;
     frame=document.createElement('iframe');
     frame.title='AOZ Community Hub';
-    const wired=new WeakSet();
-    function bind(doc){
-      if(!doc||wired.has(doc))return;
-      wired.add(doc);
-      for(const type of ['click','change','input','keydown'])doc.addEventListener(type,e=>{if(e.isTrusted)interacted=true},true);
-      doc.addEventListener('change',e=>{if(e.target?.id==='lang')paint();});
-      doc.addEventListener('load',e=>{if(e.target?.tagName==='IFRAME')try{bind(e.target.contentDocument)}catch{}},true);
-      for(const f of doc.querySelectorAll('iframe'))try{bind(f.contentDocument)}catch{}
-    }
     frame.addEventListener('load',()=>{
       try{
         const doc=frame.contentDocument;
         if(!doc||doc.URL==='about:blank')return;
-        bind(doc);paint();
+        bindFrame(doc);paint();
         // Safety net for a cached inner app without the ready callback.
         hideSplash(frame.contentWindow);
       }catch{hideSplash(frame.contentWindow)}
@@ -119,7 +118,7 @@
   async function sync(initial=false,choice=null,reloadOnChange=false){
     if(busy||hold&&!initial)return;
     clearTimeout(timer);
-    if(!initial&&navigator.onLine===false){say(1,true);return}
+    if(!initial&&navigator.onLine===false){if(dirty)scheduleRetry();return}
     busy=true;
     retryButton.disabled=true;if(review)paint();
     const changedHere=dirty;
@@ -140,9 +139,8 @@
           clearReview();dirty=true;again=true;break;
         case 'synced':
           clearReview();attempts=0;
-          if(dirty){say(0,true);again=true;}
-          else if(changedHere||result.resolved)say(3);
-          else hideStatus();
+          if(dirty)again=true;
+          hideStatus();
           if(result.changed.length&&frame&&(result.resolved||reloadOnChange||!interacted)&&!dirty)reload();
           break;
       }
@@ -152,10 +150,10 @@
         guest();return;
       }
       if(['auth','telegram_auth','no-telegram'].includes(error?.message)){
-        hold=true;say(7,false);return;
+        hold=true;if(dirty)say(7,false);else hideStatus();return;
       }
       if(transient(error))wait=true;
-      else{hold=true;say(1,true);}
+      else{hold=true;if(dirty)say(1,true);else hideStatus();}
     }finally{
       busy=false;retryButton.disabled=false;if(review)paint();
       if(wait)scheduleRetry();
@@ -184,24 +182,43 @@
     };
     const set=(k,v)=>{
       const tracked=HubSyncState.keys.includes(k);
-      if(tracked&&!interacted){bootDefaults.set(k,v);return;}
-      if(tracked)bootDefaults.delete(k);
       const prev=tracked?client.scoped.getItem(k):localStorage.getItem(deviceKey(k));
-      if(prev===v)return;
-      if(tracked){
-        client.scoped.setItem(k,v);
-        if(interacted){dirty=true;attempts=0;if(!hold){say(0,true);later();}}
-      } else if(v===null)localStorage.removeItem(deviceKey(k));
-      else localStorage.setItem(deviceKey(k),v);
+      // The City form verifies its write by reading this adapter back. Its
+      // profile must always go to persistent storage, including before load.
+      if(tracked&&!interacted&&k!=='aozMyCity_v1'){bootDefaults.set(k,v);return;}
+      if(prev!==v){
+        if(tracked){
+          if(v===null)client.scoped.removeItem(k);else client.scoped.setItem(k,v);
+          if(client.scoped.getItem(k)!==v)throw Error('storage-write');
+          let needsSync=true;
+          try{
+            const before=HubSyncState.snapshot(key=>key===k?prev:null);
+            const after=HubSyncState.snapshot(key=>key===k?v:null);
+            needsSync=before[k]!==after[k];
+          }catch{/* A value the cloud cannot accept still belongs in the local profile. */}
+          if(needsSync){
+            dirty=true;attempts=0;
+            if(statusCode===1){hold=false;hideStatus();}
+            if(!hold)later();
+          }
+        }else if(v===null)localStorage.removeItem(deviceKey(k));
+        else localStorage.setItem(deviceKey(k),v);
+      }
+      if(tracked)bootDefaults.delete(k);
     };
     globalThis.AOZ_HUB_SYNC_STORAGE={
       accountScoped:true,
-      getItem:k=>HubSyncState.keys.includes(k)?(bootDefaults.has(k)?bootDefaults.get(k):client.scoped.getItem(k)):localStorage.getItem(deviceKey(k)),
+      getItem:k=>{
+        if(!HubSyncState.keys.includes(k))return localStorage.getItem(deviceKey(k));
+        const persistent=client.scoped.getItem(k);
+        return bootDefaults.has(k)?bootDefaults.get(k):persistent;
+      },
       setItem:(k,v)=>set(k,String(v)),removeItem:k=>set(k,null)
     };
     globalThis.AOZ_HUB_SYNC_PREVIEW=true;
     globalThis.AOZ_HUB_SYNC_TELEGRAM=true;
     globalThis.aozHideCloudSplash=hideSplash;
+    try{dirty=client.hasLocalChanges();}catch{}
     open();
     void sync(true);
     window.addEventListener('online',()=>{if(!hold)retryNow();});
