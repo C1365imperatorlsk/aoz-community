@@ -37,7 +37,7 @@
     }
     frame.src='../index.html';
   };
-  function showConflicts(keys){
+  function showConflicts(keys,reviewToken){
     const picks={};
     conflictBox.replaceChildren();
     for(const key of keys){
@@ -51,17 +51,17 @@
       label.append(choice);conflictBox.append(label);
     }
     const save=document.createElement('button');save.textContent='Применить выбор';
-    save.onclick=()=>{if(keys.every(k=>picks[k]))void run(picks)};
+    save.onclick=()=>{if(keys.every(k=>picks[k]))void run(picks,reviewToken)};
     conflictBox.append(save);
   }
-  async function run(pick={}){
+  async function run(pick={},reviewToken=null){
     if(pending)return;
     pending=true; syncButton.disabled=true; activate.disabled=true;
     try{
-      const result=await client.sync({allowUpload,pick});
+      const result=await client.sync({allowUpload,pick,reviewToken});
       if(result.status==='review'){
         say('На устройстве и в облаке разные данные. Ничего не заменено.');
-        showConflicts(result.conflicts);
+        showConflicts(result.conflicts,result.reviewToken);
         return;
       }
       conflictBox.replaceChildren();

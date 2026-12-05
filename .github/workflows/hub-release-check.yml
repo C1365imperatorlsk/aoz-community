@@ -22,7 +22,11 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Local behavior and calculation tests
         run: |
-          node --test tests/city-goals.test.cjs tests/city-profile.test.js tests/city-profile-sync.test.js tests/city-stock.test.js tests/city-smart-import.test.js tests/city-smart-import-ocr.test.js tests/city-import-language-contract.test.js tests/effect-search.test.cjs tests/language-picker.test.js tests/message-editor-core.test.js tests/news-campaign.test.cjs tests/plane-integration.test.js tests/plane-final-acceptance.test.js tests/technology-core.test.js tests/island-core.test.js
+          node --test tests/hub-cloud-review.test.cjs tests/city-profile-json-recovery.test.js tests/city-goals.test.cjs tests/city-profile.test.js tests/city-profile-sync.test.js tests/city-stock.test.js tests/city-smart-import.test.js tests/city-smart-import-ocr.test.js tests/city-import-language-contract.test.js tests/effect-search.test.cjs tests/language-picker.test.js tests/message-editor-core.test.js tests/news-campaign.test.cjs tests/plane-integration.test.js tests/plane-final-acceptance.test.js tests/technology-core.test.js tests/island-core.test.js
+      - name: Admin and board regression with local fixtures
+        run: |
+          node --test tests/backend-admin-access.test.js
+          node tests/board09-integration.mjs
       - name: Browser regression with mocked Telegram and cloud endpoints
         run: |
           export AOZ_CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"

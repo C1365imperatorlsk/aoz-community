@@ -23,21 +23,41 @@
   };
   const retryButton=document.getElementById('syncRetry');
   const statusText=document.getElementById('syncStatusText');
-  let statusCode=-1,canRetry=false,noticeTimer;
-  const copy=()=>{
+  const reviewBox=document.getElementById('syncReview');
+  let statusCode=-1,canRetry=false,noticeTimer,review=null,reviewDraft=null;
+  const language=()=>{
     let tag;
     try{tag=frame?.contentDocument?.getElementById('lang')?.value}catch{}
-    return AOZSyncStatusCopy(tag||globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language);
+    const raw=String(tag||globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language).toLowerCase().replaceAll('_','-');
+    return /^zh-(?:hans|cn|sg|my)(?:-|$)/.test(raw)?'zh-hans':raw.split('-')[0];
   };
   function paint(){
     if(statusCode<0)return;
-    const t=copy();statusText.textContent=t[statusCode];retryButton.textContent=t[2];retryButton.hidden=!canRetry;status.dir='auto';status.hidden=false;
+    const l=language(), t=AOZSyncStatusCopy(l);
+    statusText.textContent=t[statusCode];retryButton.textContent=t[2];retryButton.hidden=!canRetry;status.dir=l==='ar'?'rtl':'ltr';status.hidden=false;
+    if(!review){reviewBox.hidden=true;reviewBox.replaceChildren();return;}
+    const active=review;
+    HubConflictUI.mount(reviewBox,{
+      review:active,locale:l,disabled:busy,draft:reviewDraft,
+      title:key=>{try{return frame?.contentWindow?.aozSyncSectionTitle?.(key)}catch{return null}},
+      apply:pick=>{if(busy||review!==active)return;hold=false;attempts=0;void sync(false,{pick,reviewToken:active.reviewToken});},
+      download:()=>{
+        try{
+          const backup=client.reviewBackup(active.reviewToken);if(!backup)return;
+          const data=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+          const url=URL.createObjectURL(data), link=document.createElement('a');
+          link.href=url;link.download='aoz-conflicting-copies.json';document.body.append(link);
+          link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
+        }catch{/* The displayed choices remain intact. */}
+      }
+    });
   }
   function say(code,retry=false){
     clearTimeout(noticeTimer);statusCode=code;canRetry=retry;paint();
     if(code===3)noticeTimer=setTimeout(hideStatus,3000);
   }
-  function hideStatus(){clearTimeout(noticeTimer);statusCode=-1;status.hidden=true;retryButton.hidden=true;}
+  function clearReview(){review=null;reviewDraft=null;reviewBox.hidden=true;reviewBox.replaceChildren();}
+  function hideStatus(){clearReview();clearTimeout(noticeTimer);statusCode=-1;status.hidden=true;retryButton.hidden=true;}
   const appURL=new URL('../index.html',location.href);
   appURL.search=location.search;
   const guest=()=>{
@@ -46,7 +66,7 @@
   };
   if(!config?.publicBeta){guest();return}
   let client,account,frame,busy=false,dirty=false,timer,interacted=false,attempts=0,hold=false;
-  const delays=[800,2000,5000];
+  const delays=[800,2000,5000],bootDefaults=new Map();
   const visible=()=>document.visibilityState!=='hidden';
   function later(delay=500){
     clearTimeout(timer);
@@ -72,7 +92,7 @@
       if(!doc||wired.has(doc))return;
       wired.add(doc);
       for(const type of ['click','change','input','keydown'])doc.addEventListener(type,e=>{if(e.isTrusted)interacted=true},true);
-      doc.addEventListener('change',paint);
+      doc.addEventListener('change',e=>{if(e.target?.id==='lang')paint();});
       doc.addEventListener('load',e=>{if(e.target?.tagName==='IFRAME')try{bind(e.target.contentDocument)}catch{}},true);
       for(const f of doc.querySelectorAll('iframe'))try{bind(f.contentDocument)}catch{}
     }
@@ -89,37 +109,38 @@
     document.body.append(frame);
   }
   function reload(){
-    if(frame)frame.contentWindow.location.reload();
+    if(frame){interacted=false;bootDefaults.clear();frame.contentWindow.location.reload();}
   }
-  async function sync(initial=false){
+  async function sync(initial=false,choice=null){
     if(busy||hold&&!initial)return;
     clearTimeout(timer);
     if(!initial&&navigator.onLine===false){say(1,true);return}
     busy=true;
-    retryButton.disabled=true;
+    retryButton.disabled=true;if(review)paint();
     const changedHere=dirty;
     dirty=false;
     let wait=false,again=false;
     try {
-      const result=await client.sync({allowUpload:initial||changedHere});
+      const result=await client.sync({allowUpload:initial||changedHere||Boolean(choice),...choice});
       switch(result.status){
-        case 'retry': dirty=dirty||changedHere;wait=true;break;
+        case 'retry': clearReview();dirty=dirty||changedHere;wait=true;break;
         case 'review':
+          review=result;reviewDraft=Object.create(null);
           dirty=dirty||changedHere;hold=true;say(4,true);break;
         case 'deleted':
-          dirty=dirty||changedHere;hold=true;say(5,false);break;
+          clearReview();dirty=dirty||changedHere;hold=true;say(5,false);break;
         case 'upload-needed':
-          dirty=true;again=true;break;
+          clearReview();dirty=true;again=true;break;
         case 'synced':
-          attempts=0;
+          clearReview();attempts=0;
           if(dirty){say(0,true);again=true;}
-          else if(changedHere)say(3);
+          else if(changedHere||result.resolved)say(3);
           else hideStatus();
-          if(result.changed.length&&frame&&!interacted&&!dirty)reload();
+          if(result.changed.length&&frame&&(result.resolved||!interacted)&&!dirty)reload();
           break;
       }
     }catch(error){
-      dirty=dirty||changedHere;
+      clearReview();dirty=dirty||changedHere;
       if(error?.message==='account-changed'||error?.message==='account-mismatch'){
         guest();return;
       }
@@ -129,7 +150,7 @@
       if(transient(error))wait=true;
       else{hold=true;say(1,true);}
     }finally{
-      busy=false;retryButton.disabled=false;
+      busy=false;retryButton.disabled=false;if(review)paint();
       if(wait)scheduleRetry();
       else if(again)later();
     }
@@ -138,6 +159,14 @@
     client=HubSyncClient.create({storage:localStorage,request:config.request,credential:config.credential});
     account=await client.connect();
     const signed=config.credential();
+    globalThis.AOZHubDeviceRecoveryIdentity=()=>{
+      if(config.credential()!==signed)return null;
+      let user;
+      try{user=JSON.parse(new URLSearchParams(signed).get('user'));}catch{}
+      if(String(user?.id)!==account)return null;
+      const username=typeof user.username==='string'&&/^[A-Za-z0-9_]{1,32}$/.test(user.username)?'@'+user.username:'';
+      try{return Object.freeze({accountId:account,label:username||'#'+account,revision:client.confirmedRevision()});}catch{return null;}
+    };
     // Only migrate previously account-scoped data. Legacy keys shared by a
     // WebView are never read or copied into another account.
     try{await client.migrate(k=>localStorage.getItem(k+':telegram:'+account),{accountScoped:true})}catch{}
@@ -146,7 +175,6 @@
       if(!localOnly.test(k)||config.credential()!==signed)throw Error('unknown-setting');
       return 'aozHubPreviewDevice_v1:'+account+':'+k;
     };
-    const bootDefaults=new Map();
     const set=(k,v)=>{
       const tracked=HubSyncState.keys.includes(k);
       if(tracked&&!interacted){bootDefaults.set(k,v);return;}

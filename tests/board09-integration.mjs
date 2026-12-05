@@ -37,6 +37,10 @@ export async function fixture(config={}){
  await apply('aoz_board_private_pilot.sql');
  await apply('aoz_board_v09.sql');
  await apply('aoz_board_v09_translation.sql');
+ // The rules RPC depends on the current trade and localized-notice schema.
+ await apply('aoz_board_v09_trade.sql');
+ await apply('aoz_board_localized_rejection_reasons.sql');
+ await apply('aoz_board_versioned_rules_acceptance.sql');
  const storage=new Map(), requests=[];
  let receiver;
  const originalFetch=globalThis.fetch, originalDeno=globalThis.Deno;
@@ -116,7 +120,7 @@ const good=async(actor,action,input,username)=>{
 const wrong=async(actor,action,input)=>{
  const r=await call(actor,action,input);assert.ok(r.httpStatus>=400||r.ok===false,action+' unexpectedly succeeded '+JSON.stringify(r));return r;
 };
-const listing={game:'global',category:'other',world:'202',title:'Local classified listing',description:'A synthetic description with no personal data.',source_lang:'en',price:29.5,currency:'USD',city_level:25,power:32000,contact:true};
+const listing={game:'v3',category:'rss_sale',world:'202',title:'Local classified listing',description:'A synthetic description with no personal data.',source_lang:'en',price:29.5,currency:'USD',resource_type:'food',resource_amount:32000,contact:true};
 const findId=r=>r.id??r.listing?.id;
 const findRevision=r=>r.revision_id??r.listing?.revision_id;
 const textOf=r=>r.listing?.title??r.title;
@@ -127,16 +131,31 @@ try{
    const grant=await call(stranger,'access');assert.equal(grant.allowed??grant.access?.allowed??false,false);
    await wrong(stranger,'set_settings',{enabled:true,public_enabled:true});
  });
- await check('Owner opens only a test cohort and enables a single per-game category',async()=>{
-   await good(owner,'set_settings',{enabled:true,public_enabled:false});
+ await check('Owner accepts current rules and configures the closed trade cohort',async()=>{
+   const before=await wrong(owner,'translation_settings',{enabled:true});
+   assert.equal(before.httpStatus,403);
+   assert.equal(before.error,'rules_required');
+   const acceptRules=async actor=>{
+     const access=await good(actor,'access',{});
+     assert.ok(Number.isInteger(access.rules_version));
+     const accepted=await good(actor,'accept_rules',{rules_version:access.rules_version});
+     assert.equal(accepted.rules_accepted,true);
+   };
+   await acceptRules(owner);
+   const board=await good(owner,'set_settings',{enabled:true,public_enabled:false});
+   assert.deepEqual(board.settings,{enabled:true,public_enabled:false});
    await good(owner,'set_user',{telegram_id:seller,role:'tester'});
    await good(owner,'set_user',{telegram_id:buyer,role:'tester'});
-   await good(owner,'set_category',{game:'global',category:'other',enabled:true});
+   await acceptRules(seller);
+   await acceptRules(buyer);
+   await good(owner,'set_category',{game:'v3',category:'rss_sale',enabled:true});
+   await good(owner,'set_category',{game:'v1',category:'rss_sale',enabled:false});
    await wrong(owner,'set_category',{game:'global',category:'account_sale',enabled:true});
    await wrong(stranger,'list',{});
  });
  await check('Create rejects disabled category and is idempotent',async()=>{
-   await wrong(seller,'create',{request_id:randomUUID(),listing:{...listing,game:'v1'},images:[]});
+   const disabled=await wrong(seller,'create',{request_id:randomUUID(),listing:{...listing,game:'v1'},images:[]});
+   assert.equal(disabled.error,'category_disabled');
    const body={request_id:randomUUID(),listing,images:[]};
    created=await good(seller,'create',body);
    id=findId(created);reviewId=findRevision(created);
@@ -149,7 +168,7 @@ try{
  });
  await check('Owner approval publishes to the cohort and exposes opted-in Telegram contact',async()=>{
    await good(owner,'moderate',moderation(id,reviewId,'approve'));
-   const feed=await good(buyer,'list',{game:'global',category:'other',q:'Local classified',lang:'en'});
+   const feed=await good(buyer,'list',{game:'v3',category:'rss_sale',q:'Local classified',lang:'en'});
    assert.ok(feed.listings?.some(item=>item.id===id),JSON.stringify(feed));
    const d=await good(buyer,'detail',{id,lang:'en'});
    assert.equal(textOf(d),listing.title);
@@ -195,7 +214,7 @@ try{
    assert.equal(externalFixtureCalls,1);
    const translated=await good(buyer,'detail',{id,lang:'ar'});
    assert.equal(translated.translation?.title,'نتيجة اختبار');
-   const listingOnFeed=(await good(buyer,'list',{game:'global',lang:'ar'})).listings.find(entry=>entry.id===id);
+   const listingOnFeed=(await good(buyer,'list',{game:'v3',lang:'ar'})).listings.find(entry=>entry.id===id);
    assert.equal(listingOnFeed.translation?.title,'نتيجة اختبار');
    await good(owner,'translation_settings',{enabled:false});
    delete F.env.AOZ_BOARD_TRANSLATION_PROVIDER;

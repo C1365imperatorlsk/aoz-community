@@ -1,10 +1,10 @@
 const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage: deviceStorage,
-      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang}) {
+      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang, recoveryIdentity}) {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
-    let pending = null, fileRequest = 0, readingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
+    let pending = null, fileRequest = 0, readingFile = false, pickingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
     function load() {
       const loaded = CityProfile.load(storage, meta);
       ({data, state: status, writable, baseline, raw: currentRaw} = loaded);
@@ -59,7 +59,7 @@ const CityProfileUI = (() => {
       }
     }
     function hasDraft() {
-      return Boolean(readingFile || pending || smartImport?.hasDraft() || stockImport?.hasDraft() || cloudPrompt ||
+      return Boolean(readingFile || pickingFile || pending || smartImport?.hasDraft() || stockImport?.hasDraft() || cloudPrompt ||
         document.activeElement?.matches('[data-city-stock][aria-invalid="true"]'));
     }
     function canReceiveCloud() {
@@ -97,7 +97,7 @@ const CityProfileUI = (() => {
     }
     function save(options = {}) {
       if (updateScope()) { render(); activate(); return false; }
-      pending = null; fileRequest++; readingFile = false; transfer?.replaceChildren();
+      pending = null; fileRequest++; readingFile = pickingFile = false; transfer?.replaceChildren();
       if (!writable) { labelStatus(); return false; }
       // The first write over a stored text that was never confirmed valid keeps a pinned copy of it.
       const condition = accountId ? {ifCurrent: currentRaw} : {};
@@ -227,7 +227,7 @@ const CityProfileUI = (() => {
     }
     function backupText() { return CityProfile.serialize(data, meta, 2); }
     function showText() {
-      fileRequest++; pending = null;
+      fileRequest++; pending = null; readingFile = pickingFile = false;
       transfer.replaceChildren();
       const label = node('label', 'cpField', w().backupText); textArea = node('textarea', 'cpBackupText');
       textArea.readOnly = true; textArea.value = backupText(); textArea.dir = 'ltr'; label.append(textArea);
@@ -241,42 +241,129 @@ const CityProfileUI = (() => {
       offer(backupText(), fileName(''));
       showText();
     }
-    function offerReplacement(imported, done) {
-      pending = imported; transfer.append(node('p', '', w().importReady));
+    const jsonRecoveryCopy = {
+      ru: ['Восстановить профиль из JSON', 'Проверьте файл и аккаунт. Подтверждение заменит данные города для этого аккаунта.', 'Профиль или аккаунт изменились. Выберите файл заново.', 'Подтвердите вход в Telegram, чтобы восстановить профиль.'],
+      en: ['Restore profile from JSON', 'Check the file and destination account. Confirming replaces city data for this account.', 'The profile or account changed. Select the file again.', 'Verify your Telegram account to restore a profile.'],
+      es: ['Restaurar perfil desde JSON', 'Revisa el archivo y la cuenta de destino. Al confirmar, se reemplazarán los datos de ciudad de esta cuenta.', 'El perfil o la cuenta cambió. Vuelve a seleccionar el archivo.', 'Verifica tu cuenta de Telegram para restaurar un perfil.'],
+      ar: ['استعادة الملف الشخصي من JSON', 'راجع الملف والحساب المستهدف. سيؤدي التأكيد إلى استبدال بيانات المدينة لهذا الحساب.', 'تغيّر الملف الشخصي أو الحساب. اختر الملف مرة أخرى.', 'تحقق من حسابك على تيليجرام لاستعادة الملف الشخصي.'],
+      vi: ['Khôi phục hồ sơ từ JSON', 'Kiểm tra tệp và tài khoản đích. Xác nhận sẽ thay thế dữ liệu thành phố của tài khoản này.', 'Hồ sơ hoặc tài khoản đã thay đổi. Hãy chọn lại tệp.', 'Xác minh tài khoản Telegram để khôi phục hồ sơ.'],
+      zh: ['從 JSON 還原檔案', '請檢查檔案和目標帳號。確認後將取代此帳號的城市資料。', '檔案或帳號已變更。請重新選擇檔案。', '請先驗證 Telegram 帳號再還原檔案。'],
+      'zh-hans': ['从 JSON 恢复档案', '请检查文件和目标账号。确认后将替换此账号的城市数据。', '档案或账号已更改。请重新选择文件。', '请先验证 Telegram 账号再恢复档案。'],
+      hr: ['Vrati profil iz JSON-a', 'Provjerite datoteku i odredišni račun. Potvrdom zamjenjujete podatke o gradu na ovom računu.', 'Profil ili račun je promijenjen. Ponovno odaberite datoteku.', 'Potvrdite Telegram račun za vraćanje profila.'],
+      it: ['Ripristina il profilo da JSON', 'Controlla il file e l’account di destinazione. La conferma sostituisce i dati della città per questo account.', 'Il profilo o l’account è cambiato. Seleziona di nuovo il file.', 'Verifica il tuo account Telegram per ripristinare il profilo.'],
+      de: ['Profil aus JSON wiederherstellen', 'Prüfe die Datei und das Zielkonto. Die Bestätigung ersetzt die Stadtdaten für dieses Konto.', 'Profil oder Konto wurde geändert. Wähle die Datei erneut aus.', 'Bestätige dein Telegram-Konto, um ein Profil wiederherzustellen.', 'Profile ersetzen', 'Abbrechen', 'Inhalt der Sicherung', 'Profile wiederhergestellt', 'Speichern fehlgeschlagen', 'Die Datei ist keine gültige Profilsicherung.', 'Die Bestätigung ersetzt die Stadtdaten auf diesem Gerät.'],
+      nl: ['Profiel herstellen uit JSON', 'Controleer het bestand en het doelaccount. Bevestigen vervangt de stadsgegevens voor dit account.', 'Het profiel of account is gewijzigd. Selecteer het bestand opnieuw.', 'Verifieer je Telegram-account om een profiel te herstellen.', 'Profielen vervangen', 'Annuleren', 'Inhoud van de back-up', 'Profielen hersteld', 'Opslaan mislukt', 'Het bestand is geen geldige profielback-up.', 'Bevestigen vervangt de stadsgegevens op dit apparaat.'],
+      fr: ['Restaurer le profil depuis un fichier JSON', 'Vérifiez le fichier et le compte de destination. La confirmation remplacera les données de la ville pour ce compte.', 'Le profil ou le compte a changé. Sélectionnez de nouveau le fichier.', 'Vérifiez votre compte Telegram pour restaurer un profil.', 'Remplacer les profils', 'Annuler', 'Contenu de la sauvegarde', 'Profils restaurés', 'Échec de l’enregistrement', 'Ce fichier n’est pas une sauvegarde de profil valide.', 'La confirmation remplacera les données de la ville sur cet appareil.'],
+      ja: ['JSONからプロフィールを復元', 'ファイルと復元先アカウントを確認してください。確定すると、このアカウントの都市データが置き換わります。', 'プロフィールまたはアカウントが変更されました。ファイルを選び直してください。', 'プロフィールを復元するには、Telegramアカウントを確認してください。', 'プロフィールを置き換える', 'キャンセル', 'バックアップの内容', 'プロフィールを復元しました', '保存できませんでした', '有効なプロフィールバックアップではありません。', '確定すると、この端末の都市データが置き換わります。'],
+      ko: ['JSON에서 프로필 복원', '파일과 대상 계정을 확인하세요. 확인하면 이 계정의 도시 데이터가 바뀝니다.', '프로필 또는 계정이 변경되었습니다. 파일을 다시 선택하세요.', '프로필을 복원하려면 Telegram 계정을 인증하세요.', '프로필 교체', '취소', '백업 내용', '프로필을 복원했습니다', '저장하지 못했습니다', '유효한 프로필 백업 파일이 아닙니다.', '확인하면 이 기기의 도시 데이터가 바뀝니다.'],
+      th: ['กู้คืนโปรไฟล์จาก JSON', 'ตรวจสอบไฟล์และบัญชีปลายทาง การยืนยันจะแทนที่ข้อมูลเมืองของบัญชีนี้', 'โปรไฟล์หรือบัญชีมีการเปลี่ยนแปลง โปรดเลือกไฟล์ใหม่', 'ยืนยันบัญชี Telegram เพื่อกู้คืนโปรไฟล์', 'แทนที่โปรไฟล์', 'ยกเลิก', 'เนื้อหาของข้อมูลสำรอง', 'กู้คืนโปรไฟล์แล้ว', 'บันทึกไม่สำเร็จ', 'ไฟล์นี้ไม่ใช่ข้อมูลสำรองของโปรไฟล์ที่ถูกต้อง', 'การยืนยันจะแทนที่ข้อมูลเมืองบนอุปกรณ์นี้'],
+      tr: ['Profili JSON’dan geri yükle', 'Dosyayı ve hedef hesabı kontrol et. Onaylarsan bu hesabın şehir verileri değiştirilir.', 'Profil veya hesap değişti. Dosyayı yeniden seç.', 'Profili geri yüklemek için Telegram hesabını doğrula.', 'Profilleri değiştir', 'İptal', 'Yedek içeriği', 'Profiller geri yüklendi', 'Kaydedilemedi', 'Bu dosya geçerli bir profil yedeği değil.', 'Onaylarsan bu cihazdaki şehir verileri değiştirilir.'],
+      pl: ['Przywróć profil z pliku JSON', 'Sprawdź plik i konto docelowe. Potwierdzenie zastąpi dane miasta na tym koncie.', 'Profil lub konto uległo zmianie. Wybierz plik ponownie.', 'Zweryfikuj konto Telegram, aby przywrócić profil.', 'Zastąp profile', 'Anuluj', 'Zawartość kopii zapasowej', 'Profile przywrócono', 'Nie udało się zapisać', 'Ten plik nie jest prawidłową kopią zapasową profilu.', 'Potwierdzenie zastąpi dane miasta na tym urządzeniu.'],
+      ms: ['Pulihkan profil daripada JSON', 'Semak fail dan akaun destinasi. Pengesahan akan menggantikan data bandar dalam akaun ini.', 'Profil atau akaun telah berubah. Pilih semula fail.', 'Sahkan akaun Telegram anda untuk memulihkan profil.', 'Gantikan profil', 'Batal', 'Kandungan sandaran', 'Profil telah dipulihkan', 'Gagal menyimpan', 'Fail ini bukan sandaran profil yang sah.', 'Pengesahan akan menggantikan data bandar pada peranti ini.'],
+      id: ['Pulihkan profil dari JSON', 'Periksa berkas dan akun tujuan. Konfirmasi akan mengganti data kota di akun ini.', 'Profil atau akun telah berubah. Pilih ulang berkas.', 'Verifikasi akun Telegram untuk memulihkan profil.', 'Ganti profil', 'Batal', 'Isi cadangan', 'Profil berhasil dipulihkan', 'Gagal menyimpan', 'Berkas ini bukan cadangan profil yang valid.', 'Konfirmasi akan mengganti data kota pada perangkat ini.'],
+      pt: ['Restaurar perfil do JSON', 'Confira o arquivo e a conta de destino. A confirmação substitui os dados da cidade nesta conta.', 'O perfil ou a conta mudou. Selecione o arquivo novamente.', 'Verifique a sua conta do Telegram para restaurar o perfil.']
+    };
+    const recoveryWords = () => jsonRecoveryCopy[stockLocale()] || jsonRecoveryCopy[lang()] || jsonRecoveryCopy.en;
+    function importDestination() {
+      if (recoveryIdentity) {
+        try {
+          const identity = recoveryIdentity();
+          if (!identity?.accountId || !identity.label) return null;
+          return {...identity, accountId: String(identity.accountId), cloud: true,
+            generation: identity.generation ?? telegramCredential?.()};
+        } catch { return null; }
+      }
+      if (cloudRequest && verification?.credential) return accountId && verification.credential === telegramCredential()
+        ? {accountId, label: String(accountId), cloud: true, generation: verification.credential} : null;
+      return {accountId: null, cloud: false};
+    }
+    function importSnapshot() {
+      const destination = importDestination();
+      if (!destination) return null;
+      try {
+        const raw = storage.getItem(CityProfile.storageKey);
+        // Reject stale UIs rather than asking to replace content not loaded in this view.
+        return raw === currentRaw ? {scope: storage, raw, destination} : null;
+      } catch { return null; }
+    }
+    function snapshotMatches(snapshot) {
+      const current = importSnapshot(), original = snapshot?.destination;
+      return Boolean(current && original && current.scope === snapshot.scope && current.raw === snapshot.raw &&
+        current.destination.cloud === original.cloud && current.destination.accountId === original.accountId &&
+        current.destination.generation === original.generation && current.destination.revision === original.revision);
+    }
+    function discardTransfer() {
+      ++fileRequest; pending = null; readingFile = pickingFile = false; transfer.replaceChildren();
+    }
+    function staleTransfer() {
+      // Reload the current version so the next file choice starts from the right state.
+      load(); render();
+      message.textContent = recoveryWords()[2];
+      message.closest('details').open = true;
+    }
+    function offerReplacement(imported, done, snapshot, fileLabel) {
+      const choice = {imported, snapshot};
+      pending = choice;
+      const fallback = recoveryWords(), words = w(), destination = snapshot.destination;
+      transfer.append(node('p', '', destination.cloud ? fallback[1] : fallback[10] || words.importReady));
+      if (destination.cloud) {
+        const account = node('p', 'cpHint', 'Telegram: ');
+        account.append(node('bdi', '', destination.label));
+        transfer.append(account);
+      }
+      if (fileLabel) transfer.append(node('p', 'cpHint', fileLabel));
+      const preview = node('details', 'cpSequence'); preview.open = true;
+      const city = imported.profiles[imported.version], summary = node('p', 'cpHint',
+        buildingName('main') + ': ' + (city.levels.main === null ? '—' : fmt(city.levels.main)));
+      const parsed = node('textarea', 'cpBackupText'); parsed.value = CityProfile.serialize(imported, meta, 2);
+      parsed.readOnly = true; parsed.dir = 'ltr'; parsed.setAttribute('aria-label', fallback[6] || words.backupText);
+      preview.append(node('summary', '', fallback[6] || words.backupText), summary, parsed); transfer.append(preview);
       const actions = node('div', 'cpActions');
-      actions.append(button(w().apply, () => editLocally(() => {
+      const confirm = button(fallback[4] || words.apply, () => editLocally(() => {
+        // Ignore detached/replaced or double-tapped confirmations.
+        if (pending !== choice || root.hidden) return;
         if (updateScope()) { render(); activate(); return; }
-        if (!pending) return;
+        if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
         const previous = {data, writable, currentRaw};
-        data = pending; writable = true;
-        // The profile being replaced is kept as a local copy first.
-        if (!save({backup: true, reason: done}) && currentRaw === previous.currentRaw) {
+        data = choice.imported; writable = true;
+        const ok = save({ifCurrent: snapshot.raw, backup: true, reason: baseline === null ? 'original' : done});
+        if (!ok && currentRaw === previous.currentRaw) {
           data = previous.data; writable = previous.writable;
         }
         render();
-        if (status === 'saved') { message.textContent = w().imported; message.closest('details').open = true; }
-      })), button(w().cancel, () => { pending = null; fileRequest++; transfer.replaceChildren(); }));
-      transfer.append(actions);
+        message.textContent = ok ? recoveryWords()[7] || w().imported : recoveryWords()[8] || w().saveError;
+        message.closest('details').open = true;
+      }));
+      confirm.dataset.cityJsonConfirm = '';
+      const cancel = button(fallback[5] || words.cancel, () => { if (pending === choice) discardTransfer(); });
+      cancel.dataset.cityJsonCancel = '';
+      actions.append(confirm, cancel); transfer.append(actions);
     }
     function restorePrevious(item) {
-      ++fileRequest; pending = null; transfer.replaceChildren();
+      discardTransfer();
+      if (!importDestination()) { transfer.append(node('p', 'warn', recoveryWords()[3])); return; }
+      const snapshot = importSnapshot();
+      if (!snapshot) { staleTransfer(); return; }
       const checked = CityProfile.inspect(item.raw, meta);
       if (!['valid', 'upgraded', 'repaired'].includes(checked.kind)) {
         transfer.append(node('p', 'warn', w().previousInvalid));
         return;
       }
       if (checked.kind === 'repaired') transfer.append(node('p', 'warn', w().repaired));
-      offerReplacement(checked.data, 'restore');
+      offerReplacement(checked.data, 'restore', snapshot);
     }
-    async function importFile(file) {
-      const request = ++fileRequest; pending = null; readingFile = true; transfer.replaceChildren();
+    async function importFile(file, snapshot) {
+      discardTransfer();
+      if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
+      const request = fileRequest; readingFile = true;
       try {
-        if (!file || file.size > 100000) throw new Error('city-size');
+        if (file.size > 100000) throw new Error('city-size');
         const imported = CityProfile.parse(await file.text(), meta);
-        if (request !== fileRequest) return;
-        offerReplacement(imported, 'import');
+        if (request !== fileRequest || root.hidden) return;
+        if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
+        offerReplacement(imported, 'import', snapshot, file.name);
       } catch {
-        if (request === fileRequest) transfer.append(node('p', 'warn', w().importInvalid));
+        if (request === fileRequest) transfer.append(node('p', 'warn', recoveryWords()[9] || w().importInvalid));
       } finally {
         if (request === fileRequest) readingFile = false;
       }
@@ -322,18 +409,6 @@ const CityProfileUI = (() => {
       }
       return table;
     }
-    function oldProfiles() {
-      if (!accountId) return null;
-      const legacy = CityProfile.load(deviceStorage, meta);
-      return legacy.raw !== null || CityProfile.games.some(game => legacy.data.profiles[game].stock.some(Boolean)) ? legacy : null;
-    }
-    function copyProfiles(legacy) {
-      if (updateScope()) { render(); activate(); return; }
-      const previous = {data, currentRaw};
-      data = legacy.data;
-      if (!save({backup: true, reason: 'import'}) && currentRaw === previous.currentRaw) data = previous.data;
-      render();
-    }
     function renderCloud() {
       if (!cloudSlot) return;
       const game = data.version, words = globalThis.aozEarlyCopy?.sync || citySyncWords[lang()] || citySyncWords.en;
@@ -377,17 +452,9 @@ const CityProfileUI = (() => {
       panel.append(notice);
       if (state !== 'deletePending' && view.deletePending && state !== 'deleteConflict' && !busy)
         panel.append(node('p', 'cpHint', words.deletePending));
-      const legacy = oldProfiles();
       if (cloudPrompt === 'delete') {
         panel.append(node('p', 'cpNotice', words.confirmDelete));
         action('confirm-delete', words.delete, () => { cloudPrompt = null; cloud.remove(game); });
-        action('cancel', w().cancel, () => { cloudPrompt = null; renderCloud(); });
-      } else if (cloudPrompt === 'copy' && legacy?.writable) {
-        panel.append(node('p', 'cpNotice', currentRaw === null ? words.copyConfirm : words.replaceConfirm));
-        action('confirm-copy', words.copyLocal, () => editLocally(() => {
-          if (cloudPrompt !== 'copy') return;
-          cloudPrompt = null; copyProfiles(legacy);
-        }));
         action('cancel', w().cancel, () => { cloudPrompt = null; renderCloud(); });
       } else if (conflict !== undefined) {
         if (conflict?.data) {
@@ -406,15 +473,7 @@ const CityProfileUI = (() => {
           action('pause', words.pause, () => cloud.pause(game), busy);
         }
         if (view.canDelete) action('delete', words.delete, () => { cloudPrompt = 'delete'; renderCloud(); }, busy);
-        if (legacy) {
-          panel.append(node('p', 'cpHint', words.copyHint));
-          if (legacy.state === 'repaired') panel.append(node('p', 'warn', w().repaired));
-          if (legacy.writable && writable) action('copy-local', words.copyLocal, () => { cloudPrompt = 'copy'; renderCloud(); }, busy);
-          if (legacy.raw) {
-            if (!legacy.writable) panel.append(node('p', 'warn', w()[statusKeys[legacy.state]]));
-            action('download-local', words.downloadLocal, () => offer(legacy.raw, fileName('original-')), busy);
-          }
-        }
+
       }
       show();
     }
@@ -422,7 +481,7 @@ const CityProfileUI = (() => {
       updateScope();
       goalView=null;
       smartImport?.stop(); stockImport?.stop(); stockImport = null;
-      fileRequest++; pending = null; readingFile = false;
+      fileRequest++; pending = null; readingFile = pickingFile = false;
       const words = w(), gameForFields = data.version, p = profile(), section = node('section', 'cpPanel');
       const editField = (change, redraw = renderResult) => editLocally(() => {
         change(data.profiles[gameForFields]); save(); redraw();
@@ -508,8 +567,27 @@ const CityProfileUI = (() => {
       const backup = node('details', 'cpTransfer'); backup.append(node('summary', '', words.backup));
       const actions = node('div', 'cpActions'), file = node('input');
       file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
-      file.onchange = () => { const selected = file.files[0]; file.value = ''; if (selected) importFile(selected); };
-      actions.append(button(words.export, download), button(words.showCopy, showText), button(words.import, () => file.click()));
+      let pickerSnapshot, pickerRequest;
+      file.onchange = () => {
+        const selected = file.files[0]; file.value = ''; pickingFile = false;
+        const request = selected && pickerRequest === fileRequest ? importFile(selected, pickerSnapshot) : undefined;
+        pickerSnapshot = null; return request;
+      };
+      file.oncancel = () => { pickingFile = false; pickerSnapshot = null; };
+      const openPicker = () => {
+        backup.open = true;
+        discardTransfer();
+        if (!importDestination()) { transfer.append(node('p', 'warn', recoveryWords()[3])); return; }
+        pickerSnapshot = importSnapshot();
+        if (!pickerSnapshot) { staleTransfer(); return; }
+        pickerRequest = fileRequest; pickingFile = true;
+        file.click();
+      };
+      const restoreFile = button(recoveryWords()[0], openPicker);
+      restoreFile.dataset.cityJsonRestore = '';
+      // Keep a visible way to recover without making the rest of the backup history take up screen space.
+      section.append(restoreFile);
+      actions.append(button(words.export, download), button(words.showCopy, showText));
       transfer = node('div', 'cpImport'); message = node('p', 'cpHint'); message.setAttribute('role', 'status');
       backup.append(actions, file);
       // Every kept copy (newest first) can be restored after confirmation or downloaded.
@@ -535,6 +613,7 @@ const CityProfileUI = (() => {
       new MutationObserver(() => {
         if (root.hidden) {
           smartImport?.cancel(); stockImport?.stop();
+          if (transfer) discardTransfer();
           if (cloudPrompt) { cloudPrompt = null; renderCloud(); }
         } else if (cloudRequest) activate();
       }).observe(root, {attributes: true, attributeFilter: ['hidden']});

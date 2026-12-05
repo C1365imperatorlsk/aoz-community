@@ -9,13 +9,13 @@ const HubSyncClient = ((HubSyncState) => {
     if(profile===null)return null;
     if(!profile||typeof profile.revision!=='string'||!revisionPattern.test(profile.revision)||
         typeof profile.updatedAt!=='string'||!Number.isFinite(Date.parse(profile.updatedAt)))throw Error('invalid-remote');
-    if(profile.data===null)return {revision:profile.revision,data:null};
+    if(profile.data===null)return {revision:profile.revision,updatedAt:profile.updatedAt,data:null};
     const data=HubSyncState.validate(profile.data);
     if(!data)throw Error('invalid-remote');
-    return {revision:profile.revision,data};
+    return {revision:profile.revision,updatedAt:profile.updatedAt,data};
   }
   function create({storage,request,credential,uuid=()=>crypto.randomUUID()}){
-    let account=null, liveCredential='', generation=0, closed=false, queue=Promise.resolve();
+    let account=null, liveCredential='', generation=0, closed=false, queue=Promise.resolve(), review=null, sequence=0;
     const serialize=run=>{const next=queue.then(run,run);queue=next.catch(()=>{});return next};
     const accountStore=(id,key)=>'aozHubCloud_v1:'+id+':'+key;
     function identity(){
@@ -73,7 +73,7 @@ const HubSyncClient = ((HubSyncState) => {
       return serialize(async()=>{
         if(closed)throw Error('closed');
         const signed=credential(),check=++generation;
-        account=null;liveCredential='';
+        account=null;liveCredential='';review=null;
         if(typeof signed!=='string'||!signed)throw Error('no-telegram');
         const r=await request({action:'identify',initData:signed});
         if(closed||generation!==check||credential()!==signed)throw Error('account-changed');
@@ -96,17 +96,58 @@ const HubSyncClient = ((HubSyncState) => {
         return true;
       });
     }
-    function sync({allowUpload=false,pick={},recreate=false,create=false}={}){
+    function presentReview(id,base,local,remote,keys,stale){
+      const token=++sequence;
+      const views=keys.map(key=>({
+        key, device:own(local,key), cloud:own(remote?.data??{},key)
+      }));
+      review={token,account:id,base:base?.revision??null,local,revision:remote?.revision??null,
+        updatedAt:remote?.updatedAt??null,cloud:remote?.data??{},keys:[...keys]};
+      return {status:'review',conflicts:[...keys],sections:views,reviewToken:token,stale,changed:[]};
+    }
+    function reviewBackup(token){
+      const id=identity();
+      if(!review||review.token!==token||review.account!==id)return null;
+      const local={},cloud={};
+      for(const key of review.keys){
+        local[key]=review.local[key]??null;
+        cloud[key]=review.cloud[key]??null;
+      }
+      return {format:'aoz-hub-conflict-backup',schema:1,cloudRevision:review.revision,
+        cloudUpdatedAt:review.updatedAt,local,cloud};
+    }
+    function archiveReview(id,token){
+      const record=reviewBackup(token);
+      if(!record)throw Error('review-changed');
+      // Keep two revisions in account-only storage. Refuse to write remotely
+      // when a backup cannot be persisted.
+      const key=accountStore(id,'review-recovery');
+      const existing=JSON.parse(storage.getItem(key)||'[]');
+      const entries=Array.isArray(existing)?existing:[];
+      const size=JSON.stringify(record);
+      if(entries[0]&&JSON.stringify(entries[0])===size)return;
+      storage.setItem(key,JSON.stringify([record,...entries.slice(0,1)]));
+    }
+    function sync({allowUpload=false,pick={},reviewToken=null,recreate=false,create=false}={}){
       return serialize(async()=>{
         const id=identity(), local=readLocal(), base=journal(id);
         const fetched=await call('read');
         if(!same(local,readLocal()))throw Error('local-changed');
         const remote=fetched.profile;
-        if(remote?.data===null&&!recreate)return {status:'deleted',changed:[]};
+        if(remote?.data===null&&!recreate){review=null;return {status:'deleted',changed:[]}}
         const current=remote?.data??{};
         const pending=HubSyncState.merge(base?.data??null,local,current);
-        const undecided=pending.conflicts.filter(k=>pick[k]!=='local'&&pick[k]!=='cloud');
-        if(undecided.length)return {status:'review',conflicts:undecided,changed:[]};
+        const submitted=reviewToken!==null||Object.keys(pick).length>0;
+        const reviewed=submitted&&review&&review.token===reviewToken&&review.account===id&&
+          review.revision===(remote?.revision??null)&&review.base===(base?.revision??null)&&
+          same(review.local,local)&&same(review.keys,pending.conflicts);
+        if(pending.conflicts.length&&(!reviewed||pending.conflicts.some(k=>pick[k]!=='local'&&pick[k]!=='cloud')))
+          return presentReview(id,base,local,remote,pending.conflicts,submitted&&!reviewed);
+        const resolved=pending.conflicts.length>0;
+        if(resolved)archiveReview(id,reviewToken);
+        // Never apply a stale choice, even if the conflict disappeared.
+        if(submitted&&!reviewed)allowUpload=false;
+        review=null;
         const merged=pending.values;
         for(const k of pending.conflicts){
           const selected=pick[k]==='local'?local[k]:current[k];
@@ -123,11 +164,13 @@ const HubSyncClient = ((HubSyncState) => {
           next=sent.profile;
         }
         if(next)apply(id,next,local,values);
-        return {status:'synced',linked:Boolean(next?.data),changed:HubSyncState.keys.filter(k=>values[k]!==local[k])};
+        return {status:'synced',linked:Boolean(next?.data),resolved,changed:HubSyncState.keys.filter(k=>values[k]!==local[k])};
       });
     }
-    function close(){closed=true;generation++;account=null;liveCredential=''}
-    return Object.freeze({connect,scoped,migrate,sync,close});
+
+    function close(){closed=true;generation++;account=null;liveCredential='';review=null}
+    const confirmedRevision=()=>journal(identity())?.revision??null;
+    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,confirmedRevision,close});
   }
   return Object.freeze({create});
 })(typeof module!=='undefined'?require('./hub-sync-state.js'):HubSyncState);
