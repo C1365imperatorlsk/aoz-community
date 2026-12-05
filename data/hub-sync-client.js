@@ -96,7 +96,7 @@ const HubSyncClient = ((HubSyncState) => {
         return true;
       });
     }
-    function sync({allowUpload=false,pick={},recreate=false,create=false}={}){
+    function sync({allowUpload=false,pick={}, choice, reviewed, recreate=false,create=false}={}){
       return serialize(async()=>{
         const id=identity(), local=readLocal(), base=journal(id);
         const fetched=await call('read');
@@ -105,11 +105,13 @@ const HubSyncClient = ((HubSyncState) => {
         if(remote?.data===null&&!recreate)return {status:'deleted',changed:[]};
         const current=remote?.data??{};
         const pending=HubSyncState.merge(base?.data??null,local,current);
-        const undecided=pending.conflicts.filter(k=>pick[k]!=='local'&&pick[k]!=='cloud');
-        if(undecided.length)return {status:'review',conflicts:undecided,changed:[]};
+        const review={revision:remote?.revision??null,baseRevision:base?.revision??null,local};
+        const validChoice=Boolean(reviewed)&&same(reviewed,review)&&['local','cloud'].includes(choice);
+        const undecided=pending.conflicts.filter(k=>!validChoice&&pick[k]!=='local'&&pick[k]!=='cloud');
+        if(undecided.length)return {status:'review', conflicts:undecided, review, changed:[]};
         const merged=pending.values;
         for(const k of pending.conflicts){
-          const selected=pick[k]==='local'?local[k]:current[k];
+          const selected=(validChoice?choice:pick[k])==='local'?local[k]:current[k];
           if(selected!==undefined)merged[k]=selected;
         }
         const values=HubSyncState.validate(merged);
@@ -117,6 +119,9 @@ const HubSyncClient = ((HubSyncState) => {
         let next=remote;
         if(!same(values,current)||recreate||(create&&!remote)){
           if(!allowUpload)return {status:'upload-needed',changed:[]};
+          if(validChoice&&choice==='local'&&pending.conflicts.length){
+            storage.setItem(accountStore(id,'cloud-recovery'),JSON.stringify(remote));
+          }
           const sent=await call('write',{expectedRevision:remote?.revision??null,mutationId:uuid(),data:values});
           if(sent.status==='conflict')return {status:'retry',changed:[]};
           if(!sent.profile?.data||!same(sent.profile.data,values))throw Error('invalid-remote');

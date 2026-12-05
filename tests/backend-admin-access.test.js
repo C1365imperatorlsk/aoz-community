@@ -105,12 +105,15 @@ function world(owner) {
 }
 const sources = {};
 function load(name, file = path.join(root, 'backend', name, 'index.ts')) {
-  const code = stripTypeScriptTypes(fs.readFileSync(file, 'utf8'));
+  const source = fs.readFileSync(file, 'utf8');
+  const providerImport = 'import { createTranslationProvider } from "../aoz-board-translator/providers.ts";';
+  const code = stripTypeScriptTypes(source.replace(providerImport, ''));
+  const {createTranslationProvider} = require('../backend/aoz-board-translator/providers.ts');
   return async (w, body, {raw = false, headers = {}} = {}) => {
     let handler;
     const context = vm.createContext({
       Deno: {serve: h => { handler = h; }, env: {get: k => ({TELEGRAM_BOT_TOKEN: TOKEN, SUPABASE_URL: BASE, SUPABASE_SERVICE_ROLE_KEY: SERVICE})[k]}},
-      fetch: w.fetch, crypto: globalThis.crypto, Response, Request, Headers, URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, FormData, File, Blob,
+      createTranslationProvider, fetch: w.fetch, crypto: globalThis.crypto, Response, Request, Headers, URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, FormData, File, Blob,
       setTimeout: (f) => { f(); return 0; }, console: {warn(...a) { if (process.env.DEBUG) console.error("fn warn", ...a); }, log() {}}, Date, JSON, Math, Number, String, Object, Array, Set, Map, Promise, Error, Uint8Array, ArrayBuffer, RegExp
     });
     vm.runInContext(code, context);

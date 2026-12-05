@@ -23,9 +23,13 @@ jobs:
       - name: Local behavior and calculation tests
         run: |
           node --test tests/city-goals.test.cjs tests/city-profile.test.js tests/city-profile-sync.test.js tests/city-stock.test.js tests/city-smart-import.test.js tests/city-smart-import-ocr.test.js tests/city-import-language-contract.test.js tests/effect-search.test.cjs tests/language-picker.test.js tests/message-editor-core.test.js tests/news-campaign.test.cjs tests/plane-integration.test.js tests/plane-final-acceptance.test.js tests/technology-core.test.js tests/island-core.test.js
+      - name: Isolated admin access
+        run: |
+          node tests/backend-admin-access.test.js
       - name: Browser regression with mocked Telegram and cloud endpoints
         run: |
           export AOZ_CHROMIUM="$(node -p "require('playwright').chromium.executablePath()")"
+          AOZ_BOARD_TEST_PLAYWRIGHT=playwright node tests/board09-integration.mjs
           for suite in hub-cloud-retry-browser city-smart-import-browser.test.js production-client-20 hub-picker-browser effect-search-browser notification-news-browser notification-category-optout-browser; do
             if [[ "$suite" == *.js ]]; then node "tests/$suite" || exit; else node "tests/$suite.cjs" || exit; fi
           done

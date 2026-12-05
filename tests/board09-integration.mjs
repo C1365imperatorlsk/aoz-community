@@ -135,6 +135,16 @@ try{
    await wrong(owner,'set_category',{game:'global',category:'account_sale',enabled:true});
    await wrong(stranger,'list',{});
  });
+ await check('Versioned rules are required before managing translations',async()=>{
+   for(const migration of ['aoz_board_localized_rejection_reasons.sql','aoz_board_versioned_rules_acceptance.sql']){
+     await db.exec(await readFile(root+'/backend/sql/'+migration,'utf8'));
+   }
+   assert.equal((await wrong(owner,'translation_settings',{enabled:true})).error,'rules_required');
+   for(const actor of [owner,seller,buyer]){
+     const {rules_version}=await good(actor,'access');
+     await good(actor,'accept_rules',{rules_version});
+   }
+ });
  await check('Create rejects disabled category and is idempotent',async()=>{
    await wrong(seller,'create',{request_id:randomUUID(),listing:{...listing,game:'v1'},images:[]});
    const body={request_id:randomUUID(),listing,images:[]};
@@ -221,7 +231,7 @@ try{
    assert.equal(externalFixtureCalls,2);
  });
 
- if(process.env.AOZ_BOARD_TEST_PLAYWRIGHT)await check('Chromium loads the real board via signed Edge and preserves 0.8.2 red pins',async()=>{
+ if(process.env.AOZ_BOARD_TEST_PLAYWRIGHT)await check('Chromium loads the real board via signed Edge and checks the current build and returns denied links home',async()=>{
    const {chromium}=await import(process.env.AOZ_BOARD_TEST_PLAYWRIGHT);
    const site='https://candidate.board.test.invalid';
    F.env.AOZ_BOARD_V09_ORIGIN=site;
@@ -261,7 +271,7 @@ try{
      const english=await open('en',buyer);
      const page=english.page;
      await page.locator('#board09Open').waitFor();
-     assert.match(await page.locator('#foot').textContent(),/0\.8\.2$/);
+     assert.equal(await page.locator('#foot').textContent(), 'AOZ COMMUNITY • '+await page.evaluate(()=>hubBuildVersion));
      const pin=page.locator('#hubHome .at-pin[aria-pressed=true]').first();
      assert.equal(await pin.evaluate(node=>getComputedStyle(node).color),'rgb(255, 81, 91)');
      await page.locator('#board09Open').click();
@@ -277,9 +287,10 @@ try{
      await arabic.context.close();
 
      const closed=await open('en',stranger,'board_'+id);
-     await closed.page.waitForFunction(()=>document.querySelector('#hubBoard09')&&document.querySelector('.at-nav'));
+     await closed.page.locator('#hubHome').waitFor({state:'visible'});
      assert.equal(await closed.page.locator('#board09Open').isVisible(),false);
      assert.equal(await closed.page.locator('#hubBoard09').isVisible(),false);
+     assert.equal(await closed.page.locator('#hubBoard09').textContent(),'');
      await closed.context.close();
      assert.deepEqual(errors,[]);
    }finally{delete F.env.AOZ_BOARD_V09_ORIGIN;await browser.close();}

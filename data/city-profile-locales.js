@@ -444,3 +444,49 @@ const cityVideoWords = (() => {
     return [lang,Object.freeze(Object.fromEntries(keys.map((key,i)=>[key,values[i]])))];
   })));
 })();
+
+const cityAccountImportHint = Object.freeze({
+  ru: 'Скачайте копию в «Моём городе» там, где сохранён прежний профиль, и загрузите её здесь. После подтверждения оба профиля текущего аккаунта Telegram будут заменены, а изменения синхронизируются с облаком.',
+  en: 'Download a backup in My City where the previous profile is saved, then import it here. Confirming replaces both profiles for the current Telegram account and syncs the changes to the cloud.',
+  es: 'Descarga una copia en Mi ciudad donde esté guardado el perfil anterior e impórtala aquí. Al confirmar, sustituirás ambos perfiles de la cuenta actual de Telegram y se sincronizarán los cambios.',
+  vi: 'Tải bản sao lưu từ Thành phố của tôi ở nơi lưu hồ sơ cũ rồi nhập vào đây. Xác nhận sẽ thay cả hai hồ sơ của tài khoản Telegram hiện tại và đồng bộ lên đám mây.',
+  ar: 'نزّل نسخة احتياطية من «مدينتي» حيث حُفظ ملفك السابق، ثم استوردها هنا. عند التأكيد، سيُستبدل الملفان في حساب تيليجرام الحالي وتُزامن التغييرات مع السحابة.',
+  zh: '請在儲存舊檔案的「我的城市」下載備份，再於此處匯入。確認後會替換目前 Telegram 帳號的兩個檔案，並同步至雲端。',
+  'zh-hans': '请在保存旧档案的「我的城市」下载备份，再在此处导入。确认后会替换当前 Telegram 账号的两个档案，并同步到云端。',
+  hr: 'Preuzmite sigurnosnu kopiju u Mojem gradu gdje je spremljen prethodni profil i uvezite je ovdje. Potvrdom zamjenjujete oba profila trenutačnog Telegram računa i sinkronizirate promjene s oblakom.',
+  it: 'Scarica una copia in La mia città dove è salvato il profilo precedente e importala qui. La conferma sostituisce entrambi i profili dell’account Telegram attuale e sincronizza le modifiche nel cloud.',
+  pt: 'Baixe uma cópia em Minha cidade onde o perfil anterior está salvo e importe-a aqui. A confirmação substitui os dois perfis da conta atual do Telegram e sincroniza as alterações na nuvem.',
+  de: 'Laden Sie unter „Meine Stadt“ eine Sicherung des bisherigen Profils herunter und importieren Sie sie hier. Die Bestätigung ersetzt beide Profile des aktuellen Telegram-Kontos und synchronisiert die Änderungen mit der Cloud.',
+  nl: 'Download een back-up in Mijn stad waar het vorige profiel is opgeslagen en importeer die hier. Na bevestiging worden beide profielen van het huidige Telegram-account vervangen en gesynchroniseerd met de cloud.',
+  fr: 'Téléchargez une sauvegarde dans Ma ville où se trouve l’ancien profil, puis importez-la ici. La confirmation remplace les deux profils du compte Telegram actuel et synchronise les modifications dans le cloud.',
+  ja: '以前のプロフィールが保存されている「マイシティ」でバックアップをダウンロードし、ここで読み込んでください。確認すると、現在のTelegramアカウントの両方のプロフィールが置き換わり、クラウドに同期されます。',
+  ko: '이전 프로필이 저장된 내 도시에서 백업을 다운로드한 뒤 여기에서 가져오세요. 확인하면 현재 Telegram 계정의 두 프로필이 교체되고 변경 내용이 클라우드와 동기화됩니다.',
+  th: 'ดาวน์โหลดสำเนาจากเมืองของฉันในที่ที่บันทึกโปรไฟล์เดิมไว้ แล้วนำเข้าที่นี่ เมื่อยืนยัน โปรไฟล์ทั้งสองของบัญชี Telegram ปัจจุบันจะถูกแทนที่และซิงค์ขึ้นคลาวด์',
+  tr: 'Önceki profilin kayıtlı olduğu Şehrim bölümünden yedek indirin ve buraya aktarın. Onayladığınızda mevcut Telegram hesabının iki profili de değiştirilir ve değişiklikler bulutla eşitlenir.',
+  pl: 'Pobierz kopię zapasową w sekcji Moje miasto, w której zapisano poprzedni profil, i zaimportuj ją tutaj. Potwierdzenie zastąpi oba profile bieżącego konta Telegram i zsynchronizuje zmiany z chmurą.',
+  ms: 'Muat turun salinan sandaran dalam Bandar Saya di tempat profil lama disimpan, kemudian import di sini. Pengesahan akan menggantikan kedua-dua profil akaun Telegram semasa dan menyegerakkan perubahan ke awan.',
+  id: 'Unduh cadangan dari Kota Saya tempat profil lama tersimpan, lalu impor di sini. Konfirmasi akan mengganti kedua profil akun Telegram saat ini dan menyinkronkan perubahan ke cloud.'
+});
+
+const cityAccountEditBackedUp = Object.freeze({
+  ru: 'Профиль уже изменился. Ваш вариант сохранён в резервной копии на этом устройстве.',
+  en: 'The profile has changed. Your edit is saved in a backup on this device.',
+  es: 'El perfil ha cambiado. Tu edición se guardó en una copia de seguridad en este dispositivo.',
+  vi: 'Hồ sơ đã thay đổi. Bản chỉnh sửa của bạn đã được lưu trong bản sao lưu trên thiết bị này.',
+  ar: 'تغيّر الملف. حُفظ تعديلك في نسخة احتياطية على هذا الجهاز.',
+  zh: '檔案已變更。你的編輯已儲存至此裝置的備份。',
+  'zh-hans': '档案已更改。你的编辑已保存到此设备的备份。',
+  hr: 'Profil se promijenio. Vaša je izmjena spremljena u sigurnosnu kopiju na ovom uređaju.',
+  it: 'Il profilo è cambiato. La tua modifica è stata salvata in una copia di sicurezza su questo dispositivo.',
+  pt: 'O perfil mudou. Sua edição foi salva em uma cópia de segurança neste dispositivo.',
+  de: 'Das Profil wurde geändert. Ihre Bearbeitung wurde in einer Sicherung auf diesem Gerät gespeichert.',
+  nl: 'Het profiel is gewijzigd. Je bewerking is opgeslagen in een back-up op dit apparaat.',
+  fr: 'Le profil a changé. Votre modification a été enregistrée dans une sauvegarde sur cet appareil.',
+  ja: 'プロフィールが変更されました。編集内容はこの端末のバックアップに保存されました。',
+  ko: '프로필이 변경되었습니다. 수정 내용은 이 기기의 백업에 저장되었습니다.',
+  th: 'โปรไฟล์มีการเปลี่ยนแปลง การแก้ไขของคุณถูกเก็บไว้ในสำเนาบนอุปกรณ์นี้',
+  tr: 'Profil değişti. Düzenlemeniz bu cihazdaki bir yedeğe kaydedildi.',
+  pl: 'Profil się zmienił. Twoją zmianę zapisano w kopii zapasowej na tym urządzeniu.',
+  ms: 'Profil telah berubah. Suntingan anda disimpan dalam salinan sandaran pada peranti ini.',
+  id: 'Profil telah berubah. Suntingan Anda disimpan dalam cadangan di perangkat ini.'
+});

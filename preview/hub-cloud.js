@@ -1,4 +1,4 @@
-/* The normal Telegram app boots from its validated account snapshot. */
+/* Open the Hub while verifying the Telegram account in the background. */
 'use strict';
 (async()=>{
   const status=document.getElementById('status');
@@ -23,6 +23,17 @@
   };
   const retryButton=document.getElementById('syncRetry');
   const statusText=document.getElementById('syncStatusText');
+  const localButton=document.getElementById('syncKeepLocal');
+  const cloudButton=document.getElementById('syncKeepCloud');
+  const openAccountButton=document.getElementById('syncOpenAccount');
+  let review, activateAccount;
+  function updateActions(){
+    const t=copy();
+    localButton.textContent=t[8];cloudButton.textContent=t[9];openAccountButton.textContent=t[10];
+    localButton.hidden=cloudButton.hidden=!review;
+    localButton.disabled=cloudButton.disabled=busy;
+    openAccountButton.hidden=!activateAccount;
+  }
   let statusCode=-1,canRetry=false,noticeTimer;
   const copy=()=>{
     let tag;
@@ -30,14 +41,15 @@
     return AOZSyncStatusCopy(tag||globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language);
   };
   function paint(){
-    if(statusCode<0)return;
+    updateActions();
+    if(statusCode<0){status.hidden=!activateAccount;return}
     const t=copy();statusText.textContent=t[statusCode];retryButton.textContent=t[2];retryButton.hidden=!canRetry;status.dir='auto';status.hidden=false;
   }
   function say(code,retry=false){
     clearTimeout(noticeTimer);statusCode=code;canRetry=retry;paint();
     if(code===3)noticeTimer=setTimeout(hideStatus,3000);
   }
-  function hideStatus(){clearTimeout(noticeTimer);statusCode=-1;status.hidden=true;retryButton.hidden=true;}
+  function hideStatus(){clearTimeout(noticeTimer);statusCode=-1;statusText.textContent='';retryButton.hidden=true;paint();}
   const appURL=new URL('../index.html',location.href);
   appURL.search=location.search;
   const guest=()=>{
@@ -54,6 +66,17 @@
   }
   function retryNow(){if(busy)return;attempts=0;hold=false;void sync();}
   retryButton.onclick=retryNow;
+  function resolve(choice){
+    if(!review||busy)return;
+    const reviewed=review;
+    review=null;
+    hold=false;
+    attempts=0;
+    void sync(false,{choice,reviewed});
+  }
+  localButton.onclick=()=>resolve('local');
+  cloudButton.onclick=()=>resolve('cloud');
+  openAccountButton.onclick=()=>activateAccount?.();
   function transient(error){
     return ['AbortError','TimeoutError','TypeError'].includes(error?.name)||
       ['unavailable','local-changed','busy','rate-limited'].includes(error?.message);
@@ -91,35 +114,36 @@
   function reload(){
     if(frame)frame.contentWindow.location.reload();
   }
-  async function sync(initial=false){
+  async function sync(initial=false,resolution={}){
     if(busy||hold&&!initial)return;
     clearTimeout(timer);
-    if(!initial&&navigator.onLine===false){say(1,true);return}
+    if(!initial&&navigator.onLine===false){review=resolution.reviewed||review;say(1,true);return}
     busy=true;
     retryButton.disabled=true;
+    updateActions();
     const changedHere=dirty;
     dirty=false;
     let wait=false,again=false;
     try {
-      const result=await client.sync({allowUpload:initial||changedHere});
+      const result=await client.sync({allowUpload:initial||changedHere||Boolean(resolution.choice),...resolution});
       switch(result.status){
-        case 'retry': dirty=dirty||changedHere;wait=true;break;
+        case 'retry': dirty=dirty||changedHere||Boolean(resolution.choice);wait=true;break;
         case 'review':
-          dirty=dirty||changedHere;hold=true;say(4,true);break;
+          review=result.review;dirty=dirty||changedHere;hold=true;say(4,false);break;
         case 'deleted':
-          dirty=dirty||changedHere;hold=true;say(5,false);break;
+          review=null;dirty=dirty||changedHere;hold=true;say(5,false);break;
         case 'upload-needed':
           dirty=true;again=true;break;
         case 'synced':
-          attempts=0;
+          review=null;attempts=0;
           if(dirty){say(0,true);again=true;}
           else if(changedHere)say(3);
           else hideStatus();
-          if(result.changed.length&&frame&&!interacted&&!dirty)reload();
+          if(result.changed.length&&frame&&!dirty&&(resolution.choice||!interacted)){bootDefaults.clear();reload();}
           break;
       }
     }catch(error){
-      dirty=dirty||changedHere;
+      dirty=dirty||changedHere||Boolean(resolution.choice);
       if(error?.message==='account-changed'||error?.message==='account-mismatch'){
         guest();return;
       }
@@ -129,11 +153,16 @@
       if(transient(error))wait=true;
       else{hold=true;say(1,true);}
     }finally{
-      busy=false;retryButton.disabled=false;
+      busy=false;retryButton.disabled=false;updateActions();
       if(wait)scheduleRetry();
       else if(again)later();
     }
   }
+  const bootDefaults=new Map();
+  globalThis.AOZ_HUB_GUEST_SESSION=true;
+  globalThis.AOZ_HUB_SYNC_TELEGRAM=true;
+  globalThis.aozHideCloudSplash=hideSplash;
+  open();
   try {
     client=HubSyncClient.create({storage:localStorage,request:config.request,credential:config.credential});
     account=await client.connect();
@@ -146,7 +175,6 @@
       if(!localOnly.test(k)||config.credential()!==signed)throw Error('unknown-setting');
       return 'aozHubPreviewDevice_v1:'+account+':'+k;
     };
-    const bootDefaults=new Map();
     const set=(k,v)=>{
       const tracked=HubSyncState.keys.includes(k);
       if(tracked&&!interacted){bootDefaults.set(k,v);return;}
@@ -160,21 +188,42 @@
       else localStorage.setItem(deviceKey(k),v);
     };
     globalThis.AOZ_HUB_SYNC_STORAGE={
-      getItem:k=>HubSyncState.keys.includes(k)?(bootDefaults.has(k)?bootDefaults.get(k):client.scoped.getItem(k)):localStorage.getItem(deviceKey(k)),
+      accountScoped:true,
+      getItem:k=>{
+        if(!HubSyncState.keys.includes(k))return localStorage.getItem(deviceKey(k));
+        const stored=client.scoped.getItem(k);
+        return bootDefaults.has(k)?bootDefaults.get(k):stored;
+      },
       setItem:(k,v)=>set(k,String(v)),removeItem:k=>set(k,null)
     };
     globalThis.AOZ_HUB_SYNC_PREVIEW=true;
-    globalThis.AOZ_HUB_SYNC_TELEGRAM=true;
-    globalThis.aozHideCloudSplash=hideSplash;
-    await sync(true);
-    open();
-    window.addEventListener('online',()=>{if(!hold)retryNow();});
+    const enterAccount=()=>{
+      activateAccount=null;
+      globalThis.AOZ_HUB_GUEST_SESSION=false;
+      delete globalThis.AOZ_HUB_GUEST_STORAGE;
+      interacted=false;
+      bootDefaults.clear();
+      frame.src=appURL.href;
+      hideStatus();
+    };
+    if(interacted){
+      activateAccount=()=>{
+        enterAccount();
+        void sync(true);
+      };
+      say(6);
+    }else{
+      enterAccount();
+      await sync(true);
+    }
+    window.addEventListener('online',()=>{if(!hold&&!activateAccount)retryNow();});
     document.addEventListener('visibilitychange',()=>{
+      if(activateAccount)return;
       if(!visible()&&dirty&&!hold)void sync();
       if(visible()&&!hold&&(dirty||attempts>0||!interacted))void sync();
     });
   }catch{
     // Nothing is uploaded or exposed from an unverified session.
-    guest();
+    say(6);
   }
 })();

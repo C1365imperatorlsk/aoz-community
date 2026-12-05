@@ -1,10 +1,10 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const Core=require('../data/city-goals/core.js'), make=require('../data/city-goals/adapter.js').make;
 const rdata=require('../data/expansion/recruitment-data.js'),rcore=require('../data/expansion/recruitment-core.js');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
 const db=JSON.parse(html.match(/^const db=(.*);$/m)[1]);
-const f=vm.runInNewContext(html.match(/^function cityPlan\(.*\}$/m)[0]+'\ncityPlan');
-const adapter=make({meta:db.names,table:db.global,cityPlan:f,knownTimes:{},units:rdata.units,recruitCore:rcore});
+const {calculate,cityPlan}=require('../data/building-core.js');
+const adapter=make({meta:db.names,table:db.global,cityPlan,knownTimes:{},units:rdata.units,recruitCore:rcore});
 const build=(id,building,target)=>({id,kind:'build',building,target}),recruit=(id,unit,quantity)=>({id,kind:'recruit',unit,quantity});
 const v=items=>({schema:1,items,universal:true});
 test('ten goals, ordering, validation and nonmutating change',()=>{
@@ -62,4 +62,16 @@ test('recruitment requirements follow the goal without changing the resource tot
  }
  assert.equal(AOZRecruitmentRequirementName({id:83886410},'es'),'Escudo');
  assert.equal(AOZRecruitmentRequirementName({id:83886410},'ru'),'Щит');
+});
+
+test('building totals skip pre-unlock workshop levels and preserve known and missing steps', () => {
+  const table = {
+    12: {cost:[90,0,0,0,0], req:[]},
+    13: {cost:[10,0,0,0,0], badges:2, req:[['main',13]], status:'review'},
+    15: {cost:[20,0,0,0,0], badges:3, req:[['main',15]]}
+  };
+  assert.deepEqual(calculate(table, 11, 15, 'workshop'), {
+    missing:[14], review:[13], known:[13,15], total:[30,0,0,0,0],
+    requirements:{main:15}, badges:5
+  });
 });
