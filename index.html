@@ -1174,7 +1174,7 @@ const view=document.createElement('div');view.id='hubCommander';view.className='
 const frame=document.createElement('iframe');frame.style.cssText='display:block;width:100%;height:520px;border:0;background:transparent';frame.referrerPolicy='same-origin';
 const locale=()=>HubLocales.identify($('lang').value)||'en';
 const copy=()=>globalThis.AOZCommanderCopy[locale()]||globalThis.AOZCommanderCopy.en;
-const url=()=> 'commander.html?v=commander-1&lang='+encodeURIComponent(locale());
+const url=()=> 'commander.html?v=commander-2&lang='+encodeURIComponent(locale());
 function fit(){if(view.hidden)return;const content=frame.contentDocument?.querySelector('main');if(content)frame.style.height=Math.ceil(content.getBoundingClientRect().height+4)+'px'}
 let size;
 frame.addEventListener('load',()=>{size?.disconnect();const content=frame.contentDocument?.querySelector('main');if(content&&typeof ResizeObserver!=='undefined'){size=new ResizeObserver(fit);size.observe(content)}fit()});

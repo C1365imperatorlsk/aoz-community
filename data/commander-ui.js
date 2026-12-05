@@ -70,17 +70,25 @@ function tree(){
 for(const b of document.querySelectorAll('[data-branch]'))b.onclick=()=>{branch=b.dataset.branch;for(const e of document.querySelectorAll('[data-branch]'))e.setAttribute('aria-pressed',String(b===e));tree()};tree();
 const levels=D.commanderLevels,from=$('commanderFrom'),to=$('commanderTo');
 for(const r of levels){from.add(new Option(fmt(r.level),String(r.level)));to.add(new Option(fmt(r.level),String(r.level)))}to.value='75';
+const xpSteps=globalThis.AOZCommanderXP;
 function updateXP(){
- const nums=['xpNow','xpNeed'].map(id=>$(id).value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/[\s,._٬]/g,''));
- let value='—';if(nums.every(Boolean)){const [n,end]=nums.map(v=>/^\d+$/.test(v)?Number(v):NaN);value=Number.isSafeInteger(n)&&Number.isSafeInteger(end)&&end>0&&n<=end?fmt(end-n)+' XP':t(26)}$('xpRemaining').textContent=value;
+ const a=+from.value,b=+to.value,total=xpSteps.slice(a-1,b-1).reduce((sum,n)=>sum+n,0);
+ $('xpTotal').textContent=fmt(total)+' XP';
+ $('xpProgress').hidden=a>=b;
+ const raw=$('xpNow').value.trim();$('xpAfter').hidden=raw===''||a>=b;
+ if(!raw||a>=b)return;
+ const normal=raw.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16));
+ const valid=/^\d+$/.test(normal)||/^\d{1,3}(?:[\s,._٬]\d{3})+$/.test(normal);
+ const xp=valid?Number(normal.replace(/[\s,._٬]/g,'')):NaN;
+ $('xpRemaining').textContent=Number.isSafeInteger(xp)&&xp<=xpSteps[a-1]?fmt(total-xp)+' XP':t(26);
 }
 function updateLevel(){
  const a=+from.value,b=Math.max(a,+to.value);to.value=String(b);for(const op of to.options)op.disabled=+op.value<a;
  const target=levels[b-1],next=levels[a];$('commanderEarn').textContent='+'+fmt(target.total-levels[a-1].total);
  $('commanderStats').replaceChildren();row($('commanderStats'),t(18),next?t(27)+' '+fmt(next.level)+' · +'+fmt(next.points):t(19));row($('commanderStats'),t(20),fmt(target.total));
- $('commanderStepRows').replaceChildren();for(const level of levels.slice(a,b))row($('commanderStepRows'),t(27)+' '+fmt(level.level),'+'+fmt(level.points));
- $('commanderSteps').hidden=a===b;$('commanderXP').hidden=!next;updateXP();
+ $('commanderStepRows').replaceChildren();for(const level of levels.slice(a,b))row($('commanderStepRows'),t(27)+' '+fmt(level.level),'+'+fmt(level.points)+' · '+fmt(xpSteps[level.level-2])+' XP');
+ $('commanderSteps').hidden=a===b;$('commanderXP').hidden=a===b;updateXP();
 }
-from.onchange=()=>{$('xpNow').value='';$('xpNeed').value='';updateLevel()};to.onchange=updateLevel;
-for(const id of ['xpNow','xpNeed'])$(id).oninput=updateXP;updateLevel();
+from.onchange=()=>{$('xpNow').value='';updateLevel()};to.onchange=updateLevel;
+$('xpNow').oninput=updateXP;updateLevel();
 })();
