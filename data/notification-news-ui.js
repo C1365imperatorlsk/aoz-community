@@ -1,6 +1,6 @@
 /* Owner-only campaign composer. The Edge Function authorizes every operation independently. */
 globalThis.AOZNewsUI=(()=>{
- const editable=['ru','en','es','vi','ar','zh','hr','it','pt'];
+ const machineLocales=['ru','en','es','vi','ar','zh','hr','it','pt'];
  // Promo / news / source language / source text / translations / missing translations / version option hint.
  const copy={
   ru:['Промокоды','Новости','Язык оригинала','Текст новости','Переводы','Не хватает переводов','China V1, China V3 и Global получают промокоды и обновления своей версии. «Новости HUB» только про приложение.'],
@@ -32,14 +32,20 @@ globalThis.AOZNewsUI=(()=>{
  const label=(input,id)=>{const x=el('label',{htmlFor:input.id}),s=el('span',{id});x.append(s,input);return x};
  const option=(name,value)=>el('option',{value,textContent:name});
  const maxLength=1000;
- function mount({tab,promo,root,preferences,prefsIntro,prefsNews,words,locale,confirm,call,open,locales,fmt}){
+ function mount({tab,promo,root,preferences,prefsIntro,prefsNews,words,locale,confirm,call,open,locales,wideLocales=()=>false,fmt}){
   let isOwner=false,isOpen=false,busy=false,draft=null,history=[];
   const translations=Object.create(null),localeNames=Object.fromEntries(locales.map(x=>[x.id,x.label]));
   const audience=el('select',{id:'acNewsAudience'});
   audience.append(option('China V1','v1'),option('China V3','v3'),option('Global','global'),option('HUB','hub'));
+  let editable=machineLocales;
   const source=el('select',{id:'acNewsSource'});
-  for(const l of editable)source.append(option(localeNames[l]||l,l));
-  source.value=editable.includes(locale())?locale():'en';
+  function sourceOptions(){
+   const prior=source.value||locale();
+   editable=wideLocales()?locales.map(x=>x.id):machineLocales;
+   source.replaceChildren(...editable.map(l=>option(localeNames[l]||l,l)));
+   source.value=editable.includes(prior)?prior:'en';
+  }
+  sourceOptions();
   const original=el('textarea',{id:'acNewsOriginal',maxLength,rows:3,dir:'auto'});
   const translateTo=el('select',{id:'acNewsTranslationLanguage'});
   const translation=el('textarea',{id:'acNewsTranslation',maxLength,rows:3,dir:'auto'});
@@ -70,8 +76,9 @@ globalThis.AOZNewsUI=(()=>{
   let sendBtns=[];
   function renderButtons(){
    for(const b of [previewBtn,refresh,original,source,translation,translateTo,audience])b.disabled=busy;
-   translateBtn.hidden=!draft?.missingLanguages?.length;
-   translateBtn.disabled=busy||!draft?.missingLanguages?.length;
+   const machineAvailable=machineLocales.includes(draft?.payload.sourceLanguage)&&draft?.missingLanguages.some(k=>machineLocales.includes(k));
+   translateBtn.hidden=!machineAvailable;
+   translateBtn.disabled=busy||!machineAvailable;
    queueBtn.disabled=busy||!draft?.total||!draft?.audienceToken||draft.missingLanguages.length>0;
    for(const b of sendBtns)b.disabled=busy;
   }
@@ -144,7 +151,8 @@ globalThis.AOZNewsUI=(()=>{
    const previous=draft;if(!previous?.missingLanguages.length)return;
    let changed=false,failed=false,firstLanguage='';
    for(const targetLanguage of previous.missingLanguages){
-    if(!isOpen||!editable.includes(targetLanguage))break;
+    if(!isOpen)break;
+    if(!machineLocales.includes(targetLanguage)||!machineLocales.includes(previous.payload.sourceLanguage))continue;
     const {category,sourceLanguage,original}=previous.payload;
     let r;try{r=await call('news_translate',{category,sourceLanguage,original,targetLanguage})}catch{failed=true;continue}
     if(!isOpen)break;
@@ -167,6 +175,7 @@ globalThis.AOZNewsUI=(()=>{
    isOwner=!!owner;isOpen=isOwner&&!!active;
    root.hidden=!isOpen;tab.hidden=!isOwner;tab.setAttribute('aria-pressed',String(isOpen));
    const t=labels(),l=words();
+   sourceOptions();options();
    for(const [e,text] of [[tab,t[1]],[promo,t[0]],[head,t[1]],[summary,t[4]],[historyTitle,l[21]],[refresh,l[14]],[previewBtn,l[17]],[queueBtn,l[20]],[translateBtn,machineLabels()[0]]])e.textContent=text;
    for(const [id,text] of [['acNewsAudienceLabel',l[15]],['acNewsSourceLabel',t[2]],['acNewsOriginalLabel',t[3]]])document.getElementById(id).textContent=text;
    translateTo.setAttribute('aria-label',t[4]); if(preferences)preferences.textContent=t[6];if(prefsIntro)prefsIntro.hidden=true;

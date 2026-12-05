@@ -113,8 +113,13 @@ const HubSyncClient = ((HubSyncState) => {
         local[key]=review.local[key]??null;
         cloud[key]=review.cloud[key]??null;
       }
-      return {format:'aoz-hub-conflict-backup',schema:1,cloudRevision:review.revision,
+      return {format:'aoz-hub-conflict-backup',schema:1,accountId:id,cloudRevision:review.revision,
         cloudUpdatedAt:review.updatedAt,local,cloud};
+    }
+    function reviewArchives(){
+      const id=identity();
+      const records=JSON.parse(storage.getItem(accountStore(id,'review-recovery'))||'[]');
+      return Array.isArray(records)?records.slice(0,2):[];
     }
     function archiveReview(id,token){
       const record=reviewBackup(token);
@@ -122,8 +127,7 @@ const HubSyncClient = ((HubSyncState) => {
       // Keep two revisions in account-only storage. Refuse to write remotely
       // when a backup cannot be persisted.
       const key=accountStore(id,'review-recovery');
-      const existing=JSON.parse(storage.getItem(key)||'[]');
-      const entries=Array.isArray(existing)?existing:[];
+      const entries=reviewArchives();
       const size=JSON.stringify(record);
       if(entries[0]&&JSON.stringify(entries[0])===size)return;
       storage.setItem(key,JSON.stringify([record,...entries.slice(0,1)]));
@@ -175,7 +179,8 @@ const HubSyncClient = ((HubSyncState) => {
 
     function close(){closed=true;generation++;account=null;liveCredential='';review=null}
     const confirmedRevision=()=>journal(identity())?.revision??null;
-    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,confirmedRevision,close});
+    const hasLocalChanges=()=>!same(journal(identity())?.data??{},readLocal());
+    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,reviewArchives,confirmedRevision,hasLocalChanges,close});
   }
   return Object.freeze({create});
 })(typeof module!=='undefined'?require('./hub-sync-state.js'):HubSyncState);

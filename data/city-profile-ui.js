@@ -1,7 +1,7 @@
 const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage: deviceStorage,
-      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang, recoveryIdentity}) {
+      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang, recoveryIdentity, recoveryArchives}) {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
     let pending = null, fileRequest = 0, readingFile = false, pickingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
@@ -269,6 +269,29 @@ const CityProfileUI = (() => {
       id: ['Pulihkan profil dari JSON', 'Periksa berkas dan akun tujuan. Konfirmasi akan mengganti data kota di akun ini.', 'Profil atau akun telah berubah. Pilih ulang berkas.', 'Verifikasi akun Telegram untuk memulihkan profil.', 'Ganti profil', 'Batal', 'Isi cadangan', 'Profil berhasil dipulihkan', 'Gagal menyimpan', 'Berkas ini bukan cadangan profil yang valid.', 'Konfirmasi akan mengganti data kota pada perangkat ini.'],
       pt: ['Restaurar perfil do JSON', 'Confira o arquivo e a conta de destino. A confirmação substitui os dados da cidade nesta conta.', 'O perfil ou a conta mudou. Selecione o arquivo novamente.', 'Verifique a sua conta do Telegram para restaurar o perfil.']
     };
+    const archiveCopy = {
+      ru: ['Копия с устройства', 'Копия из облака', 'Архив конфликта'],
+      en: ['Device copy', 'Cloud copy', 'Conflict archive'],
+      es: ['Copia del dispositivo', 'Copia de la nube', 'Archivo de conflicto'],
+      vi: ['Bản sao trên thiết bị', 'Bản sao đám mây', 'Bản lưu xung đột'],
+      ar: ['نسخة الجهاز', 'النسخة السحابية', 'أرشيف التعارض'],
+      zh: ['裝置副本', '雲端副本', '衝突封存'],
+      'zh-hans': ['设备副本', '云端副本', '冲突存档'],
+      hr: ['Kopija s uređaja', 'Kopija iz oblaka', 'Arhiva sukoba'],
+      it: ['Copia sul dispositivo', 'Copia nel cloud', 'Archivio del conflitto'],
+      pt: ['Cópia do dispositivo', 'Cópia na nuvem', 'Arquivo de conflito'],
+      de: ['Gerätekopie', 'Cloud-Kopie', 'Konfliktarchiv'],
+      nl: ['Apparaatkopie', 'Cloudkopie', 'Conflictarchief'],
+      fr: ['Copie de cet appareil', 'Copie dans le cloud', 'Archive de conflit'],
+      ja: ['端末のコピー', 'クラウドのコピー', '競合アーカイブ'],
+      ko: ['기기 사본', '클라우드 사본', '충돌 보관본'],
+      th: ['สำเนาจากอุปกรณ์', 'สำเนาจากคลาวด์', 'ไฟล์เก็บข้อขัดแย้ง'],
+      tr: ['Cihaz kopyası', 'Bulut kopyası', 'Çakışma arşivi'],
+      pl: ['Kopia z urządzenia', 'Kopia z chmury', 'Archiwum konfliktu'],
+      ms: ['Salinan peranti', 'Salinan awan', 'Arkib konflik'],
+      id: ['Salinan perangkat', 'Salinan cloud', 'Arsip konflik']
+    };
+    const archiveWords = () => archiveCopy[stockLocale()] || archiveCopy[lang()] || archiveCopy.en;
     const recoveryWords = () => jsonRecoveryCopy[stockLocale()] || jsonRecoveryCopy[lang()] || jsonRecoveryCopy.en;
     function importDestination() {
       if (recoveryIdentity) {
@@ -358,16 +381,44 @@ const CityProfileUI = (() => {
       if (checked.kind === 'repaired') transfer.append(node('p', 'warn', w().repaired));
       offerReplacement(checked.data, 'restore', snapshot);
     }
+    function offerArchive(archive, snapshot, fileLabel) {
+      if (archive.schema !== 1 || ('accountId' in archive &&
+          (!snapshot.destination.cloud || archive.accountId !== snapshot.destination.accountId))) throw Error('city-archive');
+      const labels = archiveWords();
+      const choices = node('div', 'cpActions');
+      for (const [index, side] of ['local', 'cloud'].entries()) {
+        const raw = archive[side]?.[CityProfile.storageKey];
+        if (typeof raw !== 'string' || raw.length > 100000) continue;
+        let imported;
+        try { imported = CityProfile.parse(raw, meta); } catch { continue; }
+        const choose = button(labels[index], () => {
+          if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
+          transfer.replaceChildren();
+          offerReplacement(imported, 'restore', snapshot, fileLabel + ' · ' + labels[index]);
+        });
+        choose.dataset.cityArchiveCopy = side;
+        choices.append(choose);
+      }
+      if (!choices.children.length) throw Error('city-archive');
+      choices.append(button(recoveryWords()[5] || w().cancel, discardTransfer));
+      transfer.append(node('p', 'cpHint', fileLabel), choices);
+    }
     async function importFile(file, snapshot) {
       discardTransfer();
       if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
       const request = fileRequest; readingFile = true;
       try {
-        if (file.size > 100000) throw new Error('city-size');
-        const imported = CityProfile.parse(await file.text(), meta);
+        if (file.size > 1250000) throw new Error('city-size');
+        const text = await file.text();
         if (request !== fileRequest || root.hidden) return;
         if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
-        offerReplacement(imported, 'import', snapshot, file.name);
+        const parsed = JSON.parse(text);
+        if (parsed?.format === 'aoz-hub-conflict-backup') {
+          offerArchive(parsed, snapshot, file.name);
+        } else {
+          if (file.size > 100000) throw new Error('city-size');
+          offerReplacement(CityProfile.parse(text, meta), 'import', snapshot, file.name);
+        }
       } catch {
         if (request === fileRequest) transfer.append(node('p', 'warn', recoveryWords()[9] || w().importInvalid));
       } finally {
@@ -631,6 +682,23 @@ const CityProfileUI = (() => {
         line.append(when); row.dataset.cityBackup = String(i);
         row.append(button(words.restorePrevious, () => restorePrevious(item)), button(words.downloadPrevious, () => offer(item.raw, fileName('previous-'))));
         backup.append(line, row);
+      });
+      let archives = [];
+      try { archives = recoveryArchives?.() || []; } catch {}
+      archives.forEach((archive, index) => {
+        if (archive?.format !== 'aoz-hub-conflict-backup' ||
+            !['local', 'cloud'].some(side => typeof archive[side]?.[CityProfile.storageKey] === 'string')) return;
+        const title = archiveWords()[2] + ' · ' + stamp(archive.cloudUpdatedAt);
+        const row = node('div', 'cpActions');
+        row.dataset.cityConflictArchive = String(index);
+        row.append(button(title, () => {
+          discardTransfer();
+          const snapshot = importSnapshot();
+          if (!snapshot) { staleTransfer(); return; }
+          try { offerArchive(archive, snapshot, title); }
+          catch { transfer.append(node('p', 'warn', recoveryWords()[9] || words.importInvalid)); }
+        }));
+        backup.append(row);
       });
       backup.append(transfer, message); section.append(backup);
       root.replaceChildren(section);

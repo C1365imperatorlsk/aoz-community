@@ -170,12 +170,17 @@ test('board v0.9 uses only the verified actor and username and keeps initData ou
 test('all board locales reach the RPC as supported language codes', async () => {
   const f = fixture(() => json({ok: true, allowed: false}));
   const identity = initData(SELLER, {user: {language_code: 'en'}});
-  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it', 'pt', 'pt-BR', 'pt-PT']) {
+  const codes = {
+    ru:'ru', en:'en', es:'es', vi:'vi', ar:'ar', zh:'zh', 'zh-Hant':'zh', hr:'hr', it:'it',
+    pt:'pt', 'pt-BR':'pt', 'pt-PT':'pt', 'de-DE':'de', nl:'nl', fr:'fr', 'zh-Hans':'zh-hans',
+    'zh-CN':'zh-hans', ja:'ja', ko:'ko', th:'th', tr:'tr', pl:'pl', ms:'ms', id:'id'
+  };
+  for (const [code, expected] of Object.entries(codes)) {
     const response = await f.request({api: 9, action: 'access', initData: identity, lang: code});
     assert.equal(response.status, 200);
-    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code.startsWith('pt') ? 'pt' : code);
+    assert.equal(f.calls.at(-1).payload.p_input.lang, expected);
   }
-  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'de-DE'});
+  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'sw-KE'});
   assert.equal(unsupported.status, 200);
   assert.equal(f.calls.at(-1).payload.p_input.lang, 'en');
 });

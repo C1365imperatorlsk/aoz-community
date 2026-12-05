@@ -15,7 +15,7 @@ for (const file of ['city-profile-core', 'city-import-details', 'city-profile-sy
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 }
 const {core, sync} = vm.runInContext('({core:CityProfile,sync:typeof CityProfileSync === "undefined" ? null : CityProfileSync})', context);
-const {names: meta} = JSON.parse(readFileSync(join(repo, 'index.html'), 'utf8').match(/^const db=(.*);$/m)[1]);
+const {names: meta} = JSON.parse(readFileSync(join(repo, 'hub-app.html'), 'utf8').match(/^const db=(.*);$/m)[1]);
 const profileAt = '2026-12-01T10:00:00.000Z';
 
 function memory() {

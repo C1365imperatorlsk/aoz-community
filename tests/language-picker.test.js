@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'hub-app.html'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'data/language-picker.js'), 'utf8');
 const initial = html.slice(html.indexOf('const hubSupportedLanguages='), html.indexOf("$('lang').value=hubInitialLanguage();"));
 const codes = ['ru','en','es','vi','ar','zh','hr','it','pt'];

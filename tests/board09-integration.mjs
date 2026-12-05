@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 import {createTranslationWorker} from '../backend/aoz-board-translator/worker.ts';
 
 const {PGlite}=await import(process.env.AOZ_BOARD_TEST_PGLITE || '@electric-sql/pglite');
@@ -39,8 +40,10 @@ export async function fixture(config={}){
  await apply('aoz_board_v09_translation.sql');
  // The rules RPC depends on the current trade and localized-notice schema.
  await apply('aoz_board_v09_trade.sql');
+ await apply('aoz_board_telegram_outbox.sql');
  await apply('aoz_board_localized_rejection_reasons.sql');
  await apply('aoz_board_versioned_rules_acceptance.sql');
+ await apply('aoz_board_hub_locales.sql');
  const storage=new Map(), requests=[];
  let receiver;
  const originalFetch=globalThis.fetch, originalDeno=globalThis.Deno;
@@ -152,6 +155,17 @@ try{
    await good(owner,'set_category',{game:'v1',category:'rss_sale',enabled:false});
    await wrong(owner,'set_category',{game:'global',category:'account_sale',enabled:true});
    await wrong(stranger,'list',{});
+ });
+ await check('All 20 board locales round-trip through approved access and notice preferences',async()=>{
+   const source=await readFile(root+'/data/hub-locales.js','utf8');
+   const locales=vm.runInNewContext(source+'\nHubLocales.supported');
+   assert.equal(new Set(locales).size,20);
+   for(const lang of locales){
+     await good(buyer,'access',{lang});
+     const {rows}=await db.query('SELECT lang FROM board09.notice_languages WHERE telegram_id=$1',[buyer]);
+     assert.deepEqual(rows,[{lang}]);
+   }
+   await good(buyer,'access',{lang:'en'});
  });
  await check('Create rejects disabled category and is idempotent',async()=>{
    const disabled=await wrong(seller,'create',{request_id:randomUUID(),listing:{...listing,game:'v1'},images:[]});
@@ -265,7 +279,7 @@ try{
          const response=await F.handle(route.request().postDataJSON(),{origin:site});
          return route.fulfill({status:response.status,body:await response.text(),headers:Object.fromEntries(response.headers)});
        }
-       if(url.pathname==='/')return route.fulfill({path:resolve(root,'index.html')});
+       if(url.pathname==='/'||url.pathname==='/hub-app.html')return route.fulfill({path:resolve(root,'hub-app.html')});
        if(/^\/(data|assets)\//.test(url.pathname)||url.pathname==='/biolab-preview.html'){
          return route.fulfill({path:resolve(root,url.pathname.slice(1))});
        }

@@ -39,7 +39,8 @@ const boardBucket="aoz-board-v09-private";
 const maxRequestBytes=3_600_000;
 const maxImageBytes=500_000;
 const maxImageSide=1920;
-const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt"]);
+const machineLocales=new Set(["ru","en","es","vi","ar","zh","hr","it","pt"]);
+const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt","de","nl","fr","zh-hans","ja","ko","th","tr","pl","ms","id"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","moderation_translation","contact","images","create","edit","renew","delete","close", "report","block",
  "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
@@ -54,7 +55,8 @@ const responseStatus:Record<string,number>={
 
 function boardLanguage(value:unknown){
  if(typeof value!=="string")return null;
- const lang=value.toLowerCase().split(/[-_]/,1)[0];
+ const tag=value.trim().toLowerCase().replaceAll("_","-");
+ const lang=/^zh-(?:hans|cn|sg|my)(?:-|$)/.test(tag)?"zh-hans":tag.split("-",1)[0];
  return languageCodes.has(lang)?lang:null;
 }
 
@@ -389,6 +391,7 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
   if(access.allowed!==true||access.rules_accepted!==true||!["owner","moderator"].includes(String(access.role)))return reply({ok:false,error:"forbidden"},403);
   if(input.enqueue!==undefined&&typeof input.enqueue!=="boolean"||input.override!==undefined&&typeof input.override!=="boolean")return reply({ok:false,error:"invalid"},400);
   if(input.override===true&&(access.role!=="owner"||input.enqueue!==true))return reply({ok:false,error:"forbidden"},403);
+  if(!machineLocales.has(lang))return reply({ok:true,translation:{state:"disabled"}});
   const configured=input.enqueue===true&&boardTranslationConfigured();
   const translated=await connection.rpc("aoz_board_v09_moderation_translation_control",{p_actor:actor.id,p_listing:input.id,p_revision:input.revision_id,p_lang:lang,p_enqueue:configured,p_override:input.override===true});
   if(translated.ok!==true)return boardResponse(translated);
@@ -401,8 +404,9 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  const result=await call(action==="translation"?"detail":action,input);
  if(result.ok!==true)return boardResponse(result);
  if(action==="images")return signBoardImages(result,connection,base);
- if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang,base));
+ if(action==="list")return boardResponse(machineLocales.has(lang)?await cachedBoardFeed(result,connection.rpc,actor.id,lang,base):result);
  if(action==="detail"||action==="translation"){
+  if(!machineLocales.has(lang))return reply(action==="detail"?{...result,translation:{state:"disabled"}}:{ok:true,translation:{state:"disabled"}});
   let translation:BoardObject={state:"unavailable"};
   const revision=objectValue(result.listing)?.revision_id;
   try{

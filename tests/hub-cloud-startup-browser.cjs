@@ -39,7 +39,7 @@ const oldRev='57c4bd23-800f-468a-b8db-117e98c1f1f0',newRev='5e24f128-a4fd-41a1-9
   waiting=false;unblock();
   await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent.startsWith('Settings are ready'));
   assert.equal(await f.locator('#lang').inputValue(),'en');
-  const navigated=p.waitForEvent('framenavigated',q=>q.parentFrame()!==null&&q.url().includes('/index.html'));
+  const navigated=p.waitForEvent('framenavigated',q=>q.parentFrame()!==null&&q.url().includes('/hub-app.html'));
   await p.locator('#syncRetry').click();await navigated;
   await p.waitForFunction(()=>document.querySelector('iframe[title="AOZ Community Hub"]').contentDocument?.querySelector('#lang')?.value==='ru');
   assert.equal(await f.locator('#lang').inputValue(),'ru');

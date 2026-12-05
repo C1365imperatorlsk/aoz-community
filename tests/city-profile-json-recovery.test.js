@@ -6,7 +6,7 @@ const test = require('node:test');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const {names: meta, global: table} = JSON.parse(fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/^const db=(.*);$/m)[1]);
+const {names: meta, global: table} = JSON.parse(fs.readFileSync(path.join(root, 'hub-app.html'), 'utf8').match(/^const db=(.*);$/m)[1]);
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.attrs = {}; this._text = ''; }
   set textContent(v) { this._text = String(v); this.children = []; }

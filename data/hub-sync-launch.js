@@ -10,9 +10,19 @@
     }catch{}
     return;
   }
-  if (location.origin!=='https://c1365imperatorlsk.github.io' ||
-      !['/aoz-community/','/aoz-community/index.html'].includes(location.pathname)) return;
-  if(new URLSearchParams(location.search).has('aozLocal')){
+  const entry=window.AOZ_HUB_ENTRY===true;
+  const production=location.origin==='https://c1365imperatorlsk.github.io' &&
+    ['/aoz-community/','/aoz-community/index.html','/aoz-community/hub-app.html'].includes(location.pathname);
+  const query=new URLSearchParams(location.search);
+  const launch=new URLSearchParams(String(window.Telegram?.WebApp?.initData||''));
+  const cloud=production&&!query.has('aozLocal')&&launch.has('hash')&&launch.has('user')&&launch.get('start_param')!=='citypilot';
+  if(cloud||entry){
+    const route=new URL((cloud?'preview/hub-cloud.html':'hub-app.html')+location.search+location.hash,location.href);
+    if(cloud)route.searchParams.set('aozBoot','9');
+    location.replace(route.href);
+    return;
+  }
+  if(production&&query.has('aozLocal')){
     window.AOZ_HUB_GUEST_SESSION=true;
     window.addEventListener('DOMContentLoaded',()=>{
       const line=document.createElement('div');
@@ -22,11 +32,5 @@
       line.dir='auto';
       document.body.prepend(line);
     },{once:true});
-    return;
   }
-  const launch=new URLSearchParams(String(window.Telegram?.WebApp?.initData||''));
-  if(!launch.has('hash')||!launch.has('user')||launch.get('start_param')==='citypilot')return;
-  const route=new URL('preview/hub-cloud.html'+location.search+location.hash,location.href);
-  route.searchParams.set('aozBoot','8');
-  location.replace(route.href);
 })();

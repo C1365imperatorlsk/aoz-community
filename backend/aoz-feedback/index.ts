@@ -37,7 +37,7 @@ Deno.serve(async(req:Request)=>{
  const f=await new Response(bytes,{headers:{"content-type":req.headers.get("content-type")||""}}).formData();
  const raw=f.get("initData");const id=await identity(raw,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
  const type=String(f.get("type")||""),section=String(f.get("section")||"general"),description=String(f.get("description")||"").trim(),language=String(f.get("language")||""),version=String(f.get("version")||"");
- if(!Object.hasOwn(types,type)||!Object.hasOwn(sections,section)||!description||description.length>600||! /^[a-z]{2}$/.test(language)||! /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version))return reply({ok:false,error:"invalid"},400);
+ if(!Object.hasOwn(types,type)||!Object.hasOwn(sections,section)||!description||description.length>600||!new Set(["ru","en","es","vi","ar","zh","hr","it","pt","de","nl","fr","zh-hans","ja","ko","th","tr","pl","ms","id"]).has(language)||! /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(version))return reply({ok:false,error:"invalid"},400);
  const build=String(f.get("build")||"");
  const displayVersion=build.startsWith(version+"-")&&/^\d{1,3}\.\d{1,3}\.\d{1,3}-preview\.\d{1,3}$/.test(build)?build:version;
  const file=f.get("photo");if(file!==null&&(!(file instanceof File)||file.size<1||file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type)))return reply({ok:false,error:"file"},400);

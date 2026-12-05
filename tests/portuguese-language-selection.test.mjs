@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../hub-app.html', import.meta.url), 'utf8');
 const start = source.indexOf('const hubSupportedLanguages');
 const end = source.indexOf('function hubInitialLanguage()', start);
 assert.ok(start >= 0 && end > start);

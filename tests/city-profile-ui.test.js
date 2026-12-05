@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'hub-app.html'), 'utf8');
 const db = JSON.parse(html.match(/^const db=(.*);$/m)[1]);
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.attributes = {}; this._text = ''; }

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'hub-app.html'), 'utf8');
 const db = JSON.parse(html.match(/^const db=(.*);$/m)[1]);
 const engines = require('../data/building-core.js');
 const ctx = vm.createContext({});

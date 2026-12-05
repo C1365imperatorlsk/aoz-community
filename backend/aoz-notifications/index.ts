@@ -19,7 +19,8 @@ async function identity(raw:unknown,token:string){
  try{const u=JSON.parse(q.get("user")||"null");return Number.isSafeInteger(u?.id)&&u.id>0?String(u.id):null}catch{return null}
 }
 
-const langs=["ru","en","es","vi","ar","zh","hr","it","pt"];
+const machineLocales=["ru","en","es","vi","ar","zh","hr","it","pt"];
+const langs=["ru","en","es","vi","ar","zh","hr","it","pt","de","nl","fr","zh-hans","ja","ko","th","tr","pl","ms","id"];
 const msg:Record<string,string[]>={
 ru:["🎁 Новый подарочный промокод!","Версия игры:","Активируйте код в игре.","Копировать код","Настройки уведомлений"],
 en:["🎁 New gift code!","Game version:","Redeem the code in the game.","Copy code","Notification settings"],
@@ -141,16 +142,16 @@ Deno.serve(async(req:Request)=>{
    if(b.confirm!==true||typeof category!=="string"||!["v1","v3","global","news"].includes(category)
      ||new URLSearchParams(b.initData).get("start_param")!=="unsub_"+category)return reply({ok:false,error:"invalid"},400);
    await rpc("aoz_notify_unsubscribe_category",{p_id:id,p_category:category});
-   return reply({ok:true,owner,promo,preferences:await prefs()});
+   return reply({ok:true,localeContract:2,owner,promo,preferences:await prefs()});
   }
-  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,owner,promo,preferences})}
+  if(b.action==="status"){const preferences=await prefs();if(preferences)await scheduleWelcome();return reply({ok:true,localeContract:2,owner,promo,preferences})}
   if(b.action==="save"){
    const p=b.preferences;if(!p||!langs.includes(p.language)||!["v3","v1","global_codes","news"].every(k=>typeof p[k]==="boolean"))return reply({ok:false,error:"invalid"},400);
    const enabled=p.v3||p.v1||p.global_codes||p.news;
    if(enabled&&b.consent!==true)return reply({ok:false,error:"consent"},400);
    await rpc("aoz_notify_save_first",{p_id:id,p_language:p.language,p_v3:p.v3,p_v1:p.v1,p_global:p.global_codes,p_news:p.news,p_consent:b.consent===true});
    if(enabled)await scheduleWelcome();
-   return reply({ok:true,owner,promo,preferences:await prefs()})
+   return reply({ok:true,localeContract:2,owner,promo,preferences:await prefs()})
   }
   // The news audience is separate from the message type. Existing subscriptions are read as-is.
   if(typeof b.action==="string"&&b.action.startsWith("news_")){
@@ -162,7 +163,7 @@ Deno.serve(async(req:Request)=>{
    if(b.action==="news_history")return reply({ok:true,history:await newsHistory()});
    if(b.action==="news_translate"){
     const {category,sourceLanguage,targetLanguage,original}=b;
-    if(!Object.hasOwn(newsFields,category)||!langs.includes(sourceLanguage)||!langs.includes(targetLanguage)||targetLanguage===sourceLanguage||
+    if(!Object.hasOwn(newsFields,category)||!machineLocales.includes(sourceLanguage)||!machineLocales.includes(targetLanguage)||targetLanguage===sourceLanguage||
      typeof original!=="string"||!original.trim()||original.length>1000||original.includes("__AOZLINK_"))
       return reply({ok:false,error:"invalid"},400);
     const preview=await rpc("aoz_news_preview",{p_actor:id,p_category:category,p_messages:{[sourceLanguage]:original.trim()}});
@@ -261,7 +262,7 @@ Deno.serve(async(req:Request)=>{
         const deep=job.category==="hub"?"news":job.category;
         const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
          chat_id:target,text:categoriesWithHub[job.category]+"\n\n"+translated,link_preview_options:{is_disabled:true},
-         reply_markup:{inline_keyboard:[[{text:openHub[locale],url:"https://t.me/AOZV3CommunityBot?startapp"}],[{text:optOut[locale],url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+deep}]]}
+         reply_markup:{inline_keyboard:[[{text:openHub[locale]||openHub.en,url:"https://t.me/AOZV3CommunityBot?startapp"}],[{text:optOut[locale]||optOut.en,url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+deep}]]}
         }),signal:AbortSignal.timeout(6000)});
         const body=await response.json();
         status=response.ok&&body.ok===true?"sent":body.ok===false?"failed":"uncertain";
@@ -282,7 +283,7 @@ Deno.serve(async(req:Request)=>{
   if(b.action==="preview"||b.action==="queue"){
    const category=b.category,code=b.code;
    if(!Object.hasOwn(categories,category)||typeof code!=="string"||! /^[A-Za-z0-9_-]{1,64}$/.test(code))return reply({ok:false,error:"invalid_code"},400);
-   if(b.action==="preview"){const c=await counts();return reply({ok:true,total:c[category],previews:Object.fromEntries(langs.map(l=>[l,template(l,category,code).text]))})}
+   if(b.action==="preview"){const c=await counts();return reply({ok:true,total:c[category],previews:Object.fromEntries(machineLocales.map(l=>[l,template(l,category,code).text]))})}
    if(b.confirm!==true||!Number.isSafeInteger(b.expected)||b.expected<1)return reply({ok:false,error:"invalid"},400);
    const q=await rpc("aoz_admin_queue_audited",{p_actor:id,p_category:category,p_code:code,p_expected:b.expected});return q.error?reply({ok:false,error:q.error},409):reply({ok:true,...q});
   }

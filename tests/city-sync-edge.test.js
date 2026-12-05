@@ -18,7 +18,7 @@ const REVISION = 'c114aac9-fc8f-4b4f-a864-ba3d37e91163';
 const AT = '2026-12-01T12:00:00.000Z';
 const root = path.join(__dirname, '..');
 const read = file => readFileSync(path.join(root, file), 'utf8');
-const rawDb = read('index.html').match(/^const db=(\{[^\n]+\});$/m);
+const rawDb = read('hub-app.html').match(/^const db=(\{[^\n]+\});$/m);
 const buildings = JSON.parse(rawDb[1]).names;
 const details = vm.runInNewContext(read('data/city-import-details.js') + '\nCityImportDetails');
 

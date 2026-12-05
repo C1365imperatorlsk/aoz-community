@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const root = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'hub-app.html'), 'utf8');
 const db = JSON.parse(html.match(/^const db=(.*);$/m)[1]);
 const meta = db.names;
 const read = n => fs.readFileSync(path.join(root, 'data/city-profile-' + n + '.js'), 'utf8');

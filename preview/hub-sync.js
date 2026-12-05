@@ -35,7 +35,7 @@
       };
       frame.addEventListener('load',()=>{try{bind(frame.contentDocument)}catch{}});
     }
-    frame.src='../index.html';
+    frame.src='../hub-app.html';
   };
   function showConflicts(keys,reviewToken){
     const picks={};

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const Core=require('../data/city-goals/core.js'), make=require('../data/city-goals/adapter.js').make;
 const rdata=require('../data/expansion/recruitment-data.js'),rcore=require('../data/expansion/recruitment-core.js');
-const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),'utf8');
+const html=fs.readFileSync(require('node:path').join(__dirname,'../hub-app.html'),'utf8');
 const db=JSON.parse(html.match(/^const db=(.*);$/m)[1]);
 const {calculate,cityPlan}=require('../data/building-core.js');
 const adapter=make({meta:db.names,table:db.global,cityPlan,knownTimes:{},units:rdata.units,recruitCore:rcore});

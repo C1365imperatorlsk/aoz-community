@@ -22,7 +22,7 @@ const ids='en ru es vi ar zh hr it pt de nl fr zh-hans ja ko th tr pl ms id'.spl
    const name=url.split('/').pop();
    const data=name==='aoz-feedback'?r.postData():r.postDataJSON();
    seen.push({name,data});
-   const reply=name==='aoz-board'?{ok:true,api:9,allowed:pilot,rules_version:1,rules_accepted:false,role:'user',categories:[]}:name==='aoz-city-sync-owner-pilot'?{ok:false,error:'forbidden'}:name==='aoz-feedback'?{ok:true,ticket:'fixture',owner_delivery:'sent'}:{ok:true,owner:false,promo:false,preferences:data?.preferences||null};
+   const reply=name==='aoz-board'?{ok:true,api:9,allowed:pilot,rules_version:1,rules_accepted:false,role:'user',categories:[]}:name==='aoz-city-sync-owner-pilot'?{ok:false,error:'forbidden'}:name==='aoz-feedback'?{ok:true,ticket:'fixture',owner_delivery:'sent'}:{ok:true,localeContract:2,owner:false,promo:false,preferences:data?.preferences||null};
    return route.fulfill({headers:{'access-control-allow-origin':'*'},json:reply});
   }
   unknown.push(url);return route.abort();
@@ -39,10 +39,10 @@ const ids='en ru es vi ar zh hr it pt de nl fr zh-hans ja ko th tr pl ms id'.spl
   assert.equal(await page.evaluate(()=>localStorage.getItem('aozHubManualLang')),id);
   assert.equal(await page.evaluate(()=>HubLocales.supported.length),20);
   assert(await page.locator('#board09Open').evaluate(el=>el.hidden));
-  const service=ids.indexOf(id)<9?id:'en';
+  const service=id;
   assert(seen.some(x=>x.name==='aoz-board'&&x.data.lang===service));
   assert(seen.some(x=>x.name==='aoz-usage'&&x.data.app_open===1));
-  assert.deepEqual(seen.filter(x=>x.name==='aoz-usage').flatMap(x=>Object.keys(x.data).filter(k=>k.startsWith('lang_'))),ids.indexOf(id)<9?['lang_'+id]:[]);
+  assert.deepEqual(seen.filter(x=>x.name==='aoz-usage').flatMap(x=>Object.keys(x.data).filter(k=>k.startsWith('lang_'))),['lang_'+id]);
   await page.evaluate(()=>hubShow('build'));
   await page.locator('#building').selectOption('wall',{force:true});
   await page.locator('#from').selectOption('1',{force:true});await page.locator('#to').selectOption('3',{force:true});
@@ -56,7 +56,7 @@ const ids='en ru es vi ar zh hr it pt de nl fr zh-hans ja ko th tr pl ms id'.spl
   await page.evaluate(()=>document.getElementById('fbOpen').click());
   await page.locator('#fbDescription').fill('Offline fixture');
   await Promise.all([page.waitForResponse(r=>r.url().endsWith('/aoz-feedback')),page.locator('#fbSend').click()]);
-  assert(seen.find(x=>x.name==='aoz-feedback').data.includes('name="language"\r\n\r\n'+(id==='zh-hans'?'en':id)+'\r\n'));
+  assert(seen.find(x=>x.name==='aoz-feedback').data.includes('name="language"\r\n\r\n'+id+'\r\n'));
   await page.evaluate(async()=>{await ntLoad();await ntSave(true)});
   assert(seen.some(x=>x.name==='aoz-notifications'&&x.data.action==='save'&&x.data.preferences.language===service));
  }
