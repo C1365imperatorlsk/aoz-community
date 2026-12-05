@@ -1,0 +1,63 @@
+.exp-panel{display:grid;gap:12px;padding:0 0 18px;min-width:0}
+.exp-panel .exp-hero{position:relative;margin:0;overflow:hidden;min-height:104px;border:1px solid #3d627b;border-radius:18px;background:radial-gradient(ellipse at 100% 0,#273e6d 0,transparent 66%),linear-gradient(125deg,#12293e,#101a2f);padding:16px;display:grid;align-content:center;justify-items:start;gap:6px}
+.exp-panel .exp-hero::after{content:"";position:absolute;inset-inline-end:-38px;top:-44px;width:160px;height:160px;border:1px solid #74c7ff38;border-radius:32px;transform:rotate(35deg);pointer-events:none;box-shadow:0 0 0 15px #4480a81d,0 0 0 32px #81d0ff12}
+.exp-panel h1,.exp-panel h2,.exp-panel p{margin:0;overflow-wrap:anywhere}
+.exp-panel h1{font-size:clamp(19px,5.3vw,29px);color:#f2f8ff;line-height:1.15}
+.exp-panel h2{font-size:14px;color:#dbeeff}
+.exp-panel .exp-muted{color:#abc2d6;font-size:13px}
+.exp-panel .exp-card{padding:13px;border:1px solid #34506a;border-radius:15px;background:#101d31;color:#e9f3fc;min-width:0}
+.exp-panel .exp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.exp-panel .exp-grid>label,.exp-panel .exp-field{display:grid;gap:5px;min-width:0}
+.exp-panel .exp-card select,.exp-panel .exp-card input:not([type=checkbox]){background:#172a43;color:#f1f7ff;border:1px solid #537495;border-radius:10px;min-height:42px;width:100%;min-width:0;padding:7px;box-sizing:border-box}
+.exp-panel .exp-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.exp-panel .exp-actions button{min-height:42px;padding:7px 12px;border-radius:10px;border:1px solid #6ac7fa;background:#193f5f;color:#f1f7ff}
+.exp-panel .exp-actions button:last-child{background:#1a2c42;border-color:#527295}
+.exp-panel .exp-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:8px}
+.exp-panel .exp-summary div{padding:10px;min-height:60px;border-radius:10px;background:#192d4a;display:grid;gap:2px}
+.exp-panel .exp-summary strong{font-size:16px;overflow-wrap:anywhere}
+.exp-panel .exp-resources{display:grid;gap:6px;margin:8px 0 0}
+.exp-panel .exp-resources div{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr) minmax(0,.9fr);gap:5px;padding:6px 0;border-top:1px solid #35516b;font-size:13px;overflow-wrap:anywhere}
+.exp-panel .exp-resources dd{margin:0;text-align:end}
+.exp-panel .exp-bonus{display:flex;align-items:center;gap:7px;font-size:13px;margin-top:8px}
+.exp-panel .exp-bonus input{width:18px;height:18px}
+.exp-panel :focus-visible{outline:2px solid #9cdefe;outline-offset:2px}
+@media(max-width:360px){.exp-panel .exp-card{padding:10px}}
+.exp-panel .exp-building-tabs{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}
+.exp-panel .exp-building-tabs button{background:#172a43;color:#e9f6ff;border:1px solid #537495;border-radius:10px;padding:7px 9px;min-height:39px;text-align:start}
+.exp-panel .exp-building-tabs button[aria-pressed=true]{background:#225778;border-color:#9fdcff}
+.exp-panel input[aria-invalid=true]{border-color:#fa9e91!important}
+.exp-panel [hidden]{display:none!important}
+.exp-panel .exp-portrait{position:absolute;inset-inline-end:2px;bottom:0;height:105px;width:100px;object-fit:contain;object-position:bottom;pointer-events:none;z-index:1}
+.exp-panel .exp-hero:has(.exp-portrait:not([hidden])){padding-inline-end:94px}
+.exp-panel .exp-hero h1{z-index:2}
+
+/* Recruitment hero. Game cutouts are framed in a lit bay instead of a small corner stamp. */
+.exp-recruit .exp-hero{min-height:164px;isolation:isolate;padding:14px;background:radial-gradient(ellipse at 78% 73%,#4b729b 0%,transparent 54%),linear-gradient(122deg,#122b41 10%,#14283f 57%,#233a54)}
+.exp-recruit .exp-hero[data-family="factory"]{background:radial-gradient(ellipse at 78% 70%,#628190 0%,transparent 53%),linear-gradient(122deg,#112634 10%,#142834 57%,#2d4052)}
+.exp-recruit .exp-hero[data-family="workshop"]{background:radial-gradient(ellipse at 78% 70%,#6a758d 0%,transparent 53%),linear-gradient(122deg,#192539 10%,#24283d 63%,#455269)}
+.exp-recruit .exp-hero[data-family="main"]{background:radial-gradient(ellipse at 78% 68%,#397270 0%,transparent 56%),linear-gradient(122deg,#142a34 10%,#152d35 56%,#2d4b43)}
+.exp-recruit .exp-hero::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(to right,#10203000 35%,transparent 100%);background:linear-gradient(90deg,#102131 4%,#102131cf 28%,#10213145 49%,#10213100 64%)}
+[dir=rtl] .exp-recruit .exp-hero::before{transform:scaleX(-1)}
+.exp-recruit .exp-hero::after{top:-63px;inset-inline-end:4px;width:172px;height:172px;opacity:.65}
+.exp-recruit .exp-hero-copy{position:relative;z-index:3;max-width:19rem;display:grid;gap:6px}
+.exp-recruit .exp-hero:has(.exp-portrait:not([hidden])){padding-inline-end:34%}
+.exp-recruit .exp-hero:has(.exp-portrait:not([hidden])) .exp-hero-copy{max-width:13rem}
+.exp-recruit .exp-hero-unit{color:#cde6fa;font-size:13px;font-weight:660;text-shadow:0 1px 8px #0b1520}
+.exp-recruit .exp-portrait{width:58%;height:95%;inset-inline-end:2%;bottom:2%;object-position:center;filter:drop-shadow(0 4px 12px #0a1720b0) saturate(1.08) contrast(1.06)}
+.exp-recruit .exp-hero[data-family="factory"] .exp-portrait{width:61%}
+@media(min-width:520px){.exp-recruit .exp-hero{min-height:188px}.exp-recruit .exp-portrait{height:96%}}
+
+.exp-recruit .exp-hero[data-family="main"] .exp-portrait{width:44%;height:80%;bottom:10%;inset-inline-end:6%;object-position:center;filter:drop-shadow(0 0 14px #64c3af54)}
+
+.exp-panel .exp-building-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.exp-panel .exp-building-tabs button,.exp-panel .exp-actions button{margin:0;max-width:100%;font-size:14px;line-height:1.2}
+.exp-panel .exp-building-tabs button{width:100%;padding:6px 8px}
+@media(min-width:560px){.exp-panel .exp-building-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:340px){.exp-recruit .exp-hero-copy h1{font-size:19px;letter-spacing:0}.exp-panel .exp-card{padding:10px}}
+.exp-recruit .exp-hero:has(.exp-portrait:not([hidden])) .exp-hero-copy{width:100%;max-width:clamp(7.3rem,38vw,13rem)}
+.exp-recruit .exp-hero-copy h1{white-space:normal;text-wrap:balance}
+.exp-recruit .exp-hero-copy .exp-hero-unit,.exp-recruit .exp-hero-copy .exp-muted{white-space:normal}
+
+.exp-panel .exp-building-tabs{grid-auto-rows:1fr;align-items:stretch}
+.exp-panel .exp-building-tabs button{box-sizing:border-box;display:grid;place-items:center;min-width:0;min-height:44px;text-align:center;padding:7px 6px;white-space:normal}
+.exp-panel .exp-building-tabs .exp-building-label{display:block;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}

@@ -559,7 +559,33 @@ const CityProfileUI = (() => {
       });
     }
     render();
-    return Object.freeze({render});
+    // Read only the confirmed Global amounts already available in My City.
+    function recruitmentSnapshot() {
+      if (updateScope()) render();
+      if (!writable || status === 'saveError' || data.version !== 'global' ||
+          (verification?.candidate && !verification.accountId)) return null;
+      const p = data.profiles.global;
+      const effective = typeof CityStockUI !== 'undefined'
+        ? CityStockUI.effective(storage, 'global', p.stock) : {values:p.stock, approximate:[]};
+      let inventory = {};
+      try { inventory = typeof CityStockUI !== 'undefined' ? CityStockUI.read(storage,'global') : {}; } catch {}
+      const stats = p.systems?.details?.stats || {};
+      const speed = key => stats[key]?.unit === 'percent' ? Number(stats[key].value) : null;
+      const stock = {}, approximate = {};
+      ['food','oil','steel','minerals','uranium','badges'].forEach((key,i)=>{
+        if (effective.values[i] !== '') {
+          stock[key] = Number(effective.values[i]);
+          approximate[key] = Boolean(effective.approximate[i]);
+        }
+      });
+      const speedups = {};
+      for (const key of ['recruitment','universal']) if (inventory[key]) {
+        speedups[key] = {n:inventory[key].n,approx:inventory[key].approx};
+      }
+      return {stock,approximate,speedups,ordinarySpeed:speed('training.speed'),
+        biochemicalSpeed:speed('biochemical.trainingSpeed')};
+    }
+    return Object.freeze({render,recruitmentSnapshot});
   }
   return Object.freeze({install});
 })();

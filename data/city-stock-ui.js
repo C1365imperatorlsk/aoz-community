@@ -156,5 +156,5 @@ const CityStockUI = (() => {
     showSaved();
     return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
   }
-  return {install,effective,overview};
+  return {install,effective,overview,read:load};
 })();
