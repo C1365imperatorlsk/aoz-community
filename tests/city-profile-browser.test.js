@@ -116,7 +116,7 @@ const equal = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
       const keys = await page.evaluate(() => Object.keys(hubScreens));
       for (const key of keys) {
         await page.evaluate(k => hubShow(k, false), key);
-        const visible = await page.evaluate(k => { const el = document.getElementById(hubScreens[k]); return !!el && !el.hidden && (el.textContent.trim().length > 0 || !!el.querySelector('iframe')); }, key);
+        const visible = await page.waitForFunction(k => { const el = document.getElementById(hubScreens[k]); return !!el && !el.hidden && (el.textContent.trim().length > 0 || !!el.querySelector('iframe')); }, key, {timeout:5000}).then(()=>true,()=>false);
         ok(visible, `screen ${key} ${lang}`); screens++;
       }
       const tile = await page.evaluate(() => [...document.querySelectorAll('.hubtile')].map(t => t.textContent.trim()).join('|'));

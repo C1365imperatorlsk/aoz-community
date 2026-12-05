@@ -1,0 +1,58 @@
+const {chromium}=require('playwright');const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'), home='https://c1365imperatorlsk.github.io/aoz-community/';
+(async()=>{const b=await chromium.launch({executablePath:process.env.AOZ_CHROMIUM,args:['--no-sandbox']});
+try{
+let writes=0, failMode='one', identifyDown=false, remote=null, advanceRemote=false; const c=await b.newContext({viewport:{width:390,height:840},isMobile:true,serviceWorkers:'block'});
+await c.route('**/*',async route=>{
+ const r=route.request(),u=new URL(r.url());
+ if(u.hostname==='telegram.org')return route.fulfill({contentType:'application/javascript',body:"window.Telegram={WebApp:{platform:'android',initData:'hash=01&user=%7B%22id%22%3A7001%7D',initDataUnsafe:{user:{id:7001,language_code:'ru'}},ready(){},expand(){}}}"});
+ if(u.href.startsWith(home)){const f=path.resolve(root,decodeURIComponent(u.pathname.slice('/aoz-community/'.length))||'index.html');if(f.startsWith(root+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile())return route.fulfill({path:f});return route.fulfill({status:404,body:''});}
+ if(u.pathname.endsWith('/aoz-hub-sync-beta')&&r.method()==='POST'){
+  const x=r.postDataJSON();const headers={'access-control-allow-origin':'*'};
+  if(x.action==='identify'&&identifyDown)return route.fulfill({headers,json:{ok:false,error:'unavailable'}});
+  if(x.action==='write'){
+   writes++;
+   if(failMode==='always'||(failMode==='one'&&writes===1))return route.abort('failed');
+   remote={revision:'57c4bd23-800f-468a-b8db-117e98c1f1f0',updatedAt:new Date().toISOString(),data:x.data};
+  }
+  if(x.action==='read'&&advanceRemote&&remote){
+   const city=JSON.parse(remote.data.aozMyCity_v1);city.profiles.global.stock[0]='999';
+   remote={...remote,revision:'5e24f128-a4fd-41a1-9bc1-59af045cd841',data:{...remote.data,aozMyCity_v1:JSON.stringify(city)}};
+   advanceRemote=false;
+  }
+  return route.fulfill({headers,json:{ok:true,accountId:'7001',profile:remote}});
+
+ }
+ return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{ok:false}});
+});
+const p=await c.newPage();await p.goto(home);const f=p.frameLocator('iframe[title="AOZ Community Hub"]');
+const m=f.locator('#hubCity [data-city-stock="0"]');await f.locator('#hubCity').evaluate(()=>{hubShow('city');window.aozFinishSplash?.();});
+await m.fill('20000');await p.locator('#status').waitFor({state:'visible'});
+await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+assert.equal(writes,2);
+assert.equal(await m.inputValue(),'20000');
+failMode='always';
+await m.fill('30000');await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено на устройстве. Не удалось синхронизировать.',{},{timeout:14000});
+assert.equal(writes,6);assert.equal(await m.inputValue(),'30000');
+failMode='never';await p.locator('#syncRetry').click();
+await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent==='Сохранено в облаке.');
+assert.equal(writes,7);assert.equal(JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock[0],'30000');
+
+advanceRemote=true;
+await m.fill('40000');
+await p.waitForFunction(()=>document.querySelector('#syncStatusText').textContent.startsWith('Настройки менялись'));
+assert.equal(writes,7);assert.equal(await m.inputValue(),'40000');
+assert.equal(JSON.parse(remote.data.aozMyCity_v1).profiles.global.stock[0],'999');
+identifyDown=true;
+const q=await c.newPage();
+await q.goto(home);await q.waitForURL(url=>url.searchParams.has('aozLocal'));
+await q.waitForFunction(()=>typeof HubPreferenceStorage!=='undefined');
+assert.equal(await q.evaluate(()=>HubPreferenceStorage.getItem('aozMyCity_v1')),null);
+await q.evaluate(()=>HubPreferenceStorage.setItem('aozMyCity_v1','guest draft'));
+assert.equal(await q.evaluate(()=>localStorage.getItem('aozMyCity_v1')),null);
+await q.reload();await q.waitForFunction(()=>typeof HubPreferenceStorage!=='undefined');
+assert.equal(await q.evaluate(()=>HubPreferenceStorage.getItem('aozMyCity_v1')),null);
+assert.equal(writes,7);
+console.log('Cloud save: transient retry, capped outage and manual recovery, unchanged conflict copies, ephemeral guest mode');
+
+}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

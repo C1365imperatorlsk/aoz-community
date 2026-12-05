@@ -7,9 +7,6 @@
   };
   const langTag={zh:'zh-Hant','zh-hans':'zh-Hans',pt:'pt-BR'};
   const defaults={food:['Food','Провизия'],oil:['Oil','Нефть'],steel:['Steel','Железо'],minerals:['Minerals','РЗЭ'],uranium:['Uranium','Уран'],biochemical:['Biochemical materials','Биохимические материалы']};
-  const ruTypes={infantry:'Пехота',gunner:'Пулемётчик',rocket:'Ракетчик',sniper:'Снайпер',
-    tank:'Танк',cannon:'Пушка',shredder:'Шреддер',biker:'Байкер',stormTrooper:'Штурмовик',
-    shielder:'Щитоносец',armored:'Бронированный солдат',empCannon:'ЭМИ-пушка',biochemicalZombie:'Биохимический зомби'};
   const enTypes={infantry:'Infantry',gunner:'Gunner',rocket:'Rocket launcher',sniper:'Sniper',
     tank:'Tank',cannon:'Cannon',shredder:'Shredder',biker:'Biker',stormTrooper:'Storm trooper',
     shielder:'Shielder',armored:'Armored soldier',empCannon:'EMP cannon',biochemicalZombie:'Biochemical zombie'};
@@ -88,7 +85,7 @@
         if(display&&v?.key==='main')return (loc==='ru'?'Биозомби':resolve(list.find(u=>u.buildingKey==='main')?.names,loc))||'Biochemical zombies';
         return opts.buildingName?.(v?.key)||resolve(v?.names||v?.name||v,loc)||l[3];
       };
-      const unitLabelName=u=>loc==='ru'?(ruTypes[u.type]||resolve(u.names,loc)):resolve(u.names||u.name,loc);
+      const unitLabelName=u=>globalThis.AOZRecruitmentLabel(u,loc);
       for(const bid of new Set(list.map(u=>String(u.buildingId)))){
         const b=button(groupName(bid,true),()=>{if(buildingId===bid)return;selected=String(list.find(u=>String(u.buildingId)===bid).id);observed='';render();root.querySelector('[data-recruit-building][aria-pressed="true"]')?.focus()});
         b.replaceChildren(node('span','exp-building-label',groupName(bid,true)));
@@ -98,7 +95,7 @@
       const type=node('select');type.dataset.recruitType='';
       for(const key of new Set(byBuilding.map(u=>u.type))){
         const first=byBuilding.find(u=>u.type===key);
-        const lbl=(loc==='ru'?ruTypes[key]:loc==='en'?enTypes[key]:null)||unitLabelName(first);
+        const lbl=(loc==='en'?enTypes[key]:null)||unitLabelName(first);
         const o=node('option','',lbl);o.value=key;type.append(o);
       }
       type.value=current.type;

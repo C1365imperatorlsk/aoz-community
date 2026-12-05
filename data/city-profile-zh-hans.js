@@ -152,7 +152,7 @@ const CityProfileSimplifiedCopy = Object.freeze({
     "localRecovered": "另一个标签页修改了此档案。你的修改已保存到备份中。",
     "downloadLocal": "下载本地原始副本",
     "replaceConfirm": "要用浏览器中的副本替换两份档案吗？当前账号中的档案将存入备份。如果已开启同步，新数据也将同步到云端。",
-    "copyConfirm": "要将现有的 Global（国际版）和 China V1 / V3（中国版）档案复制到此 Telegram 账号吗？"
+    "copyConfirm": "要将已保存的城市数据复制到此 Telegram 账号吗？"
   },
   "details": {
     "title": "详情",

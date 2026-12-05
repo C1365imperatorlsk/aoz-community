@@ -13,12 +13,13 @@
   if (location.origin!=='https://c1365imperatorlsk.github.io' ||
       !['/aoz-community/','/aoz-community/index.html'].includes(location.pathname)) return;
   if(new URLSearchParams(location.search).has('aozLocal')){
+    window.AOZ_HUB_GUEST_SESSION=true;
     window.addEventListener('DOMContentLoaded',()=>{
       const line=document.createElement('div');
       line.role='status';
       line.style.cssText='padding:8px 12px;background:#33271a;color:#fff;font-size:13px';
-      const ru=/^ru\b/i.test(String(window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language));
-      line.textContent=ru?'Облако недоступно. Изменения в этом сеансе останутся на устройстве.':'Cloud sync unavailable. Changes in this session stay on this device.';
+      line.textContent=AOZSyncStatusCopy(window.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language)[6];
+      line.dir='auto';
       document.body.prepend(line);
     },{once:true});
     return;
@@ -26,6 +27,6 @@
   const launch=new URLSearchParams(String(window.Telegram?.WebApp?.initData||''));
   if(!launch.has('hash')||!launch.has('user')||launch.get('start_param')==='citypilot')return;
   const route=new URL('preview/hub-cloud.html'+location.search+location.hash,location.href);
-  route.searchParams.set('aozBoot','4');
+  route.searchParams.set('aozBoot','5');
   location.replace(route.href);
 })();

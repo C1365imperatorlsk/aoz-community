@@ -8,6 +8,7 @@ const t=(lang,key)=>AOZBoard09Locales.t(lang,key);
 const base='http://127.0.0.1:'+Number(process.env.AOZ_BOARD_TEST_PORT || 4333);
 const endpoint=base+'/functions/v1/aoz-board';
 const output=process.env.AOZ_BOARD_TEST_OUTPUT;
+const candidateVersion=require('node:fs').readFileSync(r+'/index.html','utf8').match(/const hubBuildVersion='([^']+)'/)[1];
 const fixtureId='84ae15f9-9df8-4c12-bebd-cf809adefcc0';
 const mineId='01ae15f9-9df8-4c12-bebd-cf809adefcc0';
 const revision='c5ae15f9-9df8-4c12-bebd-cf809adefcc0';
@@ -256,7 +257,7 @@ async function test(name,run){
     const f=await pageFor('en',{legacy:true,unconfigured:true});
     try{
       const {page}=f;await page.locator('#hubBoard').waitFor();assert.equal(await page.locator('#boardOpen').isVisible(),false);
-      assert.match(await page.locator('#foot').textContent(),/0\.8\.2/);assert.deepEqual(f.errors,[]);
+      assert((await page.locator('#foot').textContent()).includes(candidateVersion));assert.deepEqual(f.errors,[]);
     }finally{await f.context.close();}
   });
  }finally{await browser.close();}
