@@ -36,3 +36,8 @@
 .art-set-unknown{margin:0;color:var(--quiet);font-size:13px}
 
 @media(min-width:650px){.art-set-tier-grid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+
+.art-set-description{margin:0;color:var(--text,#e8f1ff);line-height:1.45;overflow-wrap:anywhere}
+.art-set-requirement{margin:0;font-size:.875rem;color:var(--muted,#adbed4)}
+.art-set-thresholds{list-style:none;padding:0}
+.art-set-tier dd{direction:ltr;unicode-bidi:isolate}

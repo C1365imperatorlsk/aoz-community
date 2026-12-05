@@ -1,4 +1,4 @@
-import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=1';
+import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=2';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=set-bonuses-2';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
@@ -91,7 +91,7 @@ function render(){
    const box=el('details',null,'artset'),grid=el('div',null,'artifact-grid');
    for(const id of s.items)grid.append(card(lookup.get(id)));
    box.append(el('summary',title(s)+' · '+s.items.length));
-   const bonuses=renderSetBonuses(progress.sets[s.id]??[],{el,effectRows,words:t,starMark:zhHans?'星':'★'});
+   const bonuses=renderSetBonuses(s.id,progress.sets[s.id]??[],{el,lang,nf,starMark:zhHans?'星':'★'});
    if(bonuses)box.append(bonuses);
    box.append(grid);
    stack.append(box)

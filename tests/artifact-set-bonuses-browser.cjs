@@ -6,7 +6,19 @@ const packs=new Set(['de','nl','fr','ja','ko','th','tr','pl','ms','id']);
 const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs];
 (async()=>{
  const {setBonusSeries}=await import('../collections/artifact-set-bonuses.mjs');
+ const {localizedSet}=await import('../collections/artifact-set-copy.mjs');
  const data=require('../collections/artifact-progression.json');
+ const {sets}=require('../collections/artifacts.json');
+ assert.equal(sets.length,7);
+ assert.equal(sets.reduce((n,s)=>n+s.stars.length,0),67);
+ for(const s of sets){
+  const {tiers,stats}=setBonusSeries(data.sets[s.id]);
+  assert.deepEqual(tiers,s.stars);
+  const grouped=localizedSet(s.id,'en').groups.flatMap(g=>g.ids);
+  const unverified=new Set([50462950,50462951]);
+  assert.deepEqual(grouped.sort(),stats.map(e=>e.id).filter(id=>!unverified.has(id)).sort());
+  assert.equal(new Set(languages.map(lang=>localizedSet(s.id,lang).description)).size,languages.length);
+ }
  assert.deepEqual(setBonusSeries(data.sets[101711875]),{tiers:[4,6,8,10,12,13,14,15],stats:[
   {id:50397384,values:[8,16,24,32,40,48,56,64]},
   {id:50397427,values:[26,52,78,104,130,156,182,208]},
@@ -28,22 +40,34 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
   await p.setViewportSize({width:[320,390,600][idx%3],height:850});
   await p.goto(origin+'/collections/artifacts'+(packs.has(lang)?'.'+lang:'')+'.html?lang='+encodeURIComponent(lang));
   await p.locator('button[data-mode="sets"]').click();
-  const set=p.locator('.artset').filter({hasText:lang==='ru'?'Сильная воля':/./}).nth(lang==='ru'?0:1);
-  await set.locator(':scope > summary').click();
-  const perk=set.locator('[data-effect="50397384"]');
+  const cards=p.locator('.artset');
+  assert.equal(await cards.count(),7);
+  for(const [i,s] of sets.entries()){
+   const card=cards.nth(i);
+   await card.locator(':scope > summary').click();
+   const block=card.locator('.art-set-bonuses');
+   const words=localizedSet(s.id,lang);
+   assert.equal(await block.locator('.art-set-description').innerText(),words.description,lang+': '+s.name);
+   assert.equal(await block.locator('.art-set-requirement').last().innerText(),words.requirement,lang);
+   assert.equal(await card.locator('.artifact-card').count(),s.items.length,lang);
+   assert.equal(await block.evaluate(e=>e.nextElementSibling?.className),'artifact-grid',lang);
+   assert.equal(await block.locator('h4').count(),words.groups.length,lang);
+   const containers=block.locator('.art-set-bonus,.art-set-thresholds');
+   for(const group of await containers.all()){
+    assert.deepEqual(await group.locator('.art-set-tier').evaluateAll(els=>els.map(e=>+e.dataset.stars)),s.stars,lang);
+   }
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
+   if(i!==1)await card.locator(':scope > summary').click();
+  }
+  const set=cards.nth(1),perk=set.locator('[data-effect="50397384"]');
   assert(await perk.isVisible(),lang+' perk visible before any extra tap');
-  assert.equal(await perk.locator('.art-set-tier').count(),8,lang);
-  assert.equal(await set.locator('details').count(),0,lang);
-  assert.equal(await set.locator('.artifact-card').count(),4,lang);
-  assert.equal(await set.locator('.art-set-bonuses').evaluate(e=>e.nextElementSibling?.className),'artifact-grid',lang);
-  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
   if(lang==='ru'){
    assert.match(await perk.locator('h4').innerText(),/Снижение урона по войскам ближнего боя/);
-   assert.equal(await perk.locator('[data-stars="4"] dd').innerText(),'+0,8%');
-   assert.equal(await perk.locator('[data-stars="15"] dd').innerText(),'+6,4%');
+   assert.equal(await perk.locator('[data-stars="4"] dd').innerText(),'−0,8%');
+   assert.equal(await perk.locator('[data-stars="15"] dd').innerText(),'−6,4%');
    const second=set.locator('[data-effect="50397427"]');
-   assert.equal(await second.locator('[data-stars="4"] dd').innerText(),'+2,6%');
-   assert.equal(await second.locator('[data-stars="15"] dd').innerText(),'+20,8%');
+   assert.equal(await second.locator('[data-stars="4"] dd').innerText(),'−2,6%');
+   assert.equal(await second.locator('[data-stars="15"] dd').innerText(),'−20,8%');
    if(process.env.AOZ_SET_SCREENSHOT){
     await p.setViewportSize({width:410,height:920});
     await set.locator(':scope > summary').evaluate(e=>e.scrollIntoView({block:'start'}));
@@ -54,6 +78,6 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
   }
  }
  assert.deepEqual(errors,[]);
- console.log('Set milestone visibility, Russian values, item navigation and no overflow on all 20 locales');
+ console.log('Seven set descriptions and 67 thresholds, Russian values, item navigation and no overflow on all 20 locales');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
