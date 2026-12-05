@@ -41,7 +41,7 @@ const HubSyncState = (() => {
       }
       if(kind==='home'){
         if(Object.keys(x).some(k=>!['pins','recent','showRecent','showDownload','compact','showIntro'].includes(k)))return null;
-        const routes=new Set('build city titan plane officer biolab island tech editor download install codes board feedback troops equip artifacts decorations'.split(' '));
+        const routes=new Set('build city titan plane officer biolab island tech editor download install codes board feedback troops equip artifacts decorations commander recruitment allianceBuildings militaryRanks'.split(' '));
         if(own(x,'pins')&&(!Array.isArray(x.pins)||x.pins.some(v=>!routes.has(v))))return null;
         const defaults={showRecent:true,showDownload:true,compact:false,showIntro:false};
         for(const k of Object.keys(defaults))if(own(x,k)&&typeof x[k]!=='boolean')return null;
