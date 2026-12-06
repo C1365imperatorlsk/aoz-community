@@ -36,7 +36,7 @@ export function mount(root, options={}) {
   const f=new Intl.NumberFormat(intlLang);
   const percent=new Intl.NumberFormat(intlLang,{style:'percent',signDisplay:'always',maximumFractionDigits:1});
   const unit={minute:new Intl.NumberFormat(intlLang,{style:'unit',unit:'minute',unitDisplay:'short'}),day:new Intl.NumberFormat(intlLang,{style:'unit',unit:'day',unitDisplay:'long'}),hour:new Intl.NumberFormat(intlLang,{style:'unit',unit:'hour',unitDisplay:'short'})};
-  const styleURL=new URL('./alliance.css',import.meta.url).href;
+  const styleURL=new URL('./alliance.css?v=1',import.meta.url).href;
   if(!Array.from(doc.querySelectorAll('link[rel="stylesheet"]')).some(el=>el.href===styleURL)) {
     const css=doc.createElement('link'); css.rel='stylesheet'; css.href=styleURL; doc.head.append(css);
   }
@@ -74,7 +74,14 @@ export function mount(root, options={}) {
       change(openField===field?field:field+'-'+value,()=>{openField=openField===field?'':field;});
       if(openField===field){
         const replacement=view.querySelector('[data-focus="'+field+'"]');
-        doc.defaultView?.HubReveal?.opened(event,replacement,replacement?.nextElementSibling);
+        const panel=replacement?.nextElementSibling;
+        doc.defaultView?.HubReveal?.opened(event,replacement,panel,reason=>{
+          if(openField!==field||!panel.isConnected) return;
+          openField='';
+          panel.remove();
+          replacement.setAttribute('aria-expanded','false');
+          if(reason==='escape') replacement.focus({preventScroll:true});
+        });
       }
     },field);
     control.classList.add('aoz-alliance-level-toggle');

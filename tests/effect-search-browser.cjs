@@ -92,12 +92,20 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert.deepEqual(await result.allTextContents(),before);
   assert(await page.locator('#hubHome').isVisible());
  }
+ await page.setViewportSize({width:320,height:780});
+ assert(await filter.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ assert(await filter.getByRole('button').evaluateAll(buttons=>buttons.every(b=>b.offsetHeight>=44&&b.offsetWidth>=44)));
  await filter.getByRole('button',{name:'Самолёты',exact:true}).tap();
  assert.equal(await result.count(),1);
  await result.first().tap();
  assert.equal(await page.locator('#hubPlane .epJump select').inputValue(),'84148237');
  assert.match(await page.locator('#hubPlane details.epCard[open]').filter({hasText:/Снижение урона ближнему бою/}).innerText(),/Пулемёт.*20/);
- await input.fill(melee);
+ await page.locator('#hubHistoryBack').tap();
+ assert.equal(await input.inputValue(),melee,'Back restores the source query');
+ assert.equal(await filter.getByRole('button',{name:'Самолёты',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await result.count(),1);
+ await page.setViewportSize({width:390,height:840});
+ await filter.getByRole('button',{name:'Все',exact:true}).tap();
  await result.filter({hasText:'Сильная воля'}).tap();
  const strongWill=page.frameLocator('#hub-artifacts iframe').locator('.artset[open]').filter({hasText:'Сильная воля'});
  await strongWill.locator('[data-effect="50397384"] [data-stars="4"]').waitFor();
@@ -189,9 +197,12 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await input.fill('цепная молния по задней линии');
  assert.match(await result.first().innerText(),/Электромагнит/);
  await result.first().tap();
- assert(await page.locator('dialog.at-reference[open]').isVisible());
- assert.match(await page.locator('dialog.at-reference[open]').innerText(),/задний ряд/);
- await page.keyboard.press('Escape');assert(await page.locator('dialog.at-reference').isHidden());
+ const reference=page.locator('#hubCombatReference');
+ assert(await reference.isVisible());
+ assert.equal(await reference.evaluate(el=>el.tagName),'SECTION');
+ assert.match(await reference.innerText(),/задний ряд/);
+ await page.keyboard.press('Escape');assert(await reference.isHidden());
+ assert.equal(await input.inputValue(),'цепная молния по задней линии');
  const awaken=await find('железный барьер',/Железный барьер/);await awaken.tap();
  assert.equal(await page.locator('#tMode').inputValue(),'awakening');
  assert(await page.locator('#etPanel [data-equipment-index="1"]').evaluate(x=>x.open));
@@ -230,7 +241,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  assert.match(await result.first().textContent(),/Монета возрождения/);
  assert.equal(await result.filter({hasText:/Временное возрождение|Рекомбинантный луч/}).count(),0);
  await result.first().tap();
- assert.match(await page.locator('.at-reference[open]').innerText(),/Один раз за бой/);
+ assert.match(await reference.innerText(),/Один раз за бой/);
  await page.keyboard.press('Escape');
  const phone=await find('Алмазный телефон',/Алмазный телефон/);await phone.tap();
  await page.frameLocator('#hub-artifacts iframe').locator('.art-picker-trigger').filter({hasText:/Алмазный телефон/}).waitFor();
@@ -262,7 +273,40 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   assert.equal(await result.count(),16,lang+' verified sources');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
  }
+ await page.evaluate(()=>localStorage.setItem('aozHubManualLang','ru'));
+ await page.setViewportSize({width:320,height:780});await page.reload();
+ await page.evaluate(()=>window.aozFinishSplash?.());
+ const building=page.locator('.at-panel .at-open').filter({hasText:'Строительство'});
+ assert.equal(await building.locator('span').evaluate(span=>{
+  const range=document.createRange();range.selectNodeContents(span);
+  return range.getClientRects().length;
+ }),1,'The ordinary tile gives the label space below its pin');
+ await page.locator('.at-panel .at-head button').first().tap();
+ const focusedToggle=page.locator('[data-tool-key="build"] input');
+ await focusedToggle.focus();
+ await page.keyboard.press('Space');
+ assert(await focusedToggle.evaluate(el=>el===document.activeElement),'Toggling a tool retains focus');
+ assert.equal(await focusedToggle.isChecked(),false);
+ assert(await focusedToggle.evaluate(el=>el.getBoundingClientRect().bottom<=document.querySelector('.at-actions').getBoundingClientRect().top));
+ await input.tap();
+ await input.fill('щит');
+ await result.first().waitFor();
+ await page.waitForFunction(()=>typeof AOZEffectSearch==='object');
+ await page.evaluate(()=>{
+  Object.defineProperty(visualViewport,'height',{value:410,configurable:true});
+  visualViewport.dispatchEvent(new Event('resize'));
+ });
+ assert(await page.locator('.at-results').evaluate(el=>el.getBoundingClientRect().bottom<=visualViewport.height));
+ assert(await page.locator('.at-searchline button').last().evaluate(el=>el.offsetWidth>=44));
+ assert(await page.locator('.at-nav').isHidden());
+ assert(await filter.isHidden());
+ assert(await result.first().evaluate(el=>el.getBoundingClientRect().bottom<=visualViewport.height));
+ await page.evaluate(()=>{
+  delete visualViewport.height;
+  visualViewport.dispatchEvent(new Event('resize'));
+ });
+ assert(await page.locator('.at-nav').isVisible());
  assert.deepEqual(errors,[]);
- console.log('Appearance qualification, Island, gear, Titan, Bio, aircraft, and existing search passed');
+ console.log('Search, inline references, return to results, and mobile home regressions passed');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

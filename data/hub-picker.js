@@ -185,11 +185,28 @@
     if (viewportWatch.signal.aborted) {viewportWatch=new AbortController();watchViewport();}
   });
   window.HubReveal = Object.freeze({
-    opened(event, anchor, panel) {
+    opened(event, anchor, panel, dismiss) {
       if (!event?.isTrusted || !anchor || !panel) return;
-      custom = {anchor,panel};
+      custom = {anchor,panel,dismiss};
       place(anchor,panel);
     }
+  });
+  function dismissCustom(entry, reason) {
+    if (custom !== entry) return;
+    custom = null;
+    if (entry.panel.isConnected && !entry.panel.hidden) entry.dismiss(reason);
+  }
+  document.addEventListener('click', event => {
+    const entry = custom;
+    if (!entry?.dismiss || !event.isTrusted || entry.anchor.contains(event.target) || entry.panel.contains(event.target)) return;
+    // Let the outside control use the click before a dismissal redraws its document.
+    setTimeout(() => dismissCustom(entry, 'outside'), 0);
+  }, true);
+  document.addEventListener('keydown', event => {
+    const entry = custom;
+    if (event.key !== 'Escape' || event.defaultPrevented || !entry?.dismiss || !entry.panel.isConnected || entry.panel.hidden) return;
+    event.preventDefault();
+    dismissCustom(entry, 'escape');
   });
   document.addEventListener('click', e => {
     if (!e.isTrusted || e.defaultPrevented) return;

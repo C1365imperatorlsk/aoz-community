@@ -1,6 +1,6 @@
 const CityImportUI = (() => {
   'use strict';
-  function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit}) {
+  function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit, revealFeedback}) {
     const w = previewCopy?.screenshots || cityImportWords[lang], screen = CityImportDetails;
     const display = lang === 'zh-hans' && typeof CityProfileSimplifiedCopy !== 'undefined' ? CityProfileSimplifiedCopy.details : null;
     const statName = stat => display?.stats[stat.id] || stat.labels[lang] || stat.labels.en;
@@ -68,7 +68,7 @@ const CityImportUI = (() => {
       say('counts', {n: fmt(certainCount)});
       if (result.rejected.length) output.append(node('p', 'warn', text('ignored', {n: fmt(result.rejected.length)})));
       if (result.observations.some(image => image?.unmatched)) output.append(node('p', 'warn', w.partial));
-      if (!result.rows.length) return;
+      if (!result.rows.length) { revealFeedback(status); return; }
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
       source.append(node('bdi', '', (display?.title || screen.title[lang] || screen.title.en) + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
@@ -87,6 +87,7 @@ const CityImportUI = (() => {
         if (state !== 'changed') restore();
         else update();
         say(state);
+        revealFeedback(status);
       });
       confirm.dataset.cityOcrApply = '';
       confirm.classList.add('cpSmartPrimary');
@@ -156,6 +157,7 @@ const CityImportUI = (() => {
       form.append(buttons);
       output.append(form);
       update();
+      revealFeedback(heading);
     }
     async function importSelection(input) {
       const selected = [...input.files]; input.value = '';
@@ -164,7 +166,7 @@ const CityImportUI = (() => {
       const {files, fileBytes, batchBytes} = CityOCRLoader.limits;
       const invalid = selected.length > files || selected.some(item => item.size > fileBytes) ||
           selected.reduce((total, item) => total + item.size, 0) > batchBytes;
-      if (invalid) { restore(); say('size'); return; }
+      if (invalid) { restore(); say('size'); revealFeedback(status); return; }
       const run = new AbortController();
       controller = run;
       setDisabled(true);
@@ -185,6 +187,7 @@ const CityImportUI = (() => {
         if (controller === run) {
           restore();
           say('failed');
+          revealFeedback(status);
         }
       } finally {
         if (controller === run) { controller = null; setDisabled(!canWrite()); }

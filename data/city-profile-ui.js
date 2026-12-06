@@ -1,7 +1,7 @@
 const CityProfileUI = (() => {
   'use strict';
   function install({root, meta, table, engines, lang, buildingName, resourceNames, fmt, storage: deviceStorage,
-      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang, recoveryIdentity}) {
+      cloudRequest, telegramCredential, telegramLink, goals = null, stockLocale = lang, recoveryIdentity, revealFeedback = () => {}}) {
     let storage, accountId, cloud, verification;
     let data, status, writable, baseline, currentRaw, original;
     let pending = null, fileRequest = 0, readingFile = false, pickingFile = false, smartImport, stockImport, cloudSlot, cloudPrompt, goalView;
@@ -301,17 +301,25 @@ const CityProfileUI = (() => {
     function discardTransfer() {
       ++fileRequest; pending = null; readingFile = pickingFile = false; transfer.replaceChildren();
     }
+    function transferWarning(text) {
+      const warning = node('p', 'warn', text);
+      warning.setAttribute('role', 'alert');
+      transfer.append(warning);
+      revealFeedback(warning);
+    }
     function staleTransfer() {
       // Reload the current version so the next file choice starts from the right state.
       load(); render();
       message.textContent = recoveryWords()[2];
       message.closest('details').open = true;
+      revealFeedback(message);
     }
     function offerReplacement(imported, done, snapshot, fileLabel) {
       const choice = {imported, snapshot};
       pending = choice;
       const fallback = recoveryWords(), words = w(), destination = snapshot.destination;
-      transfer.append(node('p', '', destination.cloud ? fallback[1] : fallback[10] || words.importReady));
+      const intro = node('p', '', destination.cloud ? fallback[1] : fallback[10] || words.importReady);
+      transfer.append(intro);
       if (destination.cloud) {
         const account = node('p', 'cpHint', 'Telegram: ');
         account.append(node('bdi', '', destination.label));
@@ -339,20 +347,22 @@ const CityProfileUI = (() => {
         render();
         message.textContent = ok ? recoveryWords()[7] || w().imported : recoveryWords()[8] || w().saveError;
         message.closest('details').open = true;
+        revealFeedback(message);
       }));
       confirm.dataset.cityJsonConfirm = '';
       const cancel = button(fallback[5] || words.cancel, () => { if (pending === choice) discardTransfer(); });
       cancel.dataset.cityJsonCancel = '';
       actions.append(confirm, cancel); transfer.append(actions);
+      revealFeedback(intro);
     }
     function restorePrevious(item) {
       discardTransfer();
-      if (!importDestination()) { transfer.append(node('p', 'warn', recoveryWords()[3])); return; }
+      if (!importDestination()) { transferWarning(recoveryWords()[3]); return; }
       const snapshot = importSnapshot();
       if (!snapshot) { staleTransfer(); return; }
       const checked = CityProfile.inspect(item.raw, meta);
       if (!['valid', 'upgraded', 'repaired'].includes(checked.kind)) {
-        transfer.append(node('p', 'warn', w().previousInvalid));
+        transferWarning(w().previousInvalid);
         return;
       }
       if (checked.kind === 'repaired') transfer.append(node('p', 'warn', w().repaired));
@@ -369,7 +379,7 @@ const CityProfileUI = (() => {
         if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
         offerReplacement(imported, 'import', snapshot, file.name);
       } catch {
-        if (request === fileRequest) transfer.append(node('p', 'warn', recoveryWords()[9] || w().importInvalid));
+        if (request === fileRequest) transferWarning(recoveryWords()[9] || w().importInvalid);
       } finally {
         if (request === fileRequest) readingFile = false;
       }
@@ -581,7 +591,7 @@ const CityProfileUI = (() => {
       });
       if (provisions) section.append(provisions.element);
       if (typeof CityImportUI !== 'undefined') {
-        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile,
+        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile, revealFeedback,
           canWrite: () => writable, commit: (action, changes) => editLocally(() => {
             if (root.hidden || data.version !== gameForFields) return 'changed';
             return commitDetails(action, changes);
@@ -591,7 +601,7 @@ const CityProfileUI = (() => {
       if (typeof CityStockUI !== 'undefined') {
         const scope = storage;
         const id = accountId;
-        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),
+        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),revealFeedback,
           current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
           onSave:()=>{renderResult(); provisions?.refresh();}});
         section.append(stockImport.element);
@@ -609,7 +619,7 @@ const CityProfileUI = (() => {
       const openPicker = () => {
         backup.open = true;
         discardTransfer();
-        if (!importDestination()) { transfer.append(node('p', 'warn', recoveryWords()[3])); return; }
+        if (!importDestination()) { transferWarning(recoveryWords()[3]); return; }
         pickerSnapshot = importSnapshot();
         if (!pickerSnapshot) { staleTransfer(); return; }
         pickerRequest = fileRequest; pickingFile = true;

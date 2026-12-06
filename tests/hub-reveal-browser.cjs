@@ -114,6 +114,36 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
   await firstVisible(panel,38);
   assert.equal(await before(),prev,route+': page must not scroll');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight),docHeight,route+': list must not resize document');
+  assert(await panel.evaluate(el=>{
+   const rect=el.getBoundingClientRect();
+   return [.15,.5,.85].every(offset=>el.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height*offset)));
+  }),route+': the visible part of the overlay must receive taps above its card');
+
+  await control.focus();
+  await p.keyboard.press('Escape');
+  await panel.waitFor({state:'hidden'});
+  assert(await control.evaluate(el=>document.activeElement===el),route+': Escape returns to the trigger');
+
+  await tapWithoutScrolling(control);
+  await panel.waitFor();
+  await p.touchscreen.tap(4,130);
+  await panel.waitFor({state:'hidden'});
+  assert.equal(await control.getAttribute('aria-expanded'),'false',route+': outside tap dismisses');
+
+  await tapWithoutScrolling(control);
+  await panel.waitFor();
+  if(route==='allianceBuildings') {
+   const target=p.locator(toggle).nth(1);
+   await tapWithoutScrolling(target);
+   await frameTick();
+   assert.equal(await control.getAttribute('aria-expanded'),'false');
+   assert.equal(await target.getAttribute('aria-expanded'),'true','Tapping the other level opens its list');
+   await target.focus();
+   await p.keyboard.press('Escape');
+   await panel.waitFor({state:'hidden'});
+   await tapWithoutScrolling(control);
+   await panel.waitFor();
+  }
   await panel.locator('button').nth(1).tap();
   assert.equal(await control.getAttribute('aria-expanded'),'false');
  }

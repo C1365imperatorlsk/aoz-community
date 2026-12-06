@@ -51,7 +51,7 @@ const CityStockUI = (() => {
     refresh();
     return {element,refresh};
   }
-  function install({node,button,lang,fmt,game,storage,names,current,onSave}) {
+  function install({node,button,lang,fmt,game,storage,names,current,onSave,revealFeedback}) {
     const [title,guideTitle,path,top,bottom,speed,...rest] = CityStockWords[lang] || CityStockWords.en;
     const labels = [...names.slice(0,4),...rest.slice(0,7)];
     const [note,unread,conflict,failure] = rest.slice(7);
@@ -71,27 +71,19 @@ const CityStockUI = (() => {
     file.dataset.cityInventoryFile = '';
     status.setAttribute('role','status');
     let job, draft;
-    const languageList=node('details','cpSmartSaved cpStockLanguage');
-    const languageMenu=node('div','cpActions');
-    const available=HubLocales.available.filter(({id})=>CityStockGame.profiles[id]);
-    let language=available.some(p=>p.id===lang)?lang:'en';
-    const selectedLabel=node('summary','');
     const languageTitle=CityStockLanguageLabel[lang]||CityStockLanguageLabel.en;
-    const refreshLanguage=()=>{
-      selectedLabel.textContent=languageTitle+': '+available.find(p=>p.id===language).label;
-      for(const item of languageMenu.children)item.setAttribute('aria-pressed',String(item.dataset.stockLanguage===language));
-    };
-    for(const {id,label} of available){
-      const item=button(label,()=>{if(job)return;language=id;languageList.open=false;refreshLanguage();selectedLabel.focus();});
-      item.dataset.stockLanguage=id;item.dir='auto';languageMenu.append(item);
-    }
-    languageList.append(selectedLabel,languageMenu);refreshLanguage();
+    const languageField=node('label','cpField cpStockLanguage',languageTitle);
+    const languageSelect=node('select');
+    const available=HubLocales.available.filter(({id})=>CityStockGame.profiles[id]);
+    for(const {id,label} of available)languageSelect.add(new Option(label,id));
+    languageSelect.value=available.some(p=>p.id===lang)?lang:'en';
+    languageField.append(languageSelect);
     const pick = button(ui.choose, () => file.click());
     pick.classList.add('cpSmartPrimary');
     const stop = button(ui.cancel, () => {
       job?.abort();
       job = null; draft = null;
-      pick.disabled = false; stop.hidden = true;
+      pick.disabled = false; languageSelect.disabled = false; stop.hidden = true;
       review.replaceChildren(); status.textContent = '';
     });
     stop.hidden = true;
@@ -120,43 +112,46 @@ const CityStockUI = (() => {
     file.onchange = async () => {
       const files = Array.from(file.files); file.value = ''; if (!files.length || job) return;
       draft = null; review.replaceChildren();
-      if (files.length > 3) {status.textContent = failure; return;}
+      if (files.length > 3) {status.textContent = failure; revealFeedback(status); return;}
       const controller = new AbortController();job=controller;
-      pick.disabled = true; stop.hidden = false; languageList.open=false;
+      pick.disabled = true; languageSelect.disabled = true; stop.hidden = false;
       status.textContent = text(ui.counts,{n:'…'});
       try {
         await CityOCRLoader.stock(controller.signal);
         if(job!==controller||controller.signal.aborted||!current())return;
         const result = await readStock(files,controller.signal,(i,n)=>{
           if (job === controller) status.textContent = fmt(Math.min(i+1,n)) + ' / ' + fmt(n);
-        },language);
+        },languageSelect.value);
         if (job !== controller || !current()) return;
         const count = Object.keys(result.readings).length;
         status.textContent = text(ui.counts,{n:fmt(count)}) + ' · ' + fmt(ids.length);
         if (result.rejected.length) status.textContent += ' ' + text(ui.ignored,{n:fmt(result.rejected.length)});
-        if (!count && !result.conflicts.length) {status.textContent = failure; return;}
+        if (!count && !result.conflicts.length) {status.textContent = failure; revealFeedback(status); return;}
         draft = result.readings;
-        review.append(node('h4','',ui.ready),list(draft,result.conflicts));
+        const heading = node('h4','',ui.ready);
+        review.append(heading,list(draft,result.conflicts));
         const apply = button(ui.apply, () => {
           if (!draft || !current()) return;
           try {
             const confirmed = StockOCR.apply(load(storage,game),draft);
             storage.setItem(key(game),JSON.stringify({schema:1,rows:confirmed}));
-          } catch {status.textContent = city.saveError;return;}
+          } catch {status.textContent = city.saveError;revealFeedback(status);return;}
           draft = null;review.replaceChildren();stop.hidden=true;
           status.textContent = city.saved;showSaved();onSave();
+          revealFeedback(status);
         });
         apply.classList.add('cpSmartPrimary'); apply.dataset.cityInventoryApply = '';
         apply.disabled = !count;review.append(apply);
+        revealFeedback(heading);
       } catch {
-        if (job === controller) status.textContent = failure;
+        if (job === controller) {status.textContent = failure; revealFeedback(status);}
       } finally {
-        if (job === controller) {job=null;pick.disabled=false;stop.hidden=!draft;}
+        if (job === controller) {job=null;pick.disabled=false;languageSelect.disabled=false;stop.hidden=!draft;}
       }
     };
-    section.append(node('h3','',title),guide,languageList,actions,file,status,review,saved,node('p','cpHint',note));
+    section.append(node('h3','',title),guide,languageField,actions,file,status,review,saved,node('p','cpHint',note));
     showSaved();
-    return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
+    return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;languageSelect.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
   }
   return {install,effective,overview,read:load};
 })();

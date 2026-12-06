@@ -139,14 +139,28 @@ export function mount(root, opts = {}) {
     }
   }
 
+  function closePicker(restoreFocus) {
+    if (!panelOpen) return;
+    panelOpen = false;
+    grid.hidden = true;
+    grid.replaceChildren();
+    choose.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) choose.focus({preventScroll:true});
+  }
+
   left.onclick = () => { if (level > 1) { level -= 1; render(); } };
   right.onclick = () => { if (level < ranks.length) { level += 1; render(); } };
   choose.onclick = event => {
     panelOpen = !panelOpen;
     render();
-    if (panelOpen) doc.defaultView?.HubReveal?.opened(event, choose, grid);
+    if (panelOpen) doc.defaultView?.HubReveal?.opened(event, choose, grid, reason => closePicker(reason === 'escape'));
   };
-  grid.onkeydown = e => { if (e.key === 'Escape') { panelOpen = false; render(); choose.focus(); } };
+  grid.onkeydown = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closePicker(true);
+    }
+  };
   controls.append(left, choose, right);
   detail.append(head, summary, controls, grid);
   outer.append(title, intro, detail);
