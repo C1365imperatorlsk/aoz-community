@@ -490,3 +490,27 @@ const cityAccountEditBackedUp = Object.freeze({
   ms: 'Profil telah berubah. Suntingan anda disimpan dalam salinan sandaran pada peranti ini.',
   id: 'Profil telah berubah. Suntingan Anda disimpan dalam cadangan di perangkat ini.'
 });
+
+// Device copy, cloud copy, choice prompt, account verification, missing city profile.
+const cityConflictFileWords = {
+  ru: ['Копия с устройства', 'Копия из облака', 'Выберите копию города', 'Не удалось подтвердить, что архив принадлежит этому аккаунту Telegram.', 'В этой копии нет профиля города.'],
+  en: ['Device copy', 'Cloud copy', 'Choose a city copy', 'This archive could not be linked to this Telegram account.', 'This copy has no city profile.'],
+  es: ['Copia del dispositivo', 'Copia de la nube', 'Elige una copia de la ciudad', 'No se pudo vincular este archivo con esta cuenta de Telegram.', 'Esta copia no contiene un perfil de ciudad.'],
+  vi: ['Bản sao trên thiết bị', 'Bản sao đám mây', 'Chọn bản sao thành phố', 'Không thể xác nhận tệp này thuộc tài khoản Telegram hiện tại.', 'Bản sao này không có hồ sơ thành phố.'],
+  ar: ['نسخة الجهاز', 'النسخة السحابية', 'اختر نسخة المدينة', 'تعذّر التأكد من أن الأرشيف يخص حساب تيليجرام هذا.', 'لا تحتوي هذه النسخة على ملف مدينة.'],
+  zh: ['裝置副本', '雲端副本', '選擇城市副本', '無法確認此封存檔屬於這個 Telegram 帳號。', '這份副本沒有城市檔案。'],
+  'zh-hans': ['设备副本', '云端副本', '选择城市副本', '无法确认此存档属于这个 Telegram 账号。', '这份副本没有城市档案。'],
+  hr: ['Kopija s uređaja', 'Kopija iz oblaka', 'Odaberite kopiju grada', 'Nije moguće potvrditi da arhiva pripada ovom Telegram računu.', 'Ova kopija ne sadrži profil grada.'],
+  it: ['Copia sul dispositivo', 'Copia nel cloud', 'Scegli una copia della città', 'Non è stato possibile collegare questo archivio a questo account Telegram.', 'Questa copia non contiene un profilo città.'],
+  pt: ['Cópia do dispositivo', 'Cópia na nuvem', 'Escolha uma cópia da cidade', 'Não foi possível vincular este arquivo a esta conta do Telegram.', 'Esta cópia não contém um perfil de cidade.'],
+  de: ['Gerätekopie', 'Cloud-Kopie', 'Stadtkopie auswählen', 'Dieses Archiv konnte diesem Telegram-Konto nicht zugeordnet werden.', 'Diese Kopie enthält kein Stadtprofil.'],
+  nl: ['Apparaatkopie', 'Cloudkopie', 'Kies een kopie van de stad', 'Dit archief kon niet aan dit Telegram-account worden gekoppeld.', 'Deze kopie bevat geen stadsprofiel.'],
+  fr: ['Copie de cet appareil', 'Copie dans le cloud', 'Choisissez une copie de la ville', 'Impossible de vérifier que cette archive appartient à ce compte Telegram.', 'Cette copie ne contient aucun profil de ville.'],
+  ja: ['端末のコピー', 'クラウドのコピー', '都市のコピーを選択', 'このアーカイブがこの Telegram アカウントのものか確認できません。', 'このコピーには都市プロフィールがありません。'],
+  ko: ['기기 사본', '클라우드 사본', '도시 사본 선택', '이 보관 파일이 현재 Telegram 계정의 것인지 확인할 수 없습니다.', '이 사본에는 도시 프로필이 없습니다.'],
+  th: ['สำเนาจากอุปกรณ์', 'สำเนาจากคลาวด์', 'เลือกสำเนาเมือง', 'ยืนยันไม่ได้ว่าไฟล์นี้เป็นของบัญชี Telegram นี้', 'สำเนานี้ไม่มีโปรไฟล์เมือง'],
+  tr: ['Cihaz kopyası', 'Bulut kopyası', 'Şehir kopyasını seç', 'Arşivin bu Telegram hesabına ait olduğu doğrulanamadı.', 'Bu kopyada şehir profili yok.'],
+  pl: ['Kopia z urządzenia', 'Kopia z chmury', 'Wybierz kopię miasta', 'Nie udało się powiązać tego archiwum z tym kontem Telegram.', 'Ta kopia nie zawiera profilu miasta.'],
+  ms: ['Salinan peranti', 'Salinan awan', 'Pilih salinan bandar', 'Arkib ini tidak dapat disahkan sebagai milik akaun Telegram ini.', 'Salinan ini tiada profil bandar.'],
+  id: ['Salinan perangkat', 'Salinan cloud', 'Pilih salinan kota', 'Arsip ini tidak dapat dikaitkan dengan akun Telegram ini.', 'Salinan ini tidak berisi profil kota.']
+};

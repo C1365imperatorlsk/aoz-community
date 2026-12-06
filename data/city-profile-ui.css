@@ -79,3 +79,8 @@
 .cpInventory .cpSmartList{grid-template-columns:minmax(0,1fr) auto}
 .cpInventory .cpSmartList dd{text-align:end}
 .cpInventory [hidden]{display:none!important}
+
+#hubCity .cpArchiveChoices{min-inline-size:0;margin:10px 0;padding:10px;border:1px solid #486073;border-radius:10px;overflow-wrap:anywhere}
+#hubCity .cpArchiveCopy{padding:10px 0}
+#hubCity .cpArchiveCopy + .cpArchiveCopy{border-block-start:1px solid #486073}
+#hubCity [data-city-archive-side][aria-pressed="true"]{border-color:#8dd4e8;box-shadow:inset 0 0 0 1px #8dd4e8}

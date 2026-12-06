@@ -176,7 +176,7 @@
       try{user=JSON.parse(new URLSearchParams(signed).get('user'));}catch{}
       if(String(user?.id)!==account)return null;
       const username=typeof user.username==='string'&&/^[A-Za-z0-9_]{1,32}$/.test(user.username)?'@'+user.username:'';
-      try{return Object.freeze({accountId:account,label:username||'#'+account,revision:client.confirmedRevision()});}catch{return null;}
+      try{return Object.freeze({accountId:account,label:username||'#'+account,revision:client.confirmedRevision(),readCityArchive:client.readCityArchive});}catch{return null;}
     };
     // Only migrate previously account-scoped data. Legacy keys shared by a
     // WebView are never read or copied into another account.

@@ -51,7 +51,7 @@ const CityStockUI = (() => {
     refresh();
     return {element,refresh};
   }
-  function install({node,button,lang,fmt,game,storage,names,current,onSave,revealFeedback}) {
+  function install({node,button,lang,fmt,game,storage,names,current,onSave,revealFeedback,guestNotice = ''}) {
     const [title,guideTitle,path,top,bottom,speed,...rest] = CityStockWords[lang] || CityStockWords.en;
     const labels = [...names.slice(0,4),...rest.slice(0,7)];
     const [note,unread,conflict,failure] = rest.slice(7);
@@ -130,6 +130,7 @@ const CityStockUI = (() => {
         draft = result.readings;
         const heading = node('h4','',ui.ready);
         review.append(heading,list(draft,result.conflicts));
+        if (guestNotice) review.append(node('p','cpHint',guestNotice));
         const apply = button(ui.apply, () => {
           if (!draft || !current()) return;
           try {
@@ -137,7 +138,7 @@ const CityStockUI = (() => {
             storage.setItem(key(game),JSON.stringify({schema:1,rows:confirmed}));
           } catch {status.textContent = city.saveError;revealFeedback(status);return;}
           draft = null;review.replaceChildren();stop.hidden=true;
-          status.textContent = city.saved;showSaved();onSave();
+          status.textContent = guestNotice || city.saved;showSaved();onSave();
           revealFeedback(status);
         });
         apply.classList.add('cpSmartPrimary'); apply.dataset.cityInventoryApply = '';
@@ -149,7 +150,7 @@ const CityStockUI = (() => {
         if (job === controller) {job=null;pick.disabled=false;languageSelect.disabled=false;stop.hidden=!draft;}
       }
     };
-    section.append(node('h3','',title),guide,languageField,actions,file,status,review,saved,node('p','cpHint',note));
+    section.append(node('h3','',title),guide,languageField,actions,file,status,review,saved,node('p','cpHint',[note,guestNotice].filter(Boolean).join(' ')));
     showSaved();
     return {element:section,stop:()=>{job?.abort();job=null;draft=null;pick.disabled=false;languageSelect.disabled=false;stop.hidden=true;review.replaceChildren();status.textContent='';},hasDraft:()=>Boolean(job || draft)};
   }

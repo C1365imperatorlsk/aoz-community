@@ -42,6 +42,7 @@
    function render(){
      const t=L(),snap=opts.snapshot(),value=globalThis.AOZCityGoals.parse(opts.get());
      const header=node('div','gc-header');header.append(node('h3','',t[0]),node('p','',t[1]));host.className='gc-panel';host.replaceChildren(header);
+     if(opts.guestNotice)header.append(node('p','gc-note',opts.guestNotice));
      const status=node('p','gc-note');status.setAttribute('role','status');
      if(!snap||!value){status.textContent=t[15];host.append(status);return;}
      const buttons=node('div','gc-actions');buttons.append(control(t[2],opts.openBuild),control(t[3],opts.openRecruit));host.append(buttons);

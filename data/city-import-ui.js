@@ -1,6 +1,6 @@
 const CityImportUI = (() => {
   'use strict';
-  function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit, revealFeedback}) {
+  function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit, revealFeedback, guestNotice = ''}) {
     const w = previewCopy?.screenshots || cityImportWords[lang], screen = CityImportDetails;
     const display = lang === 'zh-hans' && typeof CityProfileSimplifiedCopy !== 'undefined' ? CityProfileSimplifiedCopy.details : null;
     const statName = stat => display?.stats[stat.id] || stat.labels[lang] || stat.labels.en;
@@ -10,7 +10,10 @@ const CityImportUI = (() => {
     const status = node('p', 'cpHint cpSmartStatus'), output = node('div', 'cpSmartOutput');
     let controller, reviewing = false;
     const text = (key, args = {}) => w[key].replace(/\{(\w+)\}/g, (_, name) => args[name]);
-    function say(key, args) { status.textContent = key ? text(key, args) : ''; }
+    function say(key, args) {
+      if (key === 'saved' && guestNotice) status.textContent = guestNotice;
+      else status.textContent = key ? text(key, args) : '';
+    }
     status.setAttribute('role', 'status');
     file.type = 'file'; file.multiple = true; file.accept = 'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp'; file.hidden = true;
     file.dataset.cityScreenshot = '';
@@ -18,7 +21,7 @@ const CityImportUI = (() => {
     choose.dataset.cityOcrChoose = '';
     choose.classList.add('cpSmartPrimary');
     actions.append(choose);
-    section.append(node('h3', '', w.title), node('p', 'cpHint', w.hint), file, actions, status, output);
+    section.append(node('h3', '', w.title), node('p', 'cpHint', [w.hint, guestNotice].filter(Boolean).join(' ')), file, actions, status, output);
     function setDisabled(disabled) { choose.disabled = disabled; }
     function stop() { controller?.abort(); controller = null; }
     function restore() {
@@ -154,6 +157,7 @@ const CityImportUI = (() => {
       const buttons = node('div', 'cpActions');
       const cancel = button(w.cancel, () => { restore(); say(); choose.focus(); });
       buttons.append(confirm, cancel);
+      if (guestNotice) form.append(node('p', 'cpHint', guestNotice));
       form.append(buttons);
       output.append(form);
       update();

@@ -90,3 +90,23 @@ test('refusing the local backup prevents overwriting the cloud',async()=>{
  await assert.rejects(b.client.sync(choice(review,'local')),/storage full/);
  assert.equal(f.writes(),writes);assert.equal(f.state.profile.data[KEY],'20');
 });
+
+test('unbound beta.16 downloads require an exact review belonging to the verified account', async () => {
+ const {a,b,review}=await conflicted();
+ const archive=b.client.reviewBackup(review.reviewToken);
+ assert.equal(archive.schema,2);assert.equal(archive.accountId,'7001');
+ const legacy={...archive,schema:1};delete legacy.accountId;
+ assert.deepEqual(b.client.readCityArchive(legacy),{local:null,cloud:null});
+ assert.throws(()=>a.client.readCityArchive(legacy),/archive-account/);
+ await b.client.sync(choice(review,'cloud'));
+ // The device journal can itself have been written by the previous app version.
+ b.storage.setItem('aozHubCloud_v1:7001:review-recovery',JSON.stringify([legacy]));
+ assert.deepEqual(b.client.readCityArchive(legacy),{local:null,cloud:null});
+ assert.throws(()=>b.client.readCityArchive({...legacy,local:{[KEY]:'31'}}),/archive-account/);
+ assert.throws(()=>b.client.readCityArchive({...archive,accountId:'7002'}),/archive-account/);
+ assert.throws(()=>b.client.readCityArchive({...archive,accountId:undefined}),/archive-account/);
+ assert.throws(()=>b.client.readCityArchive({...archive,cloud:{}}),/archive-invalid/);
+ assert.throws(()=>b.client.readCityArchive({...archive,cloud:{[KEY]:'invalid'}}),/archive-invalid/);
+ b.switchAccount();
+ assert.throws(()=>b.client.readCityArchive(archive),/account-changed/);
+});

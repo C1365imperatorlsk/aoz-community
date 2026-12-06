@@ -20,6 +20,9 @@
     if (trigger.textContent !== text) trigger.textContent = text;
     const names = s.labels?.length ? Array.from(s.labels) :
       s.previousElementSibling?.matches('label') ? [s.previousElementSibling] : [];
+    const description = s.getAttribute('aria-describedby');
+    if (description) trigger.setAttribute('aria-describedby', description);
+    else trigger.removeAttribute('aria-describedby');
     const by = s.getAttribute('aria-labelledby');
     const label = s.getAttribute('aria-label') || names.map(labelText).join(' ').trim() || s.title;
     if (by) trigger.setAttribute('aria-labelledby', by);
@@ -371,6 +374,6 @@
     }
     if (records.some(({target}) => !(target.nodeType === 1 ? target : target.parentElement)?.closest('.hub-picker'))) schedule();
   }).observe(document.documentElement,{childList:true, subtree:true, characterData:true, attributes:true,
-    attributeFilter:['disabled','hidden','selected','label','value','class','style','aria-label','aria-labelledby','required']});
+    attributeFilter:['disabled','hidden','selected','label','value','class','style','aria-label','aria-labelledby','aria-describedby','required']});
   sync();
 })();

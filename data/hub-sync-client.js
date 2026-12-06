@@ -113,8 +113,41 @@ const HubSyncClient = ((HubSyncState) => {
         local[key]=review.local[key]??null;
         cloud[key]=review.cloud[key]??null;
       }
-      return {format:'aoz-hub-conflict-backup',schema:1,cloudRevision:review.revision,
+      return {format:'aoz-hub-conflict-backup',schema:2,accountId:id,cloudRevision:review.revision,
         cloudUpdatedAt:review.updatedAt,local,cloud};
+    }
+    function readCityArchive(file){
+      const id=identity();
+      const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+      if(!record(file)||file.format!=='aoz-hub-conflict-backup'||![1,2].includes(file.schema)||
+          !record(file.local)||!record(file.cloud))throw Error('archive-invalid');
+      if(file.schema===2||own(file,'accountId')){
+        if(file.accountId!==id)throw Error('archive-account');
+      }
+      const rev=file.cloudRevision, at=file.cloudUpdatedAt;
+      if(!(rev===null&&at===null)&&!(typeof rev==='string'&&revisionPattern.test(rev)&&
+          typeof at==='string'&&Number.isFinite(Date.parse(at))))throw Error('archive-invalid');
+      const keys=Object.keys(file.local);
+      if(!keys.length||keys.length!==Object.keys(file.cloud).length||keys.some(k=>
+          !HubSyncState.keys.includes(k)||!own(file.cloud,k)||(file.local[k]===null&&file.cloud[k]===null)))
+        throw Error('archive-invalid');
+      for(const side of [file.local,file.cloud]){
+        const present=Object.fromEntries(Object.entries(side).filter(([,value])=>value!==null));
+        if(!HubSyncState.validate(present))throw Error('archive-invalid');
+      }
+      if(file.schema===1){
+        // Original downloads have no owner. Only a matching review from this
+        // verified account can establish provenance, including before resolution.
+        const matches=entry=>entry?.format===file.format&&(!own(entry,'accountId')||entry.accountId===id)&&
+          entry.cloudRevision===rev&&entry.cloudUpdatedAt===at&&[entry.local,entry.cloud].every(side=>
+            record(side)&&Object.keys(side).length===keys.length)&&
+          keys.every(k=>entry.local[k]===file.local[k]&&entry.cloud[k]===file.cloud[k]);
+        if(!matches(review&&reviewBackup(review.token))){
+          const saved=JSON.parse(storage.getItem(accountStore(id,'review-recovery'))||'[]');
+          if(!Array.isArray(saved)||!saved.some(matches))throw Error('archive-account');
+        }
+      }
+      return {local:file.local.aozMyCity_v1??null,cloud:file.cloud.aozMyCity_v1??null};
     }
     function archiveReview(id,token){
       const record=reviewBackup(token);
@@ -176,7 +209,7 @@ const HubSyncClient = ((HubSyncState) => {
     function close(){closed=true;generation++;account=null;liveCredential='';review=null}
     const confirmedRevision=()=>journal(identity())?.revision??null;
     const hasLocalChanges=()=>!same(journal(identity())?.data??{},readLocal());
-    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,confirmedRevision,hasLocalChanges,close});
+    return Object.freeze({connect,scoped,migrate,sync,reviewBackup,readCityArchive,confirmedRevision,hasLocalChanges,close});
   }
   return Object.freeze({create});
 })(typeof module!=='undefined'?require('./hub-sync-state.js'):HubSyncState);

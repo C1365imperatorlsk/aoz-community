@@ -71,6 +71,7 @@ const CityProfileUI = (() => {
       return el;
     };
     const w = () => globalThis.aozEarlyCopy?.city || cityProfileWords[lang()] || cityProfileWords.en;
+    const guestNotice = () => deviceStorage.sessionOnly ? HubGuestNotice.text(stockLocale()) : '';
     const profile = () => data.profiles[data.version];
     let saveLabel, result, transfer, textArea, message, recoverySlot;
     const statusKeys = {saved: 'saved', new: 'fresh', upgraded: 'upgraded', repaired: 'repaired', loadError: 'loadError', newer: 'newer', storageError: 'storageError', backupFailed: 'backupFailed'};
@@ -79,7 +80,9 @@ const CityProfileUI = (() => {
       const b = node('button', 'cpButton', text); b.type = 'button'; b.onclick = action; return b;
     }
     function labelStatus() {
-      if (status !== 'localRecovered') {
+      if (status === 'saved' && deviceStorage.sessionOnly) {
+        saveLabel.textContent = guestNotice();
+      } else if (status !== 'localRecovered') {
         saveLabel.textContent = w()[statusKeys[status] || 'saveError'];
       } else if (deviceStorage.accountScoped) {
         saveLabel.textContent = cityAccountEditBackedUp[stockLocale()] || cityAccountEditBackedUp.en;
@@ -270,6 +273,7 @@ const CityProfileUI = (() => {
       pt: ['Restaurar perfil do JSON', 'Confira o arquivo e a conta de destino. A confirmação substitui os dados da cidade nesta conta.', 'O perfil ou a conta mudou. Selecione o arquivo novamente.', 'Verifique a sua conta do Telegram para restaurar o perfil.']
     };
     const recoveryWords = () => jsonRecoveryCopy[stockLocale()] || jsonRecoveryCopy[lang()] || jsonRecoveryCopy.en;
+    const conflictWords = () => cityConflictFileWords[stockLocale()] || cityConflictFileWords.en;
     function importDestination() {
       if (recoveryIdentity) {
         try {
@@ -314,24 +318,24 @@ const CityProfileUI = (() => {
       message.closest('details').open = true;
       revealFeedback(message);
     }
-    function offerReplacement(imported, done, snapshot, fileLabel) {
+    function offerReplacement(imported, done, snapshot, fileLabel, slot = transfer) {
       const choice = {imported, snapshot};
       pending = choice;
       const fallback = recoveryWords(), words = w(), destination = snapshot.destination;
       const intro = node('p', '', destination.cloud ? fallback[1] : fallback[10] || words.importReady);
-      transfer.append(intro);
+      slot.append(intro);
       if (destination.cloud) {
         const account = node('p', 'cpHint', 'Telegram: ');
         account.append(node('bdi', '', destination.label));
-        transfer.append(account);
+        slot.append(account);
       }
-      if (fileLabel) transfer.append(node('p', 'cpHint', fileLabel));
+      if (fileLabel) slot.append(node('p', 'cpHint', fileLabel));
       const preview = node('details', 'cpSequence'); preview.open = true;
       const city = imported.profiles[imported.version], summary = node('p', 'cpHint',
         buildingName('main') + ': ' + (city.levels.main === null ? '—' : fmt(city.levels.main)));
-      const parsed = node('textarea', 'cpBackupText'); parsed.value = CityProfile.serialize(imported, meta, 2);
+      const parsed = node('textarea', 'cpBackupText'); parsed.value = JSON.stringify(JSON.parse(CityProfile.serialize(imported, meta)), null, 2);
       parsed.readOnly = true; parsed.dir = 'ltr'; parsed.setAttribute('aria-label', fallback[6] || words.backupText);
-      preview.append(node('summary', '', fallback[6] || words.backupText), summary, parsed); transfer.append(preview);
+      preview.append(node('summary', '', fallback[6] || words.backupText), summary, parsed); slot.append(preview);
       const actions = node('div', 'cpActions');
       const confirm = button(fallback[4] || words.apply, () => editLocally(() => {
         // Ignore detached/replaced or double-tapped confirmations.
@@ -352,8 +356,60 @@ const CityProfileUI = (() => {
       confirm.dataset.cityJsonConfirm = '';
       const cancel = button(fallback[5] || words.cancel, () => { if (pending === choice) discardTransfer(); });
       cancel.dataset.cityJsonCancel = '';
-      actions.append(confirm, cancel); transfer.append(actions);
+      actions.append(confirm, cancel); slot.append(actions);
       revealFeedback(intro);
+    }
+    function offerConflictFile(raw, snapshot, fileLabel) {
+      const words = conflictWords(), destination = snapshot.destination;
+      if (!destination.cloud || !destination.readCityArchive) throw Error('archive-account');
+      const copies = destination.readCityArchive(raw);
+      // Validate both copies before showing a choice or allowing either one to replace the city.
+      const sources = ['local', 'cloud'];
+      const profiles = sources.map(key => copies[key] === null ? null : CityProfile.parse(copies[key], meta));
+      if (profiles.every(profile => profile === null)) { transferWarning(words[4]); return; }
+      const request = fileRequest, choice = {snapshot};
+      pending = choice;
+      const group = node('fieldset', 'cpArchiveChoices'), title = node('legend', '', words[2]);
+      const account = node('p', 'cpHint', 'Telegram: ');
+      account.append(node('bdi', '', destination.label));
+      group.append(title, account, node('p', 'cpHint', fileLabel));
+      const decision = node('div'), buttons = [];
+      const cancel = button(recoveryWords()[5] || w().cancel, () => {
+        if (fileRequest === request) discardTransfer();
+      });
+      sources.forEach((key, i) => {
+        const imported = profiles[i], card = node('div', 'cpArchiveCopy');
+        card.dataset.cityArchivePreview = key;
+        const pick = button(words[i], () => {
+          if (!imported || request !== fileRequest || root.hidden) return;
+          if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
+          buttons.forEach((item, j) => item.setAttribute('aria-pressed', String(i === j)));
+          cancel.hidden = true; decision.replaceChildren();
+          offerReplacement(imported, 'restore', snapshot, fileLabel + ' · ' + words[i], decision);
+        });
+        pick.dataset.cityArchiveSide = key; pick.setAttribute('aria-pressed', 'false');
+        pick.disabled = !imported; buttons.push(pick); card.append(pick);
+        if (imported) {
+          for (const game of CityProfile.games) {
+            const city = imported.profiles[game];
+            const levels = Object.entries(city.levels).filter(([,value]) => value !== null)
+              .map(([key,value]) => buildingName(key) + ' ' + fmt(value));
+            const stock = resourceNames().flatMap((name, index) => city.stock[index] === '' ? [] : [name + ' ' + city.stock[index]]);
+            card.append(node('p', 'cpHint', (game === 'global' ? 'Global' : 'V3') + ' · ' + w().target + ' ' +
+              fmt(city.target) + (levels.length ? ' · ' + levels.join(' · ') : '')),
+              node('p', 'cpHint', w().stock + ': ' + (stock.join(' · ') || '—')));
+          }
+          const details = node('details', 'cpSequence'), text = node('textarea', 'cpBackupText');
+          text.readOnly = true; text.dir = 'ltr'; text.value = JSON.stringify(JSON.parse(copies[key]), null, 2);
+          text.setAttribute('aria-label', words[i]);
+          details.append(node('summary', '', recoveryWords()[6] || w().backupText), text);
+          card.append(details);
+        } else card.append(node('p', 'cpHint', words[4]));
+        group.append(card);
+      });
+      cancel.dataset.cityJsonCancel = '';
+      transfer.append(group, cancel, decision);
+      revealFeedback(title);
     }
     function restorePrevious(item) {
       discardTransfer();
@@ -373,13 +429,21 @@ const CityProfileUI = (() => {
       if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
       const request = fileRequest; readingFile = true;
       try {
-        if (file.size > 100000) throw new Error('city-size');
-        const imported = CityProfile.parse(await file.text(), meta);
+        // Two 192 KiB sync snapshots plus the download envelope and indentation.
+        if (file.size > 512 * 1024) throw new Error('city-size');
+        const text = await file.text();
         if (request !== fileRequest || root.hidden) return;
         if (!snapshotMatches(snapshot)) { staleTransfer(); return; }
-        offerReplacement(imported, 'import', snapshot, file.name);
-      } catch {
-        if (request === fileRequest) transferWarning(recoveryWords()[9] || w().importInvalid);
+        const parsed = JSON.parse(text);
+        if (parsed?.format === 'aoz-hub-conflict-backup') {
+          offerConflictFile(parsed, snapshot, file.name);
+        } else {
+          if (file.size > 100000) throw new Error('city-size');
+          offerReplacement(CityProfile.parse(text, meta), 'import', snapshot, file.name);
+        }
+      } catch (error) {
+        if (request === fileRequest) transferWarning(error.message === 'archive-account' ? conflictWords()[3] :
+          recoveryWords()[9] || w().importInvalid);
       } finally {
         if (request === fileRequest) readingFile = false;
       }
@@ -528,7 +592,7 @@ const CityProfileUI = (() => {
         if (Number.isInteger(start) && Number.isInteger(end)) replacement?.setSelectionRange?.(start, end);
       });
       const hero = node('div', 'cpHero');
-      hero.append(node('div', 'cpBrand', 'AOZ COMMUNITY HUB'), node('h2', '', words.title), node('p', '', words.lead));
+      hero.append(node('div', 'cpBrand', 'AOZ COMMUNITY HUB'), node('h2', '', words.title), node('p', '', guestNotice() || words.lead));
       section.append(hero);
       if (cloudRequest && !cloud && verification.candidate && (!verification.status || verification.status === 'checking')) {
         cloudSlot = node('div', 'cpCloudSlot');
@@ -551,12 +615,13 @@ const CityProfileUI = (() => {
       const min = p.levels.main || 1;
       select(hall, words.target, 'target', Array.from({length: meta.main.max - min + 1}, (_, i) => [min + i, fmt(min + i)]), p.target,
         value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }, hallAndTarget));
+      if (deviceStorage.sessionOnly) HubGuestNotice.describe(hall, guestNotice(), 'guestCityHall');
       section.append(hall);
       result = node('div', 'cpResult'); section.append(result); renderResult();
       if(goals&&globalThis.AOZCityGoalsUI) {
         const host=node('section');host.dataset.cityGoals='';
         section.append(host);
-        goalView=AOZCityGoalsUI.mount(host,{...goals,snapshot:goalsSnapshot,get:getGoals,change:changeGoals});
+        goalView=AOZCityGoalsUI.mount(host,{...goals,guestNotice:guestNotice(),snapshot:goalsSnapshot,get:getGoals,change:changeGoals});
       }
       const buildings = node('details', 'cpBuildings'); buildings.open = p.levels.main === null;
       buildings.append(node('summary', '', words.levels), node('p', 'cpHint', words.levelsHint));
@@ -565,6 +630,7 @@ const CityProfileUI = (() => {
         const opts = [[null, words.unknown], [0, words.notBuilt], ...Array.from({length: meta[k].max}, (_, i) => i + 1).filter(n => k !== 'workshop' || n >= 13).map(n => [n, fmt(n)])];
         select(fields, buildingName(k), k, opts, p.levels[k], value => editField(current => CityProfile.setLevel(current, k, value, meta), current => current.levels[k]));
       }
+      if (deviceStorage.sessionOnly) HubGuestNotice.describe(fields, guestNotice(), 'guestCityLevels');
       buildings.append(fields); section.append(buildings);
       const resources = node('details', 'cpStock'); resources.open = true;
       resources.append(node('summary', '', words.stock), node('p', 'cpHint', words.stockHint));
@@ -585,13 +651,14 @@ const CityProfileUI = (() => {
         };
         label.append(input, error); inputs.append(label);
       });
+      if (deviceStorage.sessionOnly) HubGuestNotice.describe(inputs, guestNotice(), 'guestCityStock');
       resources.append(inputs); section.append(resources);
       const provisions = typeof CityStockUI === 'undefined' || typeof CityStockUI.overview !== 'function' ? null : CityStockUI.overview({
         node,lang:stockLocale(),fmt,game:gameForFields,storage
       });
       if (provisions) section.append(provisions.element);
       if (typeof CityImportUI !== 'undefined') {
-        smartImport = CityImportUI.install({node, button, lang: lang(), fmt, stamp, game: data.version, profile, revealFeedback,
+        smartImport = CityImportUI.install({node, button, guestNotice:guestNotice(), lang: lang(), fmt, stamp, game: data.version, profile, revealFeedback,
           canWrite: () => writable, commit: (action, changes) => editLocally(() => {
             if (root.hidden || data.version !== gameForFields) return 'changed';
             return commitDetails(action, changes);
@@ -601,7 +668,7 @@ const CityProfileUI = (() => {
       if (typeof CityStockUI !== 'undefined') {
         const scope = storage;
         const id = accountId;
-        stockImport = CityStockUI.install({node,button,lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),revealFeedback,
+        stockImport = CityStockUI.install({node,button,guestNotice:guestNotice(),lang:stockLocale(),fmt,game:gameForFields,storage:scope,names:resourceNames(),revealFeedback,
           current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
           onSave:()=>{renderResult(); provisions?.refresh();}});
         section.append(stockImport.element);
