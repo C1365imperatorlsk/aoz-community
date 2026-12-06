@@ -89,6 +89,52 @@
     const target = enabled(s, i) ? i : Array.from(s.options).findIndex((_, j) => enabled(s, j));
     highlight(state, target);
   }
+  // Keep the beginning of an opened control above the Hub's fixed navigation.
+  // Catalogs can live inside auto-height, same-origin frames, so each viewport
+  // has its own usable bottom edge. Scroll only the view that hides the content.
+  function reveal(anchor, panel, height, stillOpen) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!stillOpen() || !anchor.isConnected || !panel.getClientRects().length) return;
+      let view = window, offset = 0;
+      while (view) {
+        const doc = view.document;
+        const viewport = view.visualViewport;
+        const top = viewport?.offsetTop ?? 0;
+        let bottom = top + (viewport?.height ?? view.innerHeight);
+        const nav = doc.querySelector('.at-nav');
+        if (nav?.getClientRects().length && view.getComputedStyle(nav).position === 'fixed') {
+          bottom = Math.min(bottom, nav.getBoundingClientRect().top);
+        }
+        const lead = anchor.getBoundingClientRect();
+        const rect = panel.getBoundingClientRect();
+        const desiredBottom = rect.top + offset + Math.min(rect.height, height);
+        const over = Math.ceil(desiredBottom - bottom + 8);
+        const available = Math.max(0, doc.scrollingElement.scrollHeight - doc.scrollingElement.clientHeight - view.scrollY);
+        const keepAnchor = Math.max(0, Math.floor(lead.top + offset - top - 8));
+        const delta = Math.min(over, keepAnchor, available);
+        if (delta > 1) {
+          view.scrollBy({top:delta, behavior:view.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+          break;
+        }
+        // A nested catalog usually cannot scroll on its own. Continue in the
+        // parent document, or stop at an inaccessible frame boundary.
+        try {
+          const frame = view.frameElement;
+          if (!frame) break;
+          offset += frame.getBoundingClientRect().top + frame.clientTop;
+          view = view.parent;
+        } catch {break;}
+      }
+    }));
+  }
+  document.addEventListener('click', e => {
+    if (!e.isTrusted || e.defaultPrevented) return;
+    const summary = e.target.closest?.('summary');
+    const box = summary?.parentElement;
+    if (!box?.matches('details') || box.open || summary !== box.querySelector(':scope > summary')) return;
+    // Estimate only the first part under the summary, not the full long body.
+    reveal(summary, box, summary.offsetHeight + 128, () => box.open);
+  });
   function show(state) {
     refresh(state);
     if (state.wrap.hidden || state.s.matches(':disabled')) return;
@@ -96,6 +142,7 @@
     open = state;
     state.list.hidden = false;
     fill(state, state.s.selectedIndex);
+    reveal(state.trigger,state.list,144,()=>open===state);
   }
   function choose(state, i) {
     const {s, trigger} = state;
