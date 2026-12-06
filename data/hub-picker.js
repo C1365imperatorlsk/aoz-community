@@ -87,6 +87,7 @@
     }
     trigger.setAttribute('aria-expanded', 'true');
     const target = enabled(s, i) ? i : Array.from(s.options).findIndex((_, j) => enabled(s, j));
+    place(trigger,list);
     highlight(state, target);
   }
   // Keep the beginning of an opened control above the Hub's fixed navigation.
@@ -127,6 +128,69 @@
       }
     }));
   }
+  // The list overlays the calculator rather than changing document height.
+  let custom = null, positionFrame = 0;
+  function place(anchor, panel) {
+    const parent = panel.offsetParent;
+    if (!parent || !anchor.getClientRects().length) return;
+    let view = window, offset = 0, top = 0, bottom = Infinity;
+    while (view) {
+      const vv = view.visualViewport, y = vv?.offsetTop ?? 0;
+      let edge = y + (vv?.height ?? view.innerHeight);
+      const nav = view.document.querySelector('.at-nav');
+      if (nav?.getClientRects().length && view.getComputedStyle(nav).position === 'fixed')
+        edge = Math.min(edge, nav.getBoundingClientRect().top);
+      top = Math.max(top, y - offset);
+      bottom = Math.min(bottom, edge - offset);
+      try {
+        const frame = view.frameElement;
+        if (!frame || frame.ownerDocument.defaultView !== view.parent) break;
+        offset += frame.getBoundingClientRect().top + frame.clientTop;
+        view = view.parent;
+      } catch { break; }
+    }
+    const a = anchor.getBoundingClientRect(), p = parent.getBoundingClientRect();
+    const gap = 5, end = Math.floor(bottom - a.bottom - gap - 5);
+    const start = Math.floor(a.top - top - gap - 5);
+    const desired = Math.min(280, Math.round((bottom-top)*.4), panel.scrollHeight + 2);
+    const above = end < desired && start > end;
+    panel.style.setProperty('--hub-list-max', Math.max(1, Math.min(280, Math.round((bottom-top)*.4), above ? start : end))+'px');
+    panel.style.top = (above ? a.top-gap-panel.offsetHeight : a.bottom+gap)-p.top-parent.clientTop+parent.scrollTop+'px';
+  }
+  function positionOpen() {
+    if (positionFrame) return;
+    positionFrame = requestAnimationFrame(() => {
+      positionFrame = 0;
+      if (open) place(open.trigger,open.list);
+      if (custom) {
+        if (!custom.panel.isConnected || custom.panel.hidden) custom = null;
+        else place(custom.anchor,custom.panel);
+      }
+    });
+  }
+  function watchViewport() {
+    let view=window;
+    while (view) {
+      const viewport=view.visualViewport;
+      view.addEventListener('scroll',positionOpen,{passive:true,signal:viewportWatch.signal});
+      view.addEventListener('resize',positionOpen,{passive:true,signal:viewportWatch.signal});
+      viewport?.addEventListener('resize',positionOpen,{passive:true,signal:viewportWatch.signal});
+      try { if (!view.frameElement) break; view = view.parent; } catch {break;}
+    }
+  }
+  let viewportWatch=new AbortController();
+  watchViewport();
+  window.addEventListener('pagehide',()=>viewportWatch.abort());
+  window.addEventListener('pageshow',()=>{
+    if (viewportWatch.signal.aborted) {viewportWatch=new AbortController();watchViewport();}
+  });
+  window.HubReveal = Object.freeze({
+    opened(event, anchor, panel) {
+      if (!event?.isTrusted || !anchor || !panel) return;
+      custom = {anchor,panel};
+      place(anchor,panel);
+    }
+  });
   document.addEventListener('click', e => {
     if (!e.isTrusted || e.defaultPrevented) return;
     const summary = e.target.closest?.('summary');
@@ -142,7 +206,7 @@
     open = state;
     state.list.hidden = false;
     fill(state, state.s.selectedIndex);
-    reveal(state.trigger,state.list,144,()=>open===state);
+
   }
   function choose(state, i) {
     const {s, trigger} = state;

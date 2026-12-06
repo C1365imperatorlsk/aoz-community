@@ -70,7 +70,13 @@ export function mount(root, options={}) {
     const isFrom=field==='from', value=isFrom?from:to;
     const entry=node('div','aoz-alliance-picker');
     const idLabel=t[field];
-    const control=btn('',null,()=>change(openField===field?field:field+'-'+value,()=>{openField=openField===field?'':field;}),field);
+    const control=btn('',null,event=>{
+      change(openField===field?field:field+'-'+value,()=>{openField=openField===field?'':field;});
+      if(openField===field){
+        const replacement=view.querySelector('[data-focus="'+field+'"]');
+        doc.defaultView?.HubReveal?.opened(event,replacement,replacement?.nextElementSibling);
+      }
+    },field);
     control.classList.add('aoz-alliance-level-toggle');
     control.append(node('span','',idLabel),node('strong','',f.format(value)+' ▾'));
     control.setAttribute('aria-expanded',String(openField===field));

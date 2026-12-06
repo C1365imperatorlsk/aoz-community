@@ -1,4 +1,4 @@
-/* In-flow lists stay inside the WebView and the catalog frames. */
+/* Overlay lists stay inside the WebView and the catalog frames. */
 select.hub-picker-source {
   position:absolute !important;
   inline-size:1px !important;
@@ -13,6 +13,7 @@ select.hub-picker-source {
   pointer-events:none !important;
 }
 .hub-picker {
+  position:relative;
   color:#e8f0f9;
   display:block;
   min-inline-size:0;
@@ -56,10 +57,11 @@ select.hub-picker-source {
 .hub-picker-trigger[aria-invalid=true] {border-color:#f99c91}
 .hub-picker-trigger:focus-visible {outline:2px solid #8ddafb;outline-offset:2px}
 .hub-picker-list {
-  position:relative;
-  margin-block-start:6px;
+  position:absolute;
+  inset-inline:0;
+  z-index:12;
   padding:4px;
-  max-block-size:min(38vh,280px);
+  max-block-size:var(--hub-list-max, min(38vh,280px));
   overflow:auto;
   border-radius:10px;
   border:1px solid #36526c;
@@ -87,3 +89,12 @@ select.hub-picker-source {
 }
 /* Expanding one stage must not push its neighbour down within the same row. */
 .art-plan-pair > label {align-self:start}
+
+/* Module-specific selectors use the same viewport placement. */
+.aoz-alliance-picker,.ranks-detail {position:relative}
+.aoz-alliance .aoz-alliance-options,.aoz-ranks .ranks-grid {
+  position:absolute;inset-inline:0;z-index:12;margin-block-start:0;
+  box-sizing:border-box;max-block-size:var(--hub-list-max,min(38vh,280px));
+  overflow:auto;overscroll-behavior:contain;padding:5px;
+  border:1px solid #36526c;border-radius:10px;background:#111c2b;
+}

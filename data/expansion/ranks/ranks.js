@@ -141,7 +141,11 @@ export function mount(root, opts = {}) {
 
   left.onclick = () => { if (level > 1) { level -= 1; render(); } };
   right.onclick = () => { if (level < ranks.length) { level += 1; render(); } };
-  choose.onclick = () => { panelOpen = !panelOpen; render(); };
+  choose.onclick = event => {
+    panelOpen = !panelOpen;
+    render();
+    if (panelOpen) doc.defaultView?.HubReveal?.opened(event, choose, grid);
+  };
   grid.onkeydown = e => { if (e.key === 'Escape') { panelOpen = false; render(); choose.focus(); } };
   controls.append(left, choose, right);
   detail.append(head, summary, controls, grid);

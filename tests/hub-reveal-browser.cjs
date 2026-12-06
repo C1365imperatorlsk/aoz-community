@@ -18,6 +18,7 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
  await p.addInitScript(()=>localStorage.setItem('aozHubManualLang','ru'));
  await p.goto(base);
  await p.evaluate(()=>{window.aozFinishSplash?.();hubShow('officer');});
+ await p.locator('#aozSplash').waitFor({state:'hidden'});
  const nav=p.locator('.at-nav');
  async function align(control,targetY){
   const box=await control.boundingBox();assert(box);
@@ -47,10 +48,11 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
  await align(skill,foot-47);
  const start=await before();
  await tapWithoutScrolling(skill);
- await waitForMotion(start);
- assert(await before()>start,'Officer dropdown should scroll up above bottom navigation');
+ await frameTick();
+ assert.equal(await before(),start,'Overlay should not scroll the page');
  await firstVisible(officer.getByRole('listbox'),125);
  const options=officer.getByRole('listbox').getByRole('option');
+ assert((await officer.getByRole('listbox').boundingBox()).y<(await skill.boundingBox()).y,'Near bottom, overlay opens upward');
  assert(await options.count()>5);
  const chosen=await options.first().textContent();
  await options.first().tap();
@@ -76,7 +78,46 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
  assert(await before()>artifactStart,'Opening an artifact set should reveal its description in the parent viewport');
  await firstVisible(set.locator('.art-set-description'),28);
  assert.equal(await set.locator('[data-effect="50462950"] [data-stars="10"] dd').innerText(),'×12');
+
+
+ await p.evaluate(()=>hubShow('biolab'));
+ const bio=p.frameLocator('#hubBiolab iframe');
+ await bio.locator('.portrait').nth(1).tap();
+ await bio.locator('button[data-tab=potential]').tap();
+ const branch=bio.locator('.branch').filter({hasText:'Атака против дальней дистанции'}).first();
+ const level=branch.locator('.hub-picker-trigger').last();
+ await level.waitFor();
+ const next=branch.locator('.line,.total').first();
+ await bio.locator('#maxAll').tap();
+ await align(level,180);
+ const oldY=await before(), oldText=await next.boundingBox();
+ await tapWithoutScrolling(level);
+ await frameTick();
+ const list=branch.getByRole('listbox');
+ await firstVisible(list,100);
+ assert((await list.boundingBox()).y>(await level.boundingBox()).y,'Biolab opens down when there is room');
+ assert.equal(await before(),oldY,'Biolab overlay does not scroll the parent');
+ assert.deepEqual(await next.boundingBox(),oldText,'Biolab calculations keep their position');
+ await list.getByRole('option',{name:'50',exact:true}).tap();
+ assert.equal(await level.textContent(),'50');
+ for (const [route,toggle,menu] of [
+  ['allianceBuildings','.aoz-alliance-level-toggle','.aoz-alliance-options'],
+  ['militaryRanks','.ranks-choose','.ranks-grid']
+ ]) {
+  await p.evaluate(k=>{hubShow(k);window.scrollTo(0,0)},route);
+  const control=p.locator(toggle).first(), panel=p.locator(menu).first();
+  await control.waitFor();
+  await align(control,(await nav.boundingBox()).y-42);
+  const prev=await before(), docHeight=await p.evaluate(()=>document.documentElement.scrollHeight);
+  await tapWithoutScrolling(control);
+  await panel.waitFor();
+  await firstVisible(panel,38);
+  assert.equal(await before(),prev,route+': page must not scroll');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollHeight),docHeight,route+': list must not resize document');
+  await panel.locator('button').nth(1).tap();
+  assert.equal(await control.getAttribute('aria-expanded'),'false');
+ }
  assert.deepEqual(errors,[]);
- console.log('Telegram layout: Tifa picker, visible controls stay put, artifact frame reveals set description; selected skill and ×12 preserved.');
+ console.log('Mobile layout: BioLab, Tifa, alliance levels and ranks overlay without moving calculations; artifact details still reveal their description.');
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
