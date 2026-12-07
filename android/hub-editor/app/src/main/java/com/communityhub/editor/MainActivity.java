@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
         LinearLayout hero=column();hero.setGravity(Gravity.CENTER_HORIZONTAL);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hub_mark);logo.setContentDescription("Hub Assistant");hero.addView(logo,new LinearLayout.LayoutParams(dp(84),dp(84)));
         TextView name=text("HUB ASSISTANT",24,TEXT,true);name.setGravity(Gravity.CENTER);name.setLetterSpacing(.04f);hero.addView(name);
         TextView subtitle=text(getString(R.string.launch_subtitle),15,MUTED,false);subtitle.setGravity(Gravity.CENTER);hero.addView(subtitle);
-        TextView version=text("0.9-test",12,BLUE,false);version.setGravity(Gravity.CENTER);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(8);hero.addView(version,vp);add(body,hero,22);
+        TextView version=text("0.9.1-rc",12,BLUE,false);version.setGravity(Gravity.CENTER);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(8);hero.addView(version,vp);add(body,hero,22);
         LinearLayout permission=card();status=text("",15,GREEN,true);permission.addView(status);TextView desc=text(getString(R.string.description),13,MUTED,false);desc.setPadding(0,dp(7),0,0);permission.addView(desc);
         grant=action(getString(R.string.grant),false,()->openOverlay());add(permission,grant,0);add(body,permission,12);
         start=action("▶  "+getString(R.string.start),true,()->startAssistant());add(body,start,7);
@@ -44,7 +44,7 @@ public class MainActivity extends Activity {
         add(body,modelCard,8);
         LinearLayout notify=card();notifyStatus=text("",13,MUTED,false);notify.addView(notifyStatus);
         notifications=action(getString(R.string.launch_notifications),false,()->notificationSettings());add(notify,notifications,0);add(body,notify,8);
-        add(body,row("ⓘ",getString(R.string.launch_about),"",()->new AlertDialog.Builder(this).setTitle("Hub Assistant").setMessage(getString(R.string.description)+"\n\n0.9-test\nCOMMUNITY HUB · HUB TOOLS").setPositiveButton(android.R.string.ok,null).show()),18);
+        add(body,row("ⓘ",getString(R.string.launch_about),"",()->new AlertDialog.Builder(this).setTitle("Hub Assistant").setMessage(getString(R.string.description)+"\n\n0.9.1-rc\nCOMMUNITY HUB · HUB TOOLS").setPositiveButton(android.R.string.ok,null).show()),18);
         TextView footer=text("COMMUNITY HUB · HUB TOOLS",10,MUTED,true);footer.setGravity(Gravity.CENTER);body.addView(footer);scroll.addView(body);setContentView(scroll);refresh();
     }
     private void openOverlay(){try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){Toast.makeText(this,R.string.permission_needed,Toast.LENGTH_SHORT).show();}}
