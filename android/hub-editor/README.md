@@ -1,0 +1,2 @@
+# Hub Editor 0.1-test
+Experimental Android overlay for the existing AOZ message editor. Debug build only. No account, no network permission, no accessibility service, no automatic sending. Original game formatting core is pinned and verified. Real Android testing still required. Native launcher strings currently English and Russian; the existing editor carries its own supported locales. This is not a public production release.

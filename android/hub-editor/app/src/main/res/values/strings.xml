@@ -1,0 +1,3 @@
+<resources>
+<string name="heading">Hub Editor · 0.1 test</string><string name="description">Open the floating editor, then return to your game. Tap the bubble to edit. Copying a valid message collapses the panel. No account or internet required.</string><string name="grant">Allow display over other apps</string><string name="start">Start floating editor</string><string name="stop">Stop floating editor</string><string name="collapse">Collapse</string><string name="channel">Floating editor</string><string name="running">Floating editor is enabled</string><string name="permission_needed">Allow display over other apps first.</string><string name="start_error">Unable to start the editor.</string><string name="bubble">Open message editor</string>
+</resources>

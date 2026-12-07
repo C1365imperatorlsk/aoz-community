@@ -1,0 +1,15 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.communityhub.editor'
+    compileSdk 36
+    defaultConfig { applicationId 'com.communityhub.editor'; minSdk 26; targetSdk 36; versionCode 1; versionName '0.1-test' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main.assets.srcDir layout.buildDirectory.dir('generated/editorAssets') }
+}
+tasks.register('prepareEditor', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'scripts/prepare_editor.py', project.layout.buildDirectory.dir('generated/editorAssets').get().asFile.absolutePath
+    outputs.dir project.layout.buildDirectory.dir('generated/editorAssets')
+    inputs.file rootProject.file('scripts/prepare_editor.py')
+}
+tasks.named('preBuild').configure { dependsOn 'prepareEditor' }
