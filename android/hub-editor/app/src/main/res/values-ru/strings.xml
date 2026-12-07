@@ -1,3 +1,11 @@
 <resources>
-<string name="heading">Hub Editor · 0.1 тест</string><string name="description">Запусти плавающий редактор и вернись в игру. Нажми кнопку для редактирования. Копирование допустимого сообщения сворачивает окно. Аккаунт и интернет не нужны.</string><string name="grant">Разрешить отображение поверх приложений</string><string name="start">Запустить плавающий редактор</string><string name="stop">Остановить плавающий редактор</string><string name="collapse">Свернуть</string><string name="channel">Плавающий редактор</string><string name="running">Плавающий редактор включён</string><string name="permission_needed">Сначала разреши отображение поверх приложений.</string><string name="start_error">Не удалось запустить редактор.</string><string name="bubble">Открыть редактор сообщений</string>
+<string name="heading">Hub Editor · 0.2 тест</string><string name="description">Запусти плавающий редактор и вернись в игру. Нажми кнопку для редактирования. Копирование допустимого сообщения сворачивает окно. Аккаунт и интернет не нужны.</string><string name="grant">Разрешить отображение поверх приложений</string><string name="start">Запустить плавающий редактор</string><string name="stop">Остановить плавающий редактор</string><string name="collapse">Свернуть</string><string name="channel">Плавающий редактор</string><string name="running">Плавающий редактор включён</string><string name="permission_needed">Сначала разреши отображение поверх приложений.</string><string name="start_error">Не удалось запустить редактор.</string><string name="bubble">Открыть редактор сообщений</string>
+<string name="drag_window">Переместить окно</string>
+<string name="expand_window">Расширить или уменьшить</string>
+<string name="window_settings">Настройки окна</string>
+<string name="window_height">Высота окна, %</string>
+<string name="window_width">Ширина окна, %</string>
+<string name="bubble_size">Размер кнопки, dp</string>
+<string name="bubble_opacity">Прозрачность кнопки, %</string>
+<string name="auto_collapse">Сворачивать после копирования</string>
 </resources>

@@ -39,14 +39,15 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'build-tools;35.0.0'
+      - run: node --check app/src/main/assets/shell.js
       - run: gradle :app:assembleDebug --no-daemon
       - run: node app/build/generated/editorUpstreamTests/tests/message-editor-core.test.js
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" Hub-Editor-0.1-test.apk
+          cp "$APK" Hub-Editor-0.2-test.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Hub-Editor-0.1-test
-          path: android/hub-editor/Hub-Editor-0.1-test.apk
+          name: Hub-Editor-0.2-test
+          path: android/hub-editor/Hub-Editor-0.2-test.apk
           if-no-files-found: error

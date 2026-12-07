@@ -1,1 +1,35 @@
 *{box-sizing:border-box}html{font-family:system-ui,sans-serif;color:#e8f3ff;background:#101a29;color-scheme:dark}body{margin:0;font-size:15px} [hidden]{display:none!important}main{padding:8px 10px 84px}#hubEditor{max-width:620px;margin:auto}section{min-width:0}h2,h3,p{margin:7px 0}h2{font-size:18px}h3{font-size:15px}label{display:block;margin:8px 0 5px;color:#c8deee;font-weight:600}button,input,textarea,select{font:inherit;color:inherit}button{background:#203e55;border:1px solid #4b7695;border-radius:9px;min-height:42px;padding:7px 10px;cursor:pointer}button:disabled{opacity:.45;cursor:default}button[aria-pressed=true]{border-color:#8adaff;box-shadow:inset 0 0 0 1px #8adaff}textarea,input:not([type=color]):not([type=range]),select{width:100%;border:1px solid #486b85;border-radius:8px;background:#17293b;padding:9px;min-width:0}textarea{resize:vertical;min-height:74px}input[type=range]{width:100%}details{margin:8px 0;padding:8px;border:1px solid #395870;border-radius:8px}summary{cursor:pointer;font-weight:600}.edHero{display:none}.edNote{color:#a9c0d5}.edWarn{color:#ffae9c}.edToolbar,.edRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.edToolbar button{flex:1}.edModes,.edGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}.edModes{grid-template-columns:repeat(3,minmax(0,1fr))}.edMode{display:grid;gap:5px;justify-items:center;overflow-wrap:anywhere}.edModeSample{width:100%;height:8px;border-radius:9px;background:#e32616}.edSolidSample{background:var(--ed-solid,#e32616)}.edTwoSample{background:var(--ed-gradient,linear-gradient(90deg,#f00,#00f))}.edRainbowSample{background:linear-gradient(90deg,#a00000,#813000,#20551a,#00566f,#702080)}.edBox{border:1px solid #405e76;border-radius:9px;padding:9px;margin:7px 0}.edColor{width:52px;height:44px;border:0;background:transparent;padding:0}.edRow .edHex{width:100px;flex:1}.edSwatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(33px,1fr));gap:5px}.edSwatch{min-height:32px;aspect-ratio:1;padding:0;border:1px solid #74889a}.edPreviewStage{background:#d8d8d8;border-radius:8px;padding:9px}.edBubble{white-space:pre-wrap;overflow-wrap:anywhere;background:#c4c4c4;color:#30302d;padding:10px;border-radius:5px;min-height:38px}.edOutput{font-family:monospace;font-size:13px}.edBudgetTrack{height:6px;background:#33455a;border-radius:6px;overflow:hidden}.edBudgetTrack>div{height:100%;background:#65d4fa}.edCopy{width:100%;background:#185da0;border-color:#70b9ff;font-weight:700}#quick{position:fixed;bottom:0;inset-inline:0;background:#101a29;border-top:1px solid #375c73;padding:7px 10px 10px;z-index:3}#quickCopy{width:100%;background:#185da0;border-color:#70b9ff;font-weight:700;min-height:46px} @media(max-width:350px){.edModes{grid-template-columns:1fr}.edToolbar{gap:3px}.edToolbar button{padding:4px}}
+
+/* Compact overlay. Preserve upstream controls in the expandable tools group. */
+body{font-size:13px}main{padding:5px 8px 58px}#hubEditor .quickLayout{display:flex;flex-direction:column;gap:5px}
+#hubEditor .quickTop{display:flex;align-items:center;gap:6px}
+#hubEditor .quickTop #edDestination{flex:1;margin:0;min-width:0}
+#hubEditor .quickTop #edDestination>summary{display:flex;align-items:center;gap:4px;padding:6px 8px}
+#hubEditor .quickTop .edxDestLabel,#hubEditor .quickTop .edxBadge{display:none}
+#hubEditor .quickTop #edDestination>summary strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quickBudget{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:#9bdcff}
+.quickBudget[data-budget=over]{color:#ff9a9a}.quickBudget[data-budget=near]{color:#ffc27a}
+#hubEditor #edText{min-height:48px;height:54px;resize:vertical;margin:0;padding:7px 8px;font-size:15px}
+.quickPalette{display:flex;gap:5px;align-items:center;min-width:0}
+#hubEditor .quickPalette #edQuick{display:flex;flex:1;overflow-x:auto;gap:5px;scrollbar-width:none;padding:2px;min-width:0}
+#hubEditor .quickPalette #edQuick button{flex:0 0 25px;width:25px;height:25px;min-height:25px;border-radius:50%;border:1px solid #8895a4}
+#hubEditor .quickPaletteButton{flex:none;width:32px;min-height:30px;padding:0;font-size:19px}
+#hubEditor .edToolbar{display:flex;gap:4px;flex-wrap:nowrap}
+#hubEditor .edToolbar button.edSmall{min-height:32px;flex:1;min-width:0;padding:3px;font-size:14px}
+#hubEditor .edPreviewStage{padding:4px;margin:0}
+#hubEditor .edBubble{font-size:14px;min-height:30px;padding:5px 7px;max-height:60px;overflow:auto}
+#hubEditor .quickNav{display:flex;gap:4px}
+#hubEditor .quickNav button{flex:1;min-width:0;min-height:30px;padding:3px 4px;font-size:12px;overflow-wrap:anywhere}
+#hubEditor .quickExtra{margin:0;padding:5px 7px;border-color:#345369}
+#hubEditor .quickExtra>summary{font-size:12px;min-height:24px}
+#hubEditor .quickExtra>summary:not(:focus-visible){outline:none}
+#hubEditor .originalCopy{display:none!important}
+#hubEditor #edStatus:empty{display:none}
+#hubEditor #edStatus,#hubEditor #edOver{margin:0;font-size:12px}
+#hubEditor .quickExtra .edNote{font-size:12px}
+#hubEditor .quickExtra>label[for=edText],#hubEditor .quickExtra>[data-ed="3"],#hubEditor .quickExtra>#edSelected{display:none}
+#quick{padding:4px 8px 6px}#quickCopy{min-height:38px;font-size:14px;padding:5px}
+body.expanded #hubEditor #edText{height:90px}
+body.expanded #hubEditor .edBubble{max-height:160px}
+body.expanded #hubEditor .quickExtra>label[for=edText],body.expanded #hubEditor .quickExtra>[data-ed="3"],body.expanded #hubEditor .quickExtra>#edSelected{display:block}
+@media(max-width:300px){#hubEditor .quickTop #edDestination>summary strong{font-size:12px}.quickBudget{font-size:11px}#hubEditor .quickNav button{font-size:11px}}
