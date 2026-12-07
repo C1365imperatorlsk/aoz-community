@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.locator('#haMoreTools').click();assert.equal(await p.locator('.haTile:visible').count(),2);
  assert.equal(await p.locator('[data-tool="calc"]').isVisible(),true);assert.equal(await p.locator('[data-tool="translator"]').isVisible(),true);
  await p.locator('#assistantNav button').click();
- await p.setViewportSize({width:270,height:285});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium');
+ await p.setViewportSize({width:270,height:285});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium'&&document.body.dataset.fitShort==='true');
  assert.equal(await p.locator('.haTile:visible').count(),4);
  assert.ok(await p.evaluate(()=>document.querySelector('#haMoreTools').getBoundingClientRect().bottom<=innerHeight+1),'medium menu must fit');
  await p.setViewportSize({width:250,height:235});await p.waitForFunction(()=>document.body.dataset.fitMode==='list');

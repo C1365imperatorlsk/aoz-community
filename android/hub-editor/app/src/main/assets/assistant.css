@@ -110,3 +110,12 @@ body[data-fit-mode=list] button.haCalcKey{height:31px;min-height:31px}body[data-
 /* The measured main element is intrinsic; never stretch it to the overlay viewport. */
 main{height:auto;min-height:0}body[data-screen=editor] main{padding-bottom:calc(var(--ha-copy-height, 48px) + 8px)}
 .haMark{border:0;background:none;border-radius:0}.haMark svg{width:100%;height:100%}
+
+/* Short four-tile mode: reserve a fixed two-row footprint across all 20 locales. */
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haHeading{min-height:30px;margin:0 0 6px;gap:5px}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haHeading strong{font-size:12px;line-height:1.2}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haGrid{grid-auto-rows:65px;gap:5px}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] button.haTile{min-height:0;height:65px;padding:5px 6px;gap:3px;justify-content:center}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haTile svg{width:18px;height:18px;flex:none}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haTile strong{font-size:12px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haMoreTools{min-height:30px;margin-top:5px}
