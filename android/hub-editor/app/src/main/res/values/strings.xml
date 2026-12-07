@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Editor · 0.2 test</string><string name="description">Open the floating editor, then return to your game. Tap the bubble to edit. Copying a valid message collapses the panel. No account or internet required.</string><string name="grant">Allow display over other apps</string><string name="start">Start floating editor</string><string name="stop">Stop floating editor</string><string name="collapse">Collapse</string><string name="channel">Floating editor</string><string name="running">Floating editor is enabled</string><string name="permission_needed">Allow display over other apps first.</string><string name="start_error">Unable to start the editor.</string><string name="bubble">Open message editor</string>
+<string name="heading">Hub Editor · 0.3 test</string><string name="description">Open the floating editor, then return to your game. Tap the bubble to edit. Copying a valid message collapses the panel. No account or internet required.</string><string name="grant">Allow display over other apps</string><string name="start">Start floating editor</string><string name="stop">Stop floating editor</string><string name="collapse">Collapse</string><string name="channel">Floating editor</string><string name="running">Floating editor is enabled</string><string name="permission_needed">Allow display over other apps first.</string><string name="start_error">Unable to start the editor.</string><string name="bubble">Open message editor</string>
 <string name="drag_window">Drag window</string>
 <string name="expand_window">Expand or compact</string>
 <string name="window_settings">Window settings</string>
@@ -8,4 +8,5 @@
 <string name="bubble_size">Bubble size, dp</string>
 <string name="bubble_opacity">Bubble opacity, %</string>
 <string name="auto_collapse">Collapse after copy</string>
+<string name="pinch_hint">Pinch with two fingers anywhere in the editor to resize the window.</string>
 </resources>

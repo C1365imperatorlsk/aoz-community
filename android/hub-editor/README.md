@@ -1,2 +1,2 @@
-# Hub Editor 0.2-test
-Compact overlay by default; expandable tools, sticky copy, draggable panel, adjustable dimensions and bubble, optional collapse. Existing core pinned unchanged. Separate application ID because 0.1 debug signing key was not retained. No migration of old app data. Native shell English/Russian; original editor ten languages. Test on real device before public release.
+# Hub Editor 0.3-test
+Two-finger window resizing, native touch interception, one-finger title dragging, saved compact and expanded dimensions. No window dimension sliders. New stable application ID for future locally signed updates. The prior temporary signing key was not retained; 0.2 remains separate. Browser and geometry tests do not establish real-device gesture behavior. Native shell Russian/English; editor ten languages.

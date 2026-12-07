@@ -23,11 +23,11 @@ public class EditorService extends Service {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private WindowManager wm; private TextView bubble; private LinearLayout panel; private WebView web;
     private WindowManager.LayoutParams bp,pp; private boolean bubbleAttached,panelAttached;
-    private boolean expanded=false; private int compactPercent=45, panelWidthPercent=92, bubbleSize=44, bubbleOpacity=90; private boolean autoCollapse=true;
+    private boolean expanded=false; private float compactPercent=45, panelWidthPercent=92, expandedHeight=80, expandedWidth=92; private int bubbleSize=44, bubbleOpacity=90; private boolean autoCollapse=true;
     private float panelDownX,panelDownY; private int panelBaseX,panelBaseY; private float downX,downY; private int baseX,baseY; private boolean moved;
     private static final Set<String> ASSETS=new HashSet<>(Arrays.asList("index.html","shell.js","shell.css","message-editor-core.js","message-editor-locales.js","message-editor-tools.js","message-editor.js","message-editor-ui.css"));
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public void onCreate(){super.onCreate();wm=(WindowManager)getSystemService(WINDOW_SERVICE); SharedPreferences p=getSharedPreferences("editorWindow",MODE_PRIVATE);compactPercent=p.getInt("height",45);panelWidthPercent=p.getInt("width",92);bubbleSize=p.getInt("bubbleSize",44);bubbleOpacity=p.getInt("bubbleOpacity",90);autoCollapse=p.getBoolean("autoCollapse",true);}
+    @Override public void onCreate(){super.onCreate();wm=(WindowManager)getSystemService(WINDOW_SERVICE); SharedPreferences p=getSharedPreferences("editorWindow",MODE_PRIVATE);compactPercent=readPercent(p,"height",45);panelWidthPercent=readPercent(p,"width",92);expandedHeight=readPercent(p,"expandedHeight",80);expandedWidth=readPercent(p,"expandedWidth",92);bubbleSize=p.getInt("bubbleSize",44);bubbleOpacity=p.getInt("bubbleOpacity",90);autoCollapse=p.getBoolean("autoCollapse",true);}
     @Override public int onStartCommand(Intent i,int flags,int id){
         if(i!=null && "stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
         if(!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
@@ -92,7 +92,7 @@ public class EditorService extends Service {
         showBubble();
     }
     private void buildPanel(){
-        panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(bg(0xff101a29,12));panel.setClipToOutline(true);
+        panel=new PinchPanel(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(bg(0xff101a29,12));panel.setClipToOutline(true);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(8),0,dp(8),0);
         TextView title=new TextView(this);title.setText("Hub Editor  ⋮");title.setTextColor(-1);title.setTextSize(14);top.addView(title,new LinearLayout.LayoutParams(0,dp(36),1));title.setGravity(Gravity.CENTER_VERTICAL);
         title.setContentDescription(getString(R.string.drag_window));title.setOnTouchListener((v,e)->{switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:panelDownX=e.getRawX();panelDownY=e.getRawY();panelBaseX=pp.x;panelBaseY=pp.y;return true;case MotionEvent.ACTION_MOVE:pp.x=panelBaseX+Math.round(e.getRawX()-panelDownX);pp.y=panelBaseY+Math.round(e.getRawY()-panelDownY);clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ignored){}return true;case MotionEvent.ACTION_UP:savePosition();return true;case MotionEvent.ACTION_CANCEL:return true;default:return true;}});
@@ -117,8 +117,57 @@ public class EditorService extends Service {
         });
         panel.addView(web,new LinearLayout.LayoutParams(-1,0,1));web.loadUrl(ORIGIN+"index.html");
     }
-    private int panelWidth(){return Math.max(dp(120),Math.min(width()-dp(8),Math.min(dp(540),width()*panelWidthPercent/100)));}
-    private int panelHeight(){return Math.min(Math.max(dp(120),height()-dp(60)),Math.min(dp(720),Math.max(dp(280),height()*(expanded?80:compactPercent)/100)));}
+    private float readPercent(SharedPreferences p,String key,float fallback){Object value=p.getAll().get(key);return value instanceof Number?((Number)value).floatValue():fallback;}
+    private int maxWidth(){return Math.max(1,width()-dp(8));}
+    private int maxHeight(){return Math.max(1,height()-dp(60));}
+    private int minWidth(){return Math.min(maxWidth(),dp(250));}
+    private int minHeight(){return Math.min(maxHeight(),dp(275));}
+    private int panelWidth(){return PinchGeometry.clamp(Math.round(width()*(expanded?expandedWidth:panelWidthPercent)/100),minWidth(),maxWidth());}
+    private int panelHeight(){return PinchGeometry.clamp(Math.round(height()*(expanded?expandedHeight:compactPercent)/100),minHeight(),maxHeight());}
+    private void saveSize(){
+        float w=100f*pp.width/width(),h=100f*pp.height/height();
+        SharedPreferences.Editor e=getSharedPreferences("editorWindow",MODE_PRIVATE).edit();
+        if(expanded){expandedWidth=w;expandedHeight=h;e.putFloat("expandedWidth",w).putFloat("expandedHeight",h);}
+        else{panelWidthPercent=w;compactPercent=h;e.putFloat("width",w).putFloat("height",h);}
+        e.putInt("x",pp.x).putInt("y",pp.y).apply();
+    }
+    // Parent sees the second finger before WebView or a header control can consume it.
+    // Raw coordinates are stable while WindowManager changes the overlay's origin.
+    private final class PinchPanel extends LinearLayout {
+        private boolean consuming=false, active=false;
+        private int idA=-1,idB=-1,startW,startH,startX,startY;
+        private float startSpan,anchorX,anchorY;
+        PinchPanel(Context c){super(c);setMotionEventSplittingEnabled(false);}
+        private float rawX(MotionEvent e,int i){return Build.VERSION.SDK_INT>=29?e.getRawX(i):e.getX(i)+e.getRawX()-e.getX();}
+        private float rawY(MotionEvent e,int i){return Build.VERSION.SDK_INT>=29?e.getRawY(i):e.getY(i)+e.getRawY()-e.getY();}
+        @Override public boolean dispatchTouchEvent(MotionEvent e){
+            final int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){consuming=false;active=false;}
+            if(action==MotionEvent.ACTION_POINTER_DOWN&&!consuming&&panelAttached&&e.getPointerCount()>=2){
+                MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+                consuming=true;active=true;idA=e.getPointerId(0);idB=e.getPointerId(1);
+                startW=pp.width;startH=pp.height;startX=pp.x;startY=pp.y;
+                float ax=rawX(e,0),ay=rawY(e,0),bx=rawX(e,1),by=rawY(e,1);
+                startSpan=(float)Math.hypot(bx-ax,by-ay);
+                // Convert screen midpoint to local WindowManager coordinate origin.
+                anchorX=pp.x+(e.getX(0)+e.getX(1))/2f;anchorY=pp.y+(e.getY(0)+e.getY(1))/2f;
+                return true;
+            }
+            if(!consuming)return super.dispatchTouchEvent(e);
+            if(active&&action==MotionEvent.ACTION_MOVE){
+                int a=e.findPointerIndex(idA),b=e.findPointerIndex(idB);
+                if(a>=0&&b>=0){
+                    float span=(float)Math.hypot(rawX(e,b)-rawX(e,a),rawY(e,b)-rawY(e,a));
+                    PinchGeometry.Rect next=PinchGeometry.resize(startX,startY,startW,startH,anchorX,anchorY,startSpan,span,minWidth(),minHeight(),maxWidth(),maxHeight(),width(),Math.max(1,height()-dp(28)));
+                    pp.width=next.w;pp.height=next.h;pp.x=next.x;pp.y=next.y;
+                    try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ex){active=false;stopSelf();}
+                }
+            }
+            if(action==MotionEvent.ACTION_POINTER_UP&&(e.getPointerId(e.getActionIndex())==idA||e.getPointerId(e.getActionIndex())==idB)){if(active)saveSize();active=false;}
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){if(active)saveSize();active=false;consuming=false;}
+            return true;
+        }
+    }
     private void clampPanel(){pp.x=Math.max(0,Math.min(pp.x,width()-pp.width));pp.y=Math.max(0,Math.min(pp.y,height()-pp.height-dp(28)));}
     private void savePosition(){getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("x",pp.x).putInt("y",pp.y).apply();}
     private void resizePanel(){if(!panelAttached)return;pp.width=panelWidth();pp.height=panelHeight();clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ex){stopSelf();}}
@@ -128,11 +177,12 @@ public class EditorService extends Service {
     private void showSettings(){
         if(panel==null||!panelAttached)return;
         LinearLayout l=new LinearLayout(this);l.setOrientation(1);int p=dp(12);l.setPadding(p,p,p,p);l.setBackground(bg(0xff17293b,10));
-        SeekBar h=slider(l,R.string.window_height,35,65,compactPercent),w=slider(l,R.string.window_width,70,98,panelWidthPercent),bs=slider(l,R.string.bubble_size,36,64,bubbleSize),bo=slider(l,R.string.bubble_opacity,50,100,bubbleOpacity);
+        TextView hint=new TextView(this);hint.setText(R.string.pinch_hint);l.addView(hint);
+        SeekBar bs=slider(l,R.string.bubble_size,36,64,bubbleSize),bo=slider(l,R.string.bubble_opacity,50,100,bubbleOpacity);
         CheckBox ac=new CheckBox(this);ac.setText(R.string.auto_collapse);ac.setChecked(autoCollapse);l.addView(ac);
         Button done=new Button(this);done.setText(android.R.string.ok);l.addView(done);
         android.widget.PopupWindow popup=new android.widget.PopupWindow(l,Math.min(pp.width,dp(340)),-2,true);popup.setBackgroundDrawable(bg(0xff17293b,10));popup.setOutsideTouchable(true);popup.setElevation(dp(8));
-        done.setOnClickListener(v->{compactPercent=h.getProgress()+35;panelWidthPercent=w.getProgress()+70;bubbleSize=bs.getProgress()+36;bubbleOpacity=bo.getProgress()+50;autoCollapse=ac.isChecked();getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("height",compactPercent).putInt("width",panelWidthPercent).putInt("bubbleSize",bubbleSize).putInt("bubbleOpacity",bubbleOpacity).putBoolean("autoCollapse",autoCollapse).apply();if(bubble!=null){bp.width=bp.height=dp(bubbleSize);bubble.setAlpha(bubbleOpacity/100f);}popup.dismiss();resizePanel();savePosition();applyExpanded();});
+        done.setOnClickListener(v->{bubbleSize=bs.getProgress()+36;bubbleOpacity=bo.getProgress()+50;autoCollapse=ac.isChecked();getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("bubbleSize",bubbleSize).putInt("bubbleOpacity",bubbleOpacity).putBoolean("autoCollapse",autoCollapse).apply();if(bubble!=null){bp.width=bp.height=dp(bubbleSize);bubble.setAlpha(bubbleOpacity/100f);}popup.dismiss();savePosition();applyExpanded();});
         popup.showAtLocation(panel,Gravity.CENTER,0,0);
     }
     public final class Bridge {
