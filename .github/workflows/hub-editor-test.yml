@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: android/hub-editor
@@ -21,11 +21,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - uses: android-actions/setup-android@v3
       - run: sdkmanager 'platforms;android-36' 'build-tools;35.0.0'
       - run: gradle :app:assembleDebug --no-daemon
       - run: node app/build/generated/editorUpstreamTests/tests/message-editor-core.test.js
+      - run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          cp "$APK" Hub-Editor-0.1-test.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Hub-Editor-0.1-test
-          path: android/hub-editor/app/build/outputs/apk/debug/app-debug.apk
+          path: android/hub-editor/Hub-Editor-0.1-test.apk
           if-no-files-found: error
