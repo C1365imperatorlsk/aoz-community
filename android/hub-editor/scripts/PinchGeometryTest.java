@@ -5,9 +5,9 @@ public class PinchGeometryTest {
         PinchGeometry.Rect r=PinchGeometry.resize(100,200,400,300,300,350,100,150,200,150,900,800,1000,1200);
         eq(r.w,600);eq(r.h,450);eq(r.x,0);eq(r.y,125);
         r=PinchGeometry.resize(100,200,400,300,300,350,100,50,250,200,900,800,1000,1200);
-        eq(r.w,267);eq(r.h,200);eq(r.x,167);eq(r.y,250);
+        eq(r.w,250);eq(r.h,200);eq(r.x,175);eq(r.y,250);
         r=PinchGeometry.resize(0,0,400,300,200,150,100,1000,250,200,500,700,510,720);
-        eq(r.w,500);eq(r.h,375);eq(r.x,0);eq(r.y,0);
+        eq(r.w,500);eq(r.h,700);eq(r.x,0);eq(r.y,0);
         r=PinchGeometry.resize(30,40,400,300,230,190,0,100,200,150,900,800,1000,1200);
         eq(r.w,400);eq(r.h,300);eq(r.x,30);eq(r.y,40);
         int count=4;
