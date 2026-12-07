@@ -12,10 +12,10 @@ const server=http.createServer((req,res)=>{
  browser=await chromium.launch({headless:true});
  for(const locale of ['ru-RU','en-US','es-ES','ar','zh-TW','zh-CN','hr','vi','it','pt']){
  const page=await browser.newPage({locale,viewport:{width:350,height:360},isMobile:true,hasTouch:true});
- const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ const errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error(locale,'PAGE ERROR',e);});
  await page.addInitScript(()=>{window.HubAndroid={copy:s=>{window.lastCopied=s;return true;}}});
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.locator('#quickCopy').waitFor({state:'visible'});
+ await page.locator('#quickCopy').waitFor({state:'visible',timeout:8000});
  assert.equal(await page.locator('.quickExtra').evaluate(e=>e.open),false);
  assert.equal(await page.locator('#quickCopy').isDisabled(),true);
  await page.locator('#edText').fill('Привет 🔥');

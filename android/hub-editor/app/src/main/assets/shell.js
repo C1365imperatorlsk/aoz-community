@@ -13,6 +13,7 @@ installMessageEditor();
 $('hubEditor').hidden=false;
 if(fresh){const a=document.querySelector('[data-destination="alliance"]');if(a)a.click();}
 
+(()=>{
 // Keep the upstream editor and its listeners intact; reorganize existing DOM nodes only.
 const root=$('hubEditor'), section=root.querySelector('section'), mainCopy=$('edCopy'),quick=$('quickCopy');
 const byLabel=n=>section.querySelector('[data-ed="'+n+'"]');
@@ -68,3 +69,5 @@ new MutationObserver(sync).observe(budget,{attributes:true,childList:true,subtre
 sync();
 window.hubEditorSetAutoCollapse=(value)=>{autoCollapse=!!value;sync();};
 window.hubEditorSetExpanded=(expanded)=>{document.body.classList.toggle('expanded',!!expanded);details.open=!!expanded;};
+
+})();
