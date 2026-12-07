@@ -231,15 +231,27 @@ const titan = vm.runInContext('({edEquipStat,msEffectRows,edWords,msNames,teEqui
 const hub = read('index.html');
 const titanCopy = JSON.parse(hub.match(/^const titanCopy=(\{.*?\});/m)[1]);
 const titanOwners = JSON.parse(hub.match(/^const empressCopy=(\{.*?\});/m)[1]);
+// Reuse the actual localized Titan UI for the four targeted attributes only.
+const localizedTitanCopy = {...titanCopy};
+for (const lang of ['zh','hr','it']) {
+  localizedTitanCopy[lang] = JSON.parse(hub.match(new RegExp('^titanCopy\\.'+lang+'=(\\{.*?\\});','m'))[1]);
+}
+localizedTitanCopy['zh-hans'] = JSON.parse(hub.match(/titanCopy\['zh-hans'\]=(\{.*?\});/m)[1]);
+const titanStatWords = lang => hubTranslations[lang]?.tables.titanCopy ||
+  {...localizedTitanCopy[lang], ...titanOwners[lang]};
 const planeStages = JSON.parse(hub.match(/,words=(\{"ru":\["Уровень самол.та".*?\}),root=/)[1]);
 const equipmentNames = (who,i) => byLanguage(lang => {
   context.aozPreviewTables = hubTranslations[lang]?.tables;
   context.lang = () => lang;
   const w = hubTranslations[lang]?.tables.titanCopy || titanCopy[lang] || titanCopy.en;
   const ed = uiTable('edWords',titan.edWords,lang) || titan.edWords.en;
-  const owner = titanOwners[lang]?.[who?'female':'male'] || w[who?'female':'male'];
+  const relevant = [0,1,4,5].includes(i);
+  const ownWords = relevant ? titanStatWords(lang) : w;
+  const owner = relevant ? ownWords[who?'female':'male'] :
+    titanOwners[lang]?.[who?'female':'male'] || w[who?'female':'male'];
   const part = who ? ed[34+Math.floor(i/4)] : (uiTable('msNames',titan.msNames,lang) || titan.msNames.en)[23+Math.floor(i/4)];
-  const piece = titan.teEquipNames(!who,i,lang,{...w,attack:w.atk || w.attack || ed[16]});
+  const piece = relevant && !who ? (i%4===0 ? ownWords.attack : ownWords.hp+' / '+ownWords.def) :
+    titan.teEquipNames(!who,i,lang,{...w,attack:w.atk || w.attack || ed[16]});
   return [owner,part,piece].filter(Boolean).join(' · ');
 });
 for (const who of [0,1]) {
@@ -463,6 +475,49 @@ for (const [id, report] of [[50462851,'biochemical.marchCapacity']]) {
     stats[id].labels[lang] = [label,...(stats[id].labels[lang]||[]).filter(word=>word!==label)];
   }
 }
+// Localized Hub search aliases, not assertions about the exact in-game report text.
+const missingTitanLanguages = ['ru','es','vi','ar','zh','hr','it','pt'];
+for (const lang of missingTitanLanguages) {
+  const w = titanStatWords(lang);
+  const ed = uiTable('edWords',titan.edWords,lang);
+  if (!w?.male || !w.hp || !w.attack || !ed?.[16] || !ed?.[17]) throw Error('Missing Titan UI terms: '+lang);
+  labels(50462864,{[lang]:w.male+' · '+w.hp});
+  labels(50462865,{[lang]:w.male+' · '+w.attack});
+  labels(50462867,{[lang]:ed[17]});
+  labels(50462868,{[lang]:ed[16]});
+}
+function primaryLabel(id,lang,label) {
+  if (!label?.trim()) throw Error('Missing label '+id+' / '+lang);
+  stats[id].labels[lang] = [label,...(stats[id].labels[lang]||[]).filter(v=>v!==label)];
+}
+primaryLabel(50462864,'ru','Здоровье Источника духа');
+primaryLabel(50462865,'ru','Атака Источника духа');
+// Retain existing aliases; additional exact strings from the checked game versions.
+for (const [id,ms] of [[50462864,'Nyawa Dewa meningkat'],[50462865,'Serangan Dewa meningkat'],
+  [50462867,'Nyawa Ratu meningkat'],[50462868,'Serangan Ratu meningkat']]) labels(id,{ms});
+primaryLabel(50397350,'en','Biochemical Hospital Wounded Ratio');
+primaryLabel(50397350,'ms','Kadar Kecederaan Hospital Biokimia');
+// Qualify ambiguous wound-ratio names with the existing localized character name.
+// Never force a generic report label to resolve to a different stat.
+for (const lang of locales) {
+  if (lang==='en'||lang==='ms') continue;
+  const u = bioLocales[lang];
+  if (!u?.lucy || !u.wounded) throw Error('Missing treatment UI terms: '+lang);
+  const label = u.lucy+' · '+u.wounded;
+  if (lang==='ru') labels(50397350,{ru:label});
+  else primaryLabel(50397350,lang,label);
+}
+// Treatment levels store cumulative values in tenths of a percentage point.
+// Only index the requested ID, not every unrelated effect on the same row.
+const lucyHealth = bio.pets[201326762].health;
+const treatmentNames = byLanguage(lang => {
+  const u = bioLocales[lang];
+  if (!u?.lucy || !u.health) throw Error('Missing treatment title: '+lang);
+  return u.lucy+' · '+u.health;
+});
+add('biolab', adapter([201326762,'health',null]), treatmentNames,
+  lucyHealth.map(([stage,,effects]) => [['level',stage],pairs(effects).filter(([id])=>id===50397350)]));
+
 const lookup = {plane:Object.fromEntries(meta.eq.map(([id])=>[id,planeTitles(id)])),
   technology:Object.fromEntries(technologyNames),
   technologyLabels:Object.fromEntries(['academy','garage','building','allianceThreshold'].map(key => [key,
