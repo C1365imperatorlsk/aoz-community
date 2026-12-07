@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — テスト版</string>
+<string name="heading">Hub Assistant · 0.7 — テスト版</string>
 <string name="description">アシスタントを起動してゲームに戻ります。オフラインで動作します。</string>
 <string name="grant">他のアプリの上に表示を許可</string>
 <string name="start">フローティングアシスタントを開始</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">無効なバックアップ、または容量上限に達しました。</string>
 <string name="window_height">ボタンのサイズ (%)</string>
 <string name="window_width">ボタンのサイズ (%)</string>
+<string name="launch_subtitle">ゲームアシスタント</string>
+<string name="launch_ready">起動準備完了</string>
+<string name="launch_about">アプリについて</string>
+<string name="launch_notifications">通知</string>
+<string name="launch_notifications_on">通知は有効</string>
+<string name="launch_notifications_off">通知は無効</string>
+<string name="launch_language">アプリ言語</string>
 </resources>

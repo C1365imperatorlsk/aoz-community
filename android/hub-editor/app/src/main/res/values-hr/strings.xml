@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Testna verzija</string>
+<string name="heading">Hub Assistant · 0.7 — Testna verzija</string>
 <string name="description">Pokreni pomoćnika i vrati se u igru. Radi izvan mreže.</string>
 <string name="grant">Dopusti prikaz preko drugih aplikacija</string>
 <string name="start">Pokreni plutajućeg pomoćnika</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Neispravna kopija ili dosegnuto ograničenje pohrane.</string>
 <string name="window_height">Veličina gumba (%)</string>
 <string name="window_width">Veličina gumba (%)</string>
+<string name="launch_subtitle">Pomoćnik za igre</string>
+<string name="launch_ready">Spremno za pokretanje</string>
+<string name="launch_about">O aplikaciji</string>
+<string name="launch_notifications">Obavijesti</string>
+<string name="launch_notifications_on">Obavijesti uključene</string>
+<string name="launch_notifications_off">Obavijesti isključene</string>
+<string name="launch_language">Jezik aplikacije</string>
 </resources>

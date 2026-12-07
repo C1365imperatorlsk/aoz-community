@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Test sürümü</string>
+<string name="heading">Hub Assistant · 0.7 — Test sürümü</string>
 <string name="description">Asistanı başlatıp oyuna dönün. Çevrimdışı çalışır.</string>
 <string name="grant">Diğer uygulamalar üzerinde göstermeye izin ver</string>
 <string name="start">Yüzen asistanı başlat</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Geçersiz yedek veya depolama sınırı aşıldı.</string>
 <string name="window_height">Düğme boyutu (%)</string>
 <string name="window_width">Düğme boyutu (%)</string>
+<string name="launch_subtitle">Oyun yardımcısı</string>
+<string name="launch_ready">Başlatmaya hazır</string>
+<string name="launch_about">Hakkında</string>
+<string name="launch_notifications">Bildirimler</string>
+<string name="launch_notifications_on">Bildirimler açık</string>
+<string name="launch_notifications_off">Bildirimler kapalı</string>
+<string name="launch_language">Uygulama dili</string>
 </resources>

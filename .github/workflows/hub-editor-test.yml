@@ -42,9 +42,10 @@ jobs:
       - name: Test native pinch geometry
         run: |
           mkdir -p "$RUNNER_TEMP/pinch-test"
-          javac -d "$RUNNER_TEMP/pinch-test" app/src/main/java/com/communityhub/editor/PinchGeometry.java scripts/PinchGeometryTest.java
+          javac -d "$RUNNER_TEMP/pinch-test" app/src/main/java/com/communityhub/editor/PinchGeometry.java app/src/main/java/com/communityhub/editor/FitGeometry.java scripts/PinchGeometryTest.java scripts/FitGeometryTest.java
           java -cp "$RUNNER_TEMP/pinch-test" com.communityhub.editor.PinchGeometryTest
-      - run: node --check app/src/main/assets/shell.js && node --check app/src/main/assets/assistant.js && node --check app/src/main/assets/assistant-tools.js
+          java -cp "$RUNNER_TEMP/pinch-test" com.communityhub.editor.FitGeometryTest
+      - run: node --check app/src/main/assets/shell.js && node --check app/src/main/assets/assistant.js && node --check app/src/main/assets/assistant-tools.js && node --check app/src/main/assets/fit.js
       - run: node scripts/calculators.test.cjs
       - run: gradle :app:assembleDebug --no-daemon
       - run: node app/build/generated/editorUpstreamTests/tests/message-editor-core.test.js
@@ -55,14 +56,15 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/smoke.cjs
           NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/assistant-smoke.cjs
           NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/full-package-smoke.cjs
+          NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/fit-smoke.cjs
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" Hub-Assistant-0.6-ci-test.apk
+          cp "$APK" Hub-Assistant-0.7-ci-test.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Hub-Assistant-0.6-ci-test
-          path: android/hub-editor/Hub-Assistant-0.6-ci-test.apk
+          name: Hub-Assistant-0.7-ci-test
+          path: android/hub-editor/Hub-Assistant-0.7-ci-test.apk
           if-no-files-found: error
       - name: Export Android signature utility for private signing
         run: |

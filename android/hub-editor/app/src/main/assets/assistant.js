@@ -44,7 +44,7 @@ function go(next){HubAssistantTools.leave();clearTimeout(searchDebounce);screen=
  if(next==='language')languagePicker();
 }
 function home(more=false){
- const heading=el('div','haHeading');const mark=el('div','haMark');mark.append(ico('home'));const labels=el('div','');labels.append(el('strong','','HUB ASSISTANT'),el('div','haSub',strings.home));heading.append(mark,labels);const current=HubAssistantLocales.registry.find(r=>r[0]===lang());const language=button('',()=>go('language'),'haLanguage');language.append(flag(lang()),el('span','haLanguageName',current?.[2]||'English'));language.id='haLanguage';language.setAttribute('aria-label',HubAssistantLocales.t(lang(),'Choose language'));heading.append(language);if(!more)page.append(heading);
+ const heading=el('div','haHeading');const mark=el('div','haMark');mark.append(brandMark());const labels=el('div','');labels.append(el('strong','','HUB ASSISTANT'),el('div','haSub',strings.home));heading.append(mark,labels);const current=HubAssistantLocales.registry.find(r=>r[0]===lang());const language=button('',()=>go('language'),'haLanguage');language.append(flag(lang()),el('span','haLanguageName',current?.[2]||'English'));language.id='haLanguage';language.setAttribute('aria-label',HubAssistantLocales.t(lang(),'Choose language'));heading.append(language);if(!more)page.append(heading);
  const grid=el('div','haGrid');const defs=[
  ['translator',L('Перевод сообщений','Translate messages'),'#65b9ff',true],
  ['editor',L('Цвета и оформление','Colors and styles'),'#ba9aff',false],
@@ -58,6 +58,7 @@ function home(more=false){
  if(!more){const next=button(HubAssistantLocales.t(lang(),'More'),()=>go('more'),'haMoreTools','chevron');next.id='haMoreTools';page.append(next);
  const foot=el('div','haPrivacy');foot.append(ico('shield'),el('span','',strings.local));page.append(foot);}
 }
+function brandMark(){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 80 80');svg.setAttribute('aria-hidden','true');svg.innerHTML='<rect x="5" y="5" width="70" height="70" rx="21" fill="#1b3650" stroke="#72b9ef" stroke-width="1.5"/><path d="M22 24V56M58 24V56M22 40H58" stroke="#9bd8ff" stroke-width="8" stroke-linecap="round"/><circle cx="64" cy="15" r="4" fill="#64d5a6"/>';return svg;}
 function flag(code){const f=el('span','haFlag',HubAssistantLocales.flags[code]);f.setAttribute('aria-hidden','true');return f;}
 function languagePicker(){
  const list=el('div','haLangList');

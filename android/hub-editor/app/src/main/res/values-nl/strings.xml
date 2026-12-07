@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Testversie</string>
+<string name="heading">Hub Assistant · 0.7 — Testversie</string>
 <string name="description">Start de assistent en keer terug naar het spel. Werkt offline.</string>
 <string name="grant">Weergave over andere apps toestaan</string>
 <string name="start">Zwevende assistent starten</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Ongeldige back-up of opslaglimiet bereikt.</string>
 <string name="window_height">Knopgrootte (%)</string>
 <string name="window_width">Knopgrootte (%)</string>
+<string name="launch_subtitle">Spelassistent</string>
+<string name="launch_ready">Klaar om te starten</string>
+<string name="launch_about">Over de app</string>
+<string name="launch_notifications">Meldingen</string>
+<string name="launch_notifications_on">Meldingen ingeschakeld</string>
+<string name="launch_notifications_off">Meldingen uitgeschakeld</string>
+<string name="launch_language">App-taal</string>
 </resources>

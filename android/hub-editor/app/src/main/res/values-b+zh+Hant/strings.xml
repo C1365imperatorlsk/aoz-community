@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — 測試版本</string>
+<string name="heading">Hub Assistant · 0.7 — 測試版本</string>
 <string name="description">啟動助手後返回遊戲。可離線使用。</string>
 <string name="grant">允許顯示在其他應用程式上層</string>
 <string name="start">啟動浮動助手</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">備份無效或已達儲存上限。</string>
 <string name="window_height">按鈕大小 (%)</string>
 <string name="window_width">按鈕大小 (%)</string>
+<string name="launch_subtitle">遊戲助手</string>
+<string name="launch_ready">準備就緒</string>
+<string name="launch_about">關於應用程式</string>
+<string name="launch_notifications">通知</string>
+<string name="launch_notifications_on">通知已啟用</string>
+<string name="launch_notifications_off">通知已停用</string>
+<string name="launch_language">應用程式語言</string>
 </resources>

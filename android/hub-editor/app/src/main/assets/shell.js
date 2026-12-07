@@ -7,6 +7,7 @@ const supported=HubAssistantLocales.codes;
 const browserLanguage=(navigator.language||'en').toLowerCase();
 const base=browserLanguage.startsWith('zh')?(/hans|cn|sg|my/.test(browserLanguage)?'zh-hans':'zh'):browserLanguage.split('-')[0].replace(/^in$/,'id');
 let chosen='';try{chosen=localStorage.getItem('assistantLanguage')||'';}catch{}
+try{const native=window.HubAndroid.getLanguage();if(supported.includes(native)){chosen=native;localStorage.setItem('assistantLanguage',native);}}catch{}
 const lang=()=>supported.includes(chosen)?chosen:(supported.includes(base)?base:'en');
 globalThis.aozSurfacePreview=HubEditorExtraLocales[lang()];
 try{window.HubAndroid.setLanguage(lang());}catch{}

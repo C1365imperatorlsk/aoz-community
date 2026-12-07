@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — เวอร์ชันทดสอบ</string>
+<string name="heading">Hub Assistant · 0.7 — เวอร์ชันทดสอบ</string>
 <string name="description">เริ่มผู้ช่วยแล้วกลับไปที่เกม ใช้งานออฟไลน์ได้</string>
 <string name="grant">อนุญาตให้แสดงทับแอปอื่น</string>
 <string name="start">เปิดผู้ช่วยแบบลอย</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">ข้อมูลสำรองไม่ถูกต้องหรือพื้นที่จัดเก็บถึงขีดจำกัด</string>
 <string name="window_height">ขนาดปุ่ม (%)</string>
 <string name="window_width">ขนาดปุ่ม (%)</string>
+<string name="launch_subtitle">ผู้ช่วยเกม</string>
+<string name="launch_ready">พร้อมเริ่มใช้งาน</string>
+<string name="launch_about">เกี่ยวกับแอป</string>
+<string name="launch_notifications">การแจ้งเตือน</string>
+<string name="launch_notifications_on">เปิดการแจ้งเตือนแล้ว</string>
+<string name="launch_notifications_off">ปิดการแจ้งเตือนแล้ว</string>
+<string name="launch_language">ภาษาของแอป</string>
 </resources>

@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Wersja testowa</string>
+<string name="heading">Hub Assistant · 0.7 — Wersja testowa</string>
 <string name="description">Uruchom asystenta i wróć do gry. Działa offline.</string>
 <string name="grant">Zezwól na wyświetlanie nad innymi aplikacjami</string>
 <string name="start">Uruchom pływającego asystenta</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Nieprawidłowa kopia lub osiągnięto limit pamięci.</string>
 <string name="window_height">Rozmiar przycisku (%)</string>
 <string name="window_width">Rozmiar przycisku (%)</string>
+<string name="launch_subtitle">Asystent gry</string>
+<string name="launch_ready">Gotowy do uruchomienia</string>
+<string name="launch_about">O aplikacji</string>
+<string name="launch_notifications">Powiadomienia</string>
+<string name="launch_notifications_on">Powiadomienia włączone</string>
+<string name="launch_notifications_off">Powiadomienia wyłączone</string>
+<string name="launch_language">Język aplikacji</string>
 </resources>

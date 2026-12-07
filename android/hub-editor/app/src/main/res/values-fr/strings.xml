@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Version de test</string>
+<string name="heading">Hub Assistant · 0.7 — Version de test</string>
 <string name="description">Démarrez l’assistant puis retournez au jeu. Fonctionne hors ligne.</string>
 <string name="grant">Autoriser l’affichage sur les autres applications</string>
 <string name="start">Démarrer l’assistant flottant</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Sauvegarde invalide ou limite de stockage atteinte.</string>
 <string name="window_height">Taille du bouton (%)</string>
 <string name="window_width">Taille du bouton (%)</string>
+<string name="launch_subtitle">Assistant de jeu</string>
+<string name="launch_ready">Prêt à démarrer</string>
+<string name="launch_about">À propos</string>
+<string name="launch_notifications">Notifications</string>
+<string name="launch_notifications_on">Notifications activées</string>
+<string name="launch_notifications_off">Notifications désactivées</string>
+<string name="launch_language">Langue de l’application</string>
 </resources>

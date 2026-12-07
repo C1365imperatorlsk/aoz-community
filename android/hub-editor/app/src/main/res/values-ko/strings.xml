@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — 테스트 버전</string>
+<string name="heading">Hub Assistant · 0.7 — 테스트 버전</string>
 <string name="description">도우미를 시작하고 게임으로 돌아가세요. 오프라인으로 작동합니다.</string>
 <string name="grant">다른 앱 위에 표시 허용</string>
 <string name="start">플로팅 도우미 시작</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">잘못된 백업이거나 저장 한도에 도달했습니다.</string>
 <string name="window_height">버튼 크기 (%)</string>
 <string name="window_width">버튼 크기 (%)</string>
+<string name="launch_subtitle">게임 도우미</string>
+<string name="launch_ready">실행 준비 완료</string>
+<string name="launch_about">앱 정보</string>
+<string name="launch_notifications">알림</string>
+<string name="launch_notifications_on">알림 켜짐</string>
+<string name="launch_notifications_off">알림 꺼짐</string>
+<string name="launch_language">앱 언어</string>
 </resources>

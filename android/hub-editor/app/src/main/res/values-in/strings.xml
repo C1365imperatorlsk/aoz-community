@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Versi uji</string>
+<string name="heading">Hub Assistant · 0.7 — Versi uji</string>
 <string name="description">Mulai asisten lalu kembali ke game. Berfungsi offline.</string>
 <string name="grant">Izinkan tampil di atas aplikasi lain</string>
 <string name="start">Mulai asisten mengambang</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Cadangan tidak valid atau batas penyimpanan tercapai.</string>
 <string name="window_height">Ukuran tombol (%)</string>
 <string name="window_width">Ukuran tombol (%)</string>
+<string name="launch_subtitle">Asisten game</string>
+<string name="launch_ready">Siap diluncurkan</string>
+<string name="launch_about">Tentang aplikasi</string>
+<string name="launch_notifications">Notifikasi</string>
+<string name="launch_notifications_on">Notifikasi aktif</string>
+<string name="launch_notifications_off">Notifikasi nonaktif</string>
+<string name="launch_language">Bahasa aplikasi</string>
 </resources>

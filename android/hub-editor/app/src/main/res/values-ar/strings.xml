@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — نسخة تجريبية</string>
+<string name="heading">Hub Assistant · 0.7 — نسخة تجريبية</string>
 <string name="description">شغّل المساعد ثم عد إلى اللعبة. يعمل دون اتصال.</string>
 <string name="grant">السماح بالظهور فوق التطبيقات الأخرى</string>
 <string name="start">تشغيل المساعد العائم</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">نسخة غير صالحة أو تم بلوغ حد التخزين.</string>
 <string name="window_height">حجم الزر (%)</string>
 <string name="window_width">حجم الزر (%)</string>
+<string name="launch_subtitle">مساعد الألعاب</string>
+<string name="launch_ready">جاهز للتشغيل</string>
+<string name="launch_about">حول التطبيق</string>
+<string name="launch_notifications">الإشعارات</string>
+<string name="launch_notifications_on">الإشعارات مفعلة</string>
+<string name="launch_notifications_off">الإشعارات معطلة</string>
+<string name="launch_language">لغة التطبيق</string>
 </resources>

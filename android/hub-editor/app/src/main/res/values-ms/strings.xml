@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Versi ujian</string>
+<string name="heading">Hub Assistant · 0.7 — Versi ujian</string>
 <string name="description">Mulakan pembantu dan kembali ke permainan. Berfungsi di luar talian.</string>
 <string name="grant">Benarkan paparan di atas aplikasi lain</string>
 <string name="start">Mulakan pembantu terapung</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Sandaran tidak sah atau had storan dicapai.</string>
 <string name="window_height">Saiz butang (%)</string>
 <string name="window_width">Saiz butang (%)</string>
+<string name="launch_subtitle">Pembantu permainan</string>
+<string name="launch_ready">Sedia untuk dilancarkan</string>
+<string name="launch_about">Perihal aplikasi</string>
+<string name="launch_notifications">Pemberitahuan</string>
+<string name="launch_notifications_on">Pemberitahuan dihidupkan</string>
+<string name="launch_notifications_off">Pemberitahuan dimatikan</string>
+<string name="launch_language">Bahasa aplikasi</string>
 </resources>

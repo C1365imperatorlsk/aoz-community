@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Тестовая версия</string>
+<string name="heading">Hub Assistant · 0.7 — Тестовая версия</string>
 <string name="description">Запусти помощник и вернись в игру. Работает без интернета.</string>
 <string name="grant">Разрешить отображение поверх приложений</string>
 <string name="start">Запустить помощник</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Неверный файл или достигнут лимит хранилища.</string>
 <string name="window_height">Размер кнопки (%)</string>
 <string name="window_width">Размер кнопки (%)</string>
+<string name="launch_subtitle">Игровой помощник</string>
+<string name="launch_ready">Помощник готов к запуску</string>
+<string name="launch_about">О приложении</string>
+<string name="launch_notifications">Уведомления</string>
+<string name="launch_notifications_on">Уведомления включены</string>
+<string name="launch_notifications_off">Уведомления отключены</string>
+<string name="launch_language">Язык приложения</string>
 </resources>

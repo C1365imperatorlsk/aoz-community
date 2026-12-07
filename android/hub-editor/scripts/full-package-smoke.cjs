@@ -25,7 +25,7 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  let timers=[],seq=0;
  window.HubAndroid={setLanguage:()=>{},copy:s=>true,listEntries:()=>JSON.stringify({rows:[],total:0,more:false}),folders:()=> '[]',listTimers:()=>JSON.stringify(timers),exactTimers:()=>false,timerNotifications:()=>false,openTimerSettings:()=>{},createTimer:(title,duration,warn,sound,vibration,doneText,warningText)=>{const now=Date.now();timers.push({id:String(++seq),title,start:now,end:now+duration,duration,warn,sound,vibration,done:false,doneText,warningText});return 'ok';},restartTimer:id=>{const t=timers.find(x=>x.id===id);t.start=Date.now();t.end=t.start+t.duration;return 'ok';},removeTimer:id=>{timers=timers.filter(x=>x.id!==id);return 'ok';},copyCalculation:s=>{window.lastCopied=s;return 'ok';}};
  },{code});
- await p.goto('http://127.0.0.1:'+server.address().port);
+ await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>document.body.dataset.fitMode==='large');
  assert.equal(await p.locator('html').getAttribute('dir'),code==='ar'?'rtl':'ltr');
  assert.equal(await p.locator('.haTile:visible').count(),6);
  assert.equal(await p.locator('.haTile .haSoon').count(),1);
@@ -36,19 +36,19 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.locator('#haLanguage').click();assert.equal(await p.locator('.haLangList button').count(),20);
  for(const c of D.codes)assert.equal(await p.locator('.haLangList [data-language="'+c+'"] .haFlag').textContent(),D.flags[c]);
  await p.locator('.haLangList [data-language="'+code+'"]').click();
- await p.setViewportSize({width:285,height:370});
+ await p.setViewportSize({width:285,height:370});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium');
  assert.equal(await p.locator('.haTile:visible').count(),4);assert.equal(await p.locator('#haMoreTools').isVisible(),true);
  await p.locator('#haMoreTools').click();assert.equal(await p.locator('.haTile:visible').count(),2);
  assert.equal(await p.locator('[data-tool="calc"]').isVisible(),true);assert.equal(await p.locator('[data-tool="translator"]').isVisible(),true);
  await p.locator('#assistantNav button').click();
- await p.setViewportSize({width:270,height:285});
+ await p.setViewportSize({width:270,height:285});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium');
  assert.equal(await p.locator('.haTile:visible').count(),4);
  assert.ok(await p.evaluate(()=>document.querySelector('#haMoreTools').getBoundingClientRect().bottom<=innerHeight+1),'medium menu must fit');
- await p.setViewportSize({width:250,height:235});
+ await p.setViewportSize({width:250,height:235});await p.waitForFunction(()=>document.body.dataset.fitMode==='list');
  assert.equal(await p.locator('.haTile:visible').count(),6);assert.equal(await p.locator('#haMoreTools').isVisible(),false);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.locator('[data-tool="calc"]').click();await p.locator('#assistantNav button').click();
- await p.setViewportSize({width:350,height:400});assert.equal(await p.locator('.haTile:visible').count(),6);
+ await p.setViewportSize({width:350,height:400});await p.waitForFunction(()=>document.body.dataset.fitMode==='large');assert.equal(await p.locator('.haTile:visible').count(),6);
  
  await p.locator('[data-tool="timers"]').click();
  assert.equal(await p.locator('.haNotice').count(),2);

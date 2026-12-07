@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.6 — Versione di prova</string>
+<string name="heading">Hub Assistant · 0.7 — Versione di prova</string>
 <string name="description">Avvia l’assistente e torna al gioco. Funziona offline.</string>
 <string name="grant">Consenti visualizzazione sopra altre app</string>
 <string name="start">Avvia assistente flottante</string>
@@ -28,4 +28,11 @@
 <string name="backup_error">Backup non valido o limite di memoria raggiunto.</string>
 <string name="window_height">Dimensione pulsante (%)</string>
 <string name="window_width">Dimensione pulsante (%)</string>
+<string name="launch_subtitle">Assistente di gioco</string>
+<string name="launch_ready">Pronto per l\'avvio</string>
+<string name="launch_about">Informazioni</string>
+<string name="launch_notifications">Notifiche</string>
+<string name="launch_notifications_on">Notifiche attive</string>
+<string name="launch_notifications_off">Notifiche disattivate</string>
+<string name="launch_language">Lingua dell’app</string>
 </resources>
