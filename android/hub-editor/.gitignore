@@ -3,3 +3,6 @@
 local.properties
 *.jks
 *.keystore
+
+/vendor/hub-assistant-translator.aar
+/vendor/translator-classes.jar

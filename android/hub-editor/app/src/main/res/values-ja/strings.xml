@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — テスト版</string>
+<string name="heading">Hub Assistant · 0.8 — テスト版</string>
 <string name="description">アシスタントを起動してゲームに戻ります。オフラインで動作します。</string>
 <string name="grant">他のアプリの上に表示を許可</string>
 <string name="start">フローティングアシスタントを開始</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">通知は有効</string>
 <string name="launch_notifications_off">通知は無効</string>
 <string name="launch_language">アプリ言語</string>
+<string name="translator_unavailable">この端末では翻訳機能を利用できません</string>
 </resources>

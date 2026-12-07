@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.communityhub.editor'
     compileSdk 36
-    defaultConfig { applicationId 'com.communityhub.editor.android'; minSdk 26; targetSdk 36; versionCode 7; versionName '0.7-test' }
+    defaultConfig { applicationId 'com.communityhub.editor.android'; minSdk 29; targetSdk 36; versionCode 8; versionName '0.8-test' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     sourceSets { main.assets.srcDir layout.buildDirectory.dir('generated/editorAssets') }
 }
@@ -13,3 +13,5 @@ tasks.register('prepareEditor', Exec) {
     inputs.file rootProject.file('scripts/prepare_editor.py')
 }
 tasks.named('preBuild').configure { dependsOn 'prepareEditor' }
+
+dependencies { implementation files(rootProject.file('vendor/hub-assistant-translator.aar')); implementation 'com.google.mlkit:language-id:17.0.6' }

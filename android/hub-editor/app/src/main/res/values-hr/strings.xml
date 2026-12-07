@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Testna verzija</string>
+<string name="heading">Hub Assistant · 0.8 — Testna verzija</string>
 <string name="description">Pokreni pomoćnika i vrati se u igru. Radi izvan mreže.</string>
 <string name="grant">Dopusti prikaz preko drugih aplikacija</string>
 <string name="start">Pokreni plutajućeg pomoćnika</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Obavijesti uključene</string>
 <string name="launch_notifications_off">Obavijesti isključene</string>
 <string name="launch_language">Jezik aplikacije</string>
+<string name="translator_unavailable">Prevoditelj nije dostupan na ovom uređaju</string>
 </resources>

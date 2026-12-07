@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Versi uji</string>
+<string name="heading">Hub Assistant · 0.8 — Versi uji</string>
 <string name="description">Mulai asisten lalu kembali ke game. Berfungsi offline.</string>
 <string name="grant">Izinkan tampil di atas aplikasi lain</string>
 <string name="start">Mulai asisten mengambang</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Notifikasi aktif</string>
 <string name="launch_notifications_off">Notifikasi nonaktif</string>
 <string name="launch_language">Bahasa aplikasi</string>
+<string name="translator_unavailable">Penerjemah tidak tersedia di perangkat ini</string>
 </resources>

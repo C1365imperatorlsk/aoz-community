@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Testversie</string>
+<string name="heading">Hub Assistant · 0.8 — Testversie</string>
 <string name="description">Start de assistent en keer terug naar het spel. Werkt offline.</string>
 <string name="grant">Weergave over andere apps toestaan</string>
 <string name="start">Zwevende assistent starten</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Meldingen ingeschakeld</string>
 <string name="launch_notifications_off">Meldingen uitgeschakeld</string>
 <string name="launch_language">App-taal</string>
+<string name="translator_unavailable">Vertaler niet beschikbaar op dit apparaat</string>
 </resources>

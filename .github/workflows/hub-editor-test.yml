@@ -47,6 +47,12 @@ jobs:
           java -cp "$RUNNER_TEMP/pinch-test" com.communityhub.editor.FitGeometryTest
       - run: node --check app/src/main/assets/shell.js && node --check app/src/main/assets/assistant.js && node --check app/src/main/assets/assistant-tools.js && node --check app/src/main/assets/fit.js
       - run: node scripts/calculators.test.cjs
+      - name: Verify and test attached translator library
+        run: |
+          python3 scripts/prepare_translator.py
+          mkdir -p "$RUNNER_TEMP/translator-test"
+          javac -encoding UTF-8 -cp vendor/translator-classes.jar -d "$RUNNER_TEMP/translator-test" scripts/TranslatorCoreTest.java
+          java -cp "$RUNNER_TEMP/translator-test:vendor/translator-classes.jar" app.communityhub.translator.TranslatorCoreTest
       - run: gradle :app:assembleDebug --no-daemon
       - run: node app/build/generated/editorUpstreamTests/tests/message-editor-core.test.js
       - name: Compact editor browser smoke tests
@@ -60,11 +66,15 @@ jobs:
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" Hub-Assistant-0.7-ci-test.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/hub-permissions.txt"
+          if grep -q "android.permission.INTERNET" "$RUNNER_TEMP/hub-permissions.txt"; then echo "Unexpected internet permission"; exit 1; fi
+          python3 -c "import zipfile; z=zipfile.ZipFile('$APK'); assert 'lib/arm64-v8a/libhub_tencent.so' in z.namelist(); assert 'assets/hub-translator/strings.psv' in z.namelist(); assert not any(x.endswith('.gguf') for x in z.namelist()); print('APK translator ABI, offline permissions and external model verified')"
+          cp "$APK" Hub-Assistant-0.8-ci-test.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Hub-Assistant-0.7-ci-test
-          path: android/hub-editor/Hub-Assistant-0.7-ci-test.apk
+          name: Hub-Assistant-0.8-ci-test
+          path: android/hub-editor/Hub-Assistant-0.8-ci-test.apk
           if-no-files-found: error
       - name: Export Android signature utility for private signing
         run: |

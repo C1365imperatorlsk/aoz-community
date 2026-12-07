@@ -1,0 +1,6 @@
+<resources>
+<style name="HubTheme" parent="android:style/Theme.Material.NoActionBar">
+<item name="android:windowBackground">#101D2E</item><item name="android:colorBackground">#101D2E</item><item name="android:colorBackgroundFloating">#101D2E</item><item name="android:colorAccent">#8BC9F7</item><item name="android:colorControlNormal">#B6CCDF</item><item name="android:colorControlActivated">#8BC9F7</item><item name="android:textColorPrimary">#EAF3FB</item><item name="android:textColorSecondary">#A9BFD1</item><item name="android:statusBarColor">#101D2E</item><item name="android:navigationBarColor">#101D2E</item><item name="android:alertDialogTheme">@style/HubDialog</item><item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item>
+</style>
+<style name="HubDialog" parent="android:style/Theme.Material.Dialog.Alert"><item name="android:colorBackground">#101D2E</item><item name="android:colorBackgroundFloating">#101D2E</item><item name="android:windowBackground">@drawable/hub_dialog_background</item><item name="android:colorAccent">#8BC9F7</item><item name="android:textColorPrimary">#EAF3FB</item><item name="android:textColorSecondary">#A9BFD1</item></style>
+</resources>

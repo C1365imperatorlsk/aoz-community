@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Testversion</string>
+<string name="heading">Hub Assistant · 0.8 — Testversion</string>
 <string name="description">Starte den Assistenten und kehre ins Spiel zurück. Funktioniert offline.</string>
 <string name="grant">Anzeige über anderen Apps erlauben</string>
 <string name="start">Schwebenden Assistenten starten</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Benachrichtigungen aktiviert</string>
 <string name="launch_notifications_off">Benachrichtigungen deaktiviert</string>
 <string name="launch_language">App-Sprache</string>
+<string name="translator_unavailable">Übersetzer auf diesem Gerät nicht verfügbar</string>
 </resources>

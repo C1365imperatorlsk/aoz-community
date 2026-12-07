@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — نسخة تجريبية</string>
+<string name="heading">Hub Assistant · 0.8 — نسخة تجريبية</string>
 <string name="description">شغّل المساعد ثم عد إلى اللعبة. يعمل دون اتصال.</string>
 <string name="grant">السماح بالظهور فوق التطبيقات الأخرى</string>
 <string name="start">تشغيل المساعد العائم</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">الإشعارات مفعلة</string>
 <string name="launch_notifications_off">الإشعارات معطلة</string>
 <string name="launch_language">لغة التطبيق</string>
+<string name="translator_unavailable">المترجم غير متاح على هذا الجهاز</string>
 </resources>

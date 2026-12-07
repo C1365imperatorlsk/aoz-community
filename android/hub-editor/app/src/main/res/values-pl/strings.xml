@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Wersja testowa</string>
+<string name="heading">Hub Assistant · 0.8 — Wersja testowa</string>
 <string name="description">Uruchom asystenta i wróć do gry. Działa offline.</string>
 <string name="grant">Zezwól na wyświetlanie nad innymi aplikacjami</string>
 <string name="start">Uruchom pływającego asystenta</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Powiadomienia włączone</string>
 <string name="launch_notifications_off">Powiadomienia wyłączone</string>
 <string name="launch_language">Język aplikacji</string>
+<string name="translator_unavailable">Tłumacz niedostępny na tym urządzeniu</string>
 </resources>

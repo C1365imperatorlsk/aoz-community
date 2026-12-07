@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — 테스트 버전</string>
+<string name="heading">Hub Assistant · 0.8 — 테스트 버전</string>
 <string name="description">도우미를 시작하고 게임으로 돌아가세요. 오프라인으로 작동합니다.</string>
 <string name="grant">다른 앱 위에 표시 허용</string>
 <string name="start">플로팅 도우미 시작</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">알림 켜짐</string>
 <string name="launch_notifications_off">알림 꺼짐</string>
 <string name="launch_language">앱 언어</string>
+<string name="translator_unavailable">이 기기에서는 번역기를 사용할 수 없습니다</string>
 </resources>

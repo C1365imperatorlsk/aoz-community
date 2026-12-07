@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Versi ujian</string>
+<string name="heading">Hub Assistant · 0.8 — Versi ujian</string>
 <string name="description">Mulakan pembantu dan kembali ke permainan. Berfungsi di luar talian.</string>
 <string name="grant">Benarkan paparan di atas aplikasi lain</string>
 <string name="start">Mulakan pembantu terapung</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Pemberitahuan dihidupkan</string>
 <string name="launch_notifications_off">Pemberitahuan dimatikan</string>
 <string name="launch_language">Bahasa aplikasi</string>
+<string name="translator_unavailable">Penterjemah tidak tersedia pada peranti ini</string>
 </resources>

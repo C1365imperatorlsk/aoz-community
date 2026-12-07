@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — 測試版本</string>
+<string name="heading">Hub Assistant · 0.8 — 測試版本</string>
 <string name="description">啟動助手後返回遊戲。可離線使用。</string>
 <string name="grant">允許顯示在其他應用程式上層</string>
 <string name="start">啟動浮動助手</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">通知已啟用</string>
 <string name="launch_notifications_off">通知已停用</string>
 <string name="launch_language">應用程式語言</string>
+<string name="translator_unavailable">此裝置不支援翻譯工具</string>
 </resources>

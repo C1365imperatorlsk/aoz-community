@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — เวอร์ชันทดสอบ</string>
+<string name="heading">Hub Assistant · 0.8 — เวอร์ชันทดสอบ</string>
 <string name="description">เริ่มผู้ช่วยแล้วกลับไปที่เกม ใช้งานออฟไลน์ได้</string>
 <string name="grant">อนุญาตให้แสดงทับแอปอื่น</string>
 <string name="start">เปิดผู้ช่วยแบบลอย</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">เปิดการแจ้งเตือนแล้ว</string>
 <string name="launch_notifications_off">ปิดการแจ้งเตือนแล้ว</string>
 <string name="launch_language">ภาษาของแอป</string>
+<string name="translator_unavailable">อุปกรณ์นี้ไม่รองรับตัวแปล</string>
 </resources>

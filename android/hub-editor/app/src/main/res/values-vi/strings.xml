@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Phiên bản thử nghiệm</string>
+<string name="heading">Hub Assistant · 0.8 — Phiên bản thử nghiệm</string>
 <string name="description">Bật trợ lý rồi quay lại trò chơi. Hoạt động ngoại tuyến.</string>
 <string name="grant">Cho phép hiển thị trên ứng dụng khác</string>
 <string name="start">Bật trợ lý nổi</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Đã bật thông báo</string>
 <string name="launch_notifications_off">Đã tắt thông báo</string>
 <string name="launch_language">Ngôn ngữ ứng dụng</string>
+<string name="translator_unavailable">Trình dịch không khả dụng trên thiết bị này</string>
 </resources>

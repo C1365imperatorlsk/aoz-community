@@ -21,9 +21,9 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.locator('.haForm textarea').blur();await p.waitForFunction(()=>reports.at(-1).editing===false);checks++;
  await p.locator('#assistantNav button').click();await p.waitForFunction(h=>reports.at(-1).height>=h,home.height-3);checks++;
  await p.setViewportSize({width:285,height:370});await p.evaluate(()=>hubFitConfigure(285,370,2));await p.waitForFunction(()=>reports.at(-1).generation===2);
- assert.equal(await p.locator('body').getAttribute('data-fit-mode'),'medium');assert.equal(await p.locator('.haTile:visible').count(),4);
+ assert.equal(await p.locator('body').getAttribute('data-fit-mode'),'medium');assert.equal(await p.locator('.haTile:visible').count(),6);
  const medium=await p.evaluate(()=>reports.at(-1));await p.setViewportSize({width:285,height:Math.min(370,medium.height)});await p.waitForTimeout(80);assert.equal(await p.locator('body').getAttribute('data-fit-mode'),'medium');checks++;
- await p.locator('#haMoreTools').click();await p.waitForFunction(()=>reports.at(-1).height<300);assert.equal(await p.locator('.haTile:visible').count(),2);checks++;
+ assert.equal(await p.locator('#haMoreTools').count(),0);await p.locator('[data-tool="note"]').scrollIntoViewIfNeeded();await p.locator('[data-tool="note"]').click();await p.waitForFunction(h=>reports.at(-1).height<h,medium.height);checks++;
  await p.locator('#assistantNav button').click();await p.setViewportSize({width:250,height:235});await p.evaluate(()=>hubFitConfigure(250,235,3));await p.waitForFunction(()=>reports.at(-1).generation===3);
  assert.equal(await p.locator('body').getAttribute('data-fit-mode'),'list');assert.equal(await p.locator('.haTile:visible').count(),6);checks++;
  await p.locator('[data-tool="editor"]').click();await p.waitForFunction(()=>!document.getElementById('quick').hidden);assert.ok(await p.evaluate(()=>document.querySelector('main').getBoundingClientRect().height>=document.querySelector('#hubEditor').getBoundingClientRect().height+document.getElementById('quick').getBoundingClientRect().height));checks++;

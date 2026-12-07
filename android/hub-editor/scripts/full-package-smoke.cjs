@@ -23,12 +23,12 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.addInitScript(({code})=>{
  localStorage.setItem('assistantLanguage',code);
  let timers=[],seq=0;
- window.HubAndroid={setLanguage:()=>{},copy:s=>true,listEntries:()=>JSON.stringify({rows:[],total:0,more:false}),folders:()=> '[]',listTimers:()=>JSON.stringify(timers),exactTimers:()=>false,timerNotifications:()=>false,openTimerSettings:()=>{},createTimer:(title,duration,warn,sound,vibration,doneText,warningText)=>{const now=Date.now();timers.push({id:String(++seq),title,start:now,end:now+duration,duration,warn,sound,vibration,done:false,doneText,warningText});return 'ok';},restartTimer:id=>{const t=timers.find(x=>x.id===id);t.start=Date.now();t.end=t.start+t.duration;return 'ok';},removeTimer:id=>{timers=timers.filter(x=>x.id!==id);return 'ok';},copyCalculation:s=>{window.lastCopied=s;return 'ok';}};
+ window.HubAndroid={setLanguage:()=>{},openTranslator:()=>{window.translatorOpened=(window.translatorOpened||0)+1;return true;},copy:s=>true,listEntries:()=>JSON.stringify({rows:[],total:0,more:false}),folders:()=> '[]',listTimers:()=>JSON.stringify(timers),exactTimers:()=>false,timerNotifications:()=>false,openTimerSettings:()=>{},createTimer:(title,duration,warn,sound,vibration,doneText,warningText)=>{const now=Date.now();timers.push({id:String(++seq),title,start:now,end:now+duration,duration,warn,sound,vibration,done:false,doneText,warningText});return 'ok';},restartTimer:id=>{const t=timers.find(x=>x.id===id);t.start=Date.now();t.end=t.start+t.duration;return 'ok';},removeTimer:id=>{timers=timers.filter(x=>x.id!==id);return 'ok';},copyCalculation:s=>{window.lastCopied=s;return 'ok';}};
  },{code});
  await p.goto('http://127.0.0.1:'+server.address().port);await p.waitForFunction(()=>document.body.dataset.fitMode==='large');
  assert.equal(await p.locator('html').getAttribute('dir'),code==='ar'?'rtl':'ltr');
  assert.equal(await p.locator('.haTile:visible').count(),6);
- assert.equal(await p.locator('.haTile .haSoon').count(),1);
+ assert.equal(await p.locator('.haTile .haSoon').count(),0);
  assert.equal(await p.locator('[data-tool="clip"] strong').textContent(),D.t(code,'Clipboard'));
  assert.equal(await p.locator('[data-tool="timers"] strong').textContent(),D.t(code,'Timers'));
  assert.equal(await p.locator('[data-tool="calc"] strong').textContent(),D.t(code,'Calculators'));
@@ -37,15 +37,22 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  for(const c of D.codes)assert.equal(await p.locator('.haLangList [data-language="'+c+'"] .haFlag').textContent(),D.flags[c]);
  await p.locator('.haLangList [data-language="'+code+'"]').click();
  await p.setViewportSize({width:285,height:370});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium');
- assert.equal(await p.locator('.haTile:visible').count(),4);assert.equal(await p.locator('#haMoreTools').isVisible(),true);
- await p.locator('#haMoreTools').click();assert.equal(await p.locator('.haTile:visible').count(),2);
- assert.equal(await p.locator('[data-tool="calc"]').isVisible(),true);assert.equal(await p.locator('[data-tool="translator"]').isVisible(),true);
- await p.locator('#assistantNav button').click();
+ assert.equal(await p.locator('.haTile:visible').count(),6);assert.equal(await p.locator('#haMoreTools').count(),0);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),'medium menu should scroll');
+ await p.locator('[data-tool="note"]').scrollIntoViewIfNeeded();assert.ok(await p.evaluate(()=>scrollY>0));
+ await p.locator('[data-tool="note"]').click();await p.locator('#assistantNav button').click();
+ await p.locator('#haToolOrder').click();assert.equal(await p.locator('.haOrderRow').count(),6);
+ const before=await p.locator('.haOrderRow').evaluateAll(a=>a.map(e=>e.dataset.key));
+ await p.locator('.haOrderRow').nth(1).locator('[data-move="up"]').click();
+ await p.locator('#haOrderSave').click();
+ const after=await p.locator('.haTile').evaluateAll(a=>a.map(e=>e.dataset.tool));
+ assert.deepEqual(after,[before[1],before[0],...before.slice(2)]);
+ await p.reload();await p.waitForFunction(()=>document.body.dataset.fitMode==='medium');assert.deepEqual(await p.locator('.haTile').evaluateAll(a=>a.map(e=>e.dataset.tool)),after);
  await p.setViewportSize({width:270,height:285});await p.waitForFunction(()=>document.body.dataset.fitMode==='medium'&&document.body.dataset.fitShort==='true');
- assert.equal(await p.locator('.haTile:visible').count(),4);
- assert.ok(await p.evaluate(()=>document.querySelector('#haMoreTools').getBoundingClientRect().bottom<=innerHeight+1),'medium menu must fit');
+ assert.equal(await p.locator('.haTile:visible').count(),6);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollHeight>innerHeight),'short medium must scroll');
  await p.setViewportSize({width:250,height:235});await p.waitForFunction(()=>document.body.dataset.fitMode==='list');
- assert.equal(await p.locator('.haTile:visible').count(),6);assert.equal(await p.locator('#haMoreTools').isVisible(),false);
+ assert.equal(await p.locator('.haTile:visible').count(),6);assert.equal(await p.locator('#haMoreTools').count(),0);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.locator('[data-tool="calc"]').click();await p.locator('#assistantNav button').click();
  await p.setViewportSize({width:350,height:400});await p.waitForFunction(()=>document.body.dataset.fitMode==='large');assert.equal(await p.locator('.haTile:visible').count(),6);
@@ -71,7 +78,7 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.locator('.haToolActions button').click();await p.locator('[data-calc="Server time"]').click();await p.locator('.haToolForm input').nth(0).fill('5.5');await p.locator('input[type="datetime-local"]').fill('2026-12-07T18:00');await p.locator('.haToolForm>.haPrimary').click();assert.notEqual(await p.locator('.haResult strong').textContent(),'—');
  await p.locator('#assistantNav button').click();await p.locator('[data-tool="note"]').click();assert.equal(await p.locator('.haBackups summary').textContent(),D.t(code,'Backup'));
  await p.locator('#assistantNav button').click();await p.locator('[data-tool="clip"]').click();assert.equal(await p.locator('#haImport span').textContent(),D.t(code,'Import current clipboard'));
- await p.locator('#assistantNav button').click();await p.locator('[data-tool="translator"]').click();assert.ok((await p.locator('.haPlanned').textContent()).includes(D.t(code,'Available after the language model is selected.')));
+ await p.locator('#assistantNav button').click();await p.locator('[data-tool="translator"]').click();assert.equal(await p.evaluate(()=>window.translatorOpened),1);assert.ok((await p.locator('.haPlanned').textContent()).includes(D.t(code,'Opening translator…')));await p.evaluate(()=>hubAssistantGoHome());assert.equal(await p.locator('.haTile').count(),6);
  assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.close();console.log(code,'full package UI PASS');
  }

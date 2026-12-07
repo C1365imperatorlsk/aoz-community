@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Test sürümü</string>
+<string name="heading">Hub Assistant · 0.8 — Test sürümü</string>
 <string name="description">Asistanı başlatıp oyuna dönün. Çevrimdışı çalışır.</string>
 <string name="grant">Diğer uygulamalar üzerinde göstermeye izin ver</string>
 <string name="start">Yüzen asistanı başlat</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Bildirimler açık</string>
 <string name="launch_notifications_off">Bildirimler kapalı</string>
 <string name="launch_language">Uygulama dili</string>
+<string name="translator_unavailable">Çevirmen bu cihazda kullanılamıyor</string>
 </resources>

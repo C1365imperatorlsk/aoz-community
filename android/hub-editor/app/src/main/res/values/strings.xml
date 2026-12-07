@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Test version</string>
+<string name="heading">Hub Assistant · 0.8 — Test version</string>
 <string name="description">Start the assistant, then return to your game. Works offline.</string>
 <string name="grant">Allow display over other apps</string>
 <string name="start">Start floating assistant</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Notifications enabled</string>
 <string name="launch_notifications_off">Notifications disabled</string>
 <string name="launch_language">App language</string>
+<string name="translator_unavailable">Translator unavailable on this device</string>
 </resources>

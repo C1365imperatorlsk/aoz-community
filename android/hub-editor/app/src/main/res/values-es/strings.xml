@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.7 — Versión de prueba</string>
+<string name="heading">Hub Assistant · 0.8 — Versión de prueba</string>
 <string name="description">Inicia el asistente y vuelve al juego. Funciona sin conexión.</string>
 <string name="grant">Permitir mostrar sobre otras aplicaciones</string>
 <string name="start">Iniciar asistente flotante</string>
@@ -35,4 +35,5 @@
 <string name="launch_notifications_on">Notificaciones activadas</string>
 <string name="launch_notifications_off">Notificaciones desactivadas</string>
 <string name="launch_language">Idioma de la aplicación</string>
+<string name="translator_unavailable">Traductor no disponible en este dispositivo</string>
 </resources>

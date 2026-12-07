@@ -119,3 +119,23 @@ body[data-fit-mode=medium][data-fit-short=true][data-screen=home] button.haTile{
 body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haTile svg{width:18px;height:18px;flex:none}
 body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haTile strong{font-size:12px;line-height:1.15;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haMoreTools{min-height:30px;margin-top:5px}
+
+/* 0.8: all tools remain in one scrollable screen. The chosen mode controls only presentation. */
+.haToolLine{display:flex;align-items:center;justify-content:space-between;margin:0 1px 7px;color:#a9bfd1;font-size:11px}
+.haOrderButton{display:grid;place-items:center;min-width:32px;width:32px;height:29px;min-height:29px;padding:4px;background:#1b3045;border:1px solid #304b63;border-radius:8px;color:#8bc9f7}
+.haOrderButton svg{width:19px;height:19px}
+body[data-screen=home] .haGrid .haTile{display:flex!important}
+body[data-fit-mode=medium][data-screen=home] .haGrid{grid-auto-rows:clamp(86px,calc((var(--ha-limit,370px) - 92px)/2),146px);gap:6px}
+body[data-fit-mode=medium][data-screen=home] button.haTile{height:100%;min-height:0;justify-content:center}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] button.haTile{height:100%;min-height:0}
+body[data-fit-mode=medium][data-fit-short=true][data-screen=home] .haTile strong{display:block;overflow:visible}
+body[data-fit-mode=list][data-screen=home] .haToolLine{margin-bottom:4px}
+body[data-fit-mode=list][data-screen=home] .haToolLine span{font-size:10px}
+.haOrderList{display:grid;gap:5px}.haOrderRow{display:flex;align-items:center;gap:6px;background:#1b3045;border:1px solid #304b63;border-radius:9px;padding:5px;min-height:42px}
+.haOrderRow .haOrderIcon{width:21px;height:21px;color:var(--accent);flex:none}
+.haOrderName{font-size:12px;line-height:1.2;flex:1;min-width:0;overflow-wrap:anywhere}
+button.haGrip,button.haOrderArrow{min-width:28px;width:28px;height:32px;min-height:32px;padding:2px;display:grid;place-items:center;background:#243e56;border:1px solid #385670;border-radius:7px;color:#b6ddff;flex:none}
+.haGrip{touch-action:none;cursor:grab}.haGrip svg{width:19px;height:19px}
+.haOrderRow.isDragging{background:#2b4c66;border-color:#8bc9f7}.haOrderList.dragging{user-select:none}
+.haOrderHint{font-size:12px;color:#a9bfd1;margin:0 0 8px}.haOrderActions{display:flex;gap:6px;margin-top:10px}.haOrderActions button{flex:1}
+.haLangList button .haLanguageName{text-align:start}
