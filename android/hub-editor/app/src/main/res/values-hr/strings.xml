@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Testna verzija</string>
+<string name="description">Pokreni pomoćnika i vrati se u igru. Radi izvan mreže.</string>
+<string name="grant">Dopusti prikaz preko drugih aplikacija</string>
+<string name="start">Pokreni plutajućeg pomoćnika</string>
+<string name="stop">Zaustavi plutajućeg pomoćnika</string>
+<string name="collapse">Sklopi</string>
+<string name="channel">Plutajući pomoćnik</string>
+<string name="running">Pomoćnik radi</string>
+<string name="permission_needed">Prvo dopusti prikaz preko drugih aplikacija.</string>
+<string name="start_error">Pokretanje pomoćnika nije uspjelo.</string>
+<string name="bubble">Otvori pomoćnika</string>
+<string name="drag_window">Pomakni prozor</string>
+<string name="expand_window">Proširi ili smanji</string>
+<string name="window_settings">Postavke prozora</string>
+<string name="bubble_size">Veličina gumba</string>
+<string name="bubble_opacity">Neprozirnost gumba</string>
+<string name="auto_collapse">Sklopi nakon kopiranja</string>
+<string name="pinch_hint">Približi ili razmakni dva prsta za promjenu veličine prozora.</string>
+<string name="history_not_saved">Tekst je kopiran, ali nije spremljen u povijest.</string>
+<string name="timer_channel">Mjerači vremena igre</string>
+<string name="backup">Sigurnosna kopija</string>
+<string name="export_backup">Izvezi kopiju</string>
+<string name="import_backup">Uvezi kopiju</string>
+<string name="keep_entries">Postojeći unosi bit će sačuvani.</string>
+<string name="backup_saved">Kopija spremljena</string>
+<string name="backup_imported">Kopija uvezena</string>
+<string name="backup_error">Neispravna kopija ili dosegnuto ograničenje pohrane.</string>
+<string name="window_height">Veličina gumba (%)</string>
+<string name="window_width">Veličina gumba (%)</string>
+</resources>

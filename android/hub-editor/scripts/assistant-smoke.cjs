@@ -9,9 +9,10 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  function create(kind,title,text,source){const row={id:++seq,kind,title,text,source,length:text.length,pinned:false,time:Date.now()};rows.push(row);return row;}
  window.HubAndroid={copy:s=>{window.lastCopied=s;if(!rows.some(r=>r.kind==='clip'&&r.text===s))create('clip','',s,'editor');return true;},
  importClipboard:()=>{if(rows.some(r=>r.text===long))return 'duplicate';create('clip','',long,'import');return 'ok';},
- listEntries:(kind,q,pinned,offset)=>{const f=rows.filter(r=>r.kind===kind&&(!pinned||r.pinned)&&(r.title+' '+r.text).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.id-a.id);return JSON.stringify({rows:f.slice(offset,offset+30).map(r=>({...r,text:r.text.slice(0,240)})),total:f.length,more:f.length>offset+30});},
+ folders:()=>JSON.stringify([...new Set(rows.filter(r=>r.kind==='note').map(r=>r.folder).filter(Boolean))]),
+ listEntries:(kind,q,pinned,offset,folder)=>{const f=rows.filter(r=>r.kind===kind&&(!folder||r.folder===folder)&&(!pinned||r.pinned)&&(r.title+' '+r.text).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.id-a.id);return JSON.stringify({rows:f.slice(offset,offset+30).map(r=>({...r,text:r.text.slice(0,240)})),total:f.length,more:f.length>offset+30});},
  getEntry:id=>JSON.stringify(rows.find(r=>r.id===id)||null),pinEntry:(id,pin)=>{rows.find(r=>r.id===id).pinned=pin;return true;},deleteEntry:id=>{rows=rows.filter(r=>r.id!==id);return true;},
- saveNote:(id,title,text)=>{if(id){const x=rows.find(r=>r.id===id);Object.assign(x,{title,text,length:text.length});}else create('note',title,text,'note');return 'ok';},
+ saveNote:(id,title,text,folder,color)=>{if(id){const x=rows.find(r=>r.id===id);Object.assign(x,{title,text,length:text.length,folder,color});}else Object.assign(create('note',title,text,'note'),{folder,color});return 'ok';},
  editClip:(id,text)=>{const x=rows.find(r=>r.id===id);Object.assign(x,{text,length:text.length});return 'ok';},
  copyEntry:id=>{window.lastCopied=rows.find(r=>r.id===id).text;return 'ok';}};
  });
@@ -23,7 +24,7 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  await p.locator('.haActions .haMini').nth(1).click();await p.locator('.haTabs button').nth(1).click();assert.equal(await p.locator('.haEntry').count(),1);
  await p.locator('#haSearch').fill('no match');await p.waitForTimeout(300);assert.equal(await p.locator('.haEntry').count(),0);
  await p.locator('#assistantNav button').click();await p.locator('[data-tool="note"]').click();await p.locator('.haPrimary').click();
- await p.locator('.haForm input').fill('Alliance');await p.locator('.haForm textarea').fill('X:123 Y:456');await p.locator('.haForm .haPrimary').click();assert.equal(await p.locator('.haEntry').count(),1);
+ await p.locator('.haForm input').first().fill('Alliance');await p.locator('.haForm input').nth(1).fill('War');await p.locator('.haColorSwatch').nth(2).click();await p.locator('.haForm textarea').fill('X:123 Y:456');await p.locator('.haForm .haPrimary').click();assert.equal(await p.locator('.haEntry').count(),1);assert.equal(await p.locator('.haNote').getAttribute('data-color'),'2');await p.locator('select.haSearch').selectOption('War');assert.equal(await p.locator('.haNote').count(),1);
  await p.locator('.haActions .haMini').nth(0).click();assert.equal(await p.locator('#edText').inputValue(),'X:123 Y:456');assert.equal(await p.locator('#quickCopy').isVisible(),true);
  await p.locator('#quickCopy').click();assert.equal(await p.evaluate(()=>window.lastCopied),'X:123 Y:456');
  await p.locator('#assistantNav button').click();await p.locator('[data-tool="clip"]').click();assert.equal(await p.locator('.haEntry').count(),2);

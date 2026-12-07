@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Testversion</string>
+<string name="description">Starte den Assistenten und kehre ins Spiel zurück. Funktioniert offline.</string>
+<string name="grant">Anzeige über anderen Apps erlauben</string>
+<string name="start">Schwebenden Assistenten starten</string>
+<string name="stop">Schwebenden Assistenten stoppen</string>
+<string name="collapse">Einklappen</string>
+<string name="channel">Schwebender Assistent</string>
+<string name="running">Assistent läuft</string>
+<string name="permission_needed">Erlaube zuerst die Anzeige über anderen Apps.</string>
+<string name="start_error">Assistent konnte nicht gestartet werden.</string>
+<string name="bubble">Assistenten öffnen</string>
+<string name="drag_window">Fenster verschieben</string>
+<string name="expand_window">Erweitern oder verkleinern</string>
+<string name="window_settings">Fenstereinstellungen</string>
+<string name="bubble_size">Schaltflächengröße</string>
+<string name="bubble_opacity">Deckkraft der Schaltfläche</string>
+<string name="auto_collapse">Nach Kopieren einklappen</string>
+<string name="pinch_hint">Zwei Finger zusammen- oder auseinanderziehen, um das Fenster zu skalieren.</string>
+<string name="history_not_saved">Text kopiert, aber nicht im Verlauf gespeichert.</string>
+<string name="timer_channel">Spiel-Timer</string>
+<string name="backup">Sicherung</string>
+<string name="export_backup">Sicherung exportieren</string>
+<string name="import_backup">Sicherung importieren</string>
+<string name="keep_entries">Vorhandene Einträge bleiben erhalten.</string>
+<string name="backup_saved">Sicherung gespeichert</string>
+<string name="backup_imported">Sicherung importiert</string>
+<string name="backup_error">Ungültige Sicherung oder Speicherlimit erreicht.</string>
+<string name="window_height">Schaltflächengröße (%)</string>
+<string name="window_width">Schaltflächengröße (%)</string>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — 테스트 버전</string>
+<string name="description">도우미를 시작하고 게임으로 돌아가세요. 오프라인으로 작동합니다.</string>
+<string name="grant">다른 앱 위에 표시 허용</string>
+<string name="start">플로팅 도우미 시작</string>
+<string name="stop">플로팅 도우미 중지</string>
+<string name="collapse">접기</string>
+<string name="channel">플로팅 도우미</string>
+<string name="running">도우미 실행 중</string>
+<string name="permission_needed">먼저 다른 앱 위에 표시를 허용하세요.</string>
+<string name="start_error">도우미를 시작할 수 없습니다.</string>
+<string name="bubble">도우미 열기</string>
+<string name="drag_window">창 이동</string>
+<string name="expand_window">확대 또는 축소</string>
+<string name="window_settings">창 설정</string>
+<string name="bubble_size">버튼 크기</string>
+<string name="bubble_opacity">버튼 불투명도</string>
+<string name="auto_collapse">복사 후 접기</string>
+<string name="pinch_hint">두 손가락을 모으거나 벌려 창 크기를 조절하세요.</string>
+<string name="history_not_saved">복사했지만 기록에 저장하지 못했습니다.</string>
+<string name="timer_channel">게임 타이머</string>
+<string name="backup">백업</string>
+<string name="export_backup">백업 내보내기</string>
+<string name="import_backup">백업 가져오기</string>
+<string name="keep_entries">기존 항목은 유지됩니다.</string>
+<string name="backup_saved">백업 저장됨</string>
+<string name="backup_imported">백업 가져옴</string>
+<string name="backup_error">잘못된 백업이거나 저장 한도에 도달했습니다.</string>
+<string name="window_height">버튼 크기 (%)</string>
+<string name="window_width">버튼 크기 (%)</string>
+</resources>

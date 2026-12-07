@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Wersja testowa</string>
+<string name="description">Uruchom asystenta i wróć do gry. Działa offline.</string>
+<string name="grant">Zezwól na wyświetlanie nad innymi aplikacjami</string>
+<string name="start">Uruchom pływającego asystenta</string>
+<string name="stop">Zatrzymaj pływającego asystenta</string>
+<string name="collapse">Zwiń</string>
+<string name="channel">Pływający asystent</string>
+<string name="running">Asystent działa</string>
+<string name="permission_needed">Najpierw zezwól na wyświetlanie nad innymi aplikacjami.</string>
+<string name="start_error">Nie udało się uruchomić asystenta.</string>
+<string name="bubble">Otwórz asystenta</string>
+<string name="drag_window">Przesuń okno</string>
+<string name="expand_window">Rozwiń lub zmniejsz</string>
+<string name="window_settings">Ustawienia okna</string>
+<string name="bubble_size">Rozmiar przycisku</string>
+<string name="bubble_opacity">Krycie przycisku</string>
+<string name="auto_collapse">Zwiń po skopiowaniu</string>
+<string name="pinch_hint">Zsuń lub rozsuń dwa palce, aby zmienić rozmiar okna.</string>
+<string name="history_not_saved">Tekst skopiowany, lecz nie zapisany w historii.</string>
+<string name="timer_channel">Minutniki gry</string>
+<string name="backup">Kopia zapasowa</string>
+<string name="export_backup">Eksportuj kopię</string>
+<string name="import_backup">Importuj kopię</string>
+<string name="keep_entries">Istniejące wpisy zostaną zachowane.</string>
+<string name="backup_saved">Kopia zapisana</string>
+<string name="backup_imported">Kopia zaimportowana</string>
+<string name="backup_error">Nieprawidłowa kopia lub osiągnięto limit pamięci.</string>
+<string name="window_height">Rozmiar przycisku (%)</string>
+<string name="window_width">Rozmiar przycisku (%)</string>
+</resources>

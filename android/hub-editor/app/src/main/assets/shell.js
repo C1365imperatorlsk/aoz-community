@@ -3,10 +3,14 @@ const $=id=>document.getElementById(id);
 const hubScreens={},hubCopy={},hubIcons={},hubCalcs=[];
 let hubLabels=()=>{};
 const hubTiles=()=>{},analyticsCapture=()=>{};
-const supported=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt'];
+const supported=HubAssistantLocales.codes;
 const browserLanguage=(navigator.language||'en').toLowerCase();
-const base=browserLanguage.startsWith('zh')?(/hans|cn|sg/.test(browserLanguage)?'zh-hans':'zh'):browserLanguage.split('-')[0];
-const lang=()=>supported.includes(base)?base:'en';
+const base=browserLanguage.startsWith('zh')?(/hans|cn|sg|my/.test(browserLanguage)?'zh-hans':'zh'):browserLanguage.split('-')[0].replace(/^in$/,'id');
+let chosen='';try{chosen=localStorage.getItem('assistantLanguage')||'';}catch{}
+const lang=()=>supported.includes(chosen)?chosen:(supported.includes(base)?base:'en');
+globalThis.aozSurfacePreview=HubEditorExtraLocales[lang()];
+try{window.HubAndroid.setLanguage(lang());}catch{}
+
 document.documentElement.lang=lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
 let fresh=false;try{fresh=localStorage.getItem('aozMessageEditor_v1')===null}catch{}
 installMessageEditor();
@@ -30,7 +34,7 @@ zh:['複製並收合','更多','漸層','範本','色彩設定','複製'],
 hr:['Kopiraj i sklopi','Više','Gradijenti','Predlošci','Postavke boje','Kopiraj'],
 it:['Copia e riduci','Altro','Sfumature','Modelli','Impostazioni colore','Copia'],
 pt:['Copiar e recolher','Mais','Degradês','Modelos','Ajustes de cor','Copiar']
-}[lang()]||[];
+}[lang()]||HubAssistantLocales.editorQuick(lang());
 const original=Array.from(section.children);
 const compact=wrap('div','quickLayout');
 const top=wrap('div','quickTop');

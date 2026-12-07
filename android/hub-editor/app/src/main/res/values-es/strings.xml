@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Versión de prueba</string>
+<string name="description">Inicia el asistente y vuelve al juego. Funciona sin conexión.</string>
+<string name="grant">Permitir mostrar sobre otras aplicaciones</string>
+<string name="start">Iniciar asistente flotante</string>
+<string name="stop">Detener asistente flotante</string>
+<string name="collapse">Contraer</string>
+<string name="channel">Asistente flotante</string>
+<string name="running">Asistente activo</string>
+<string name="permission_needed">Permite primero mostrar sobre otras aplicaciones.</string>
+<string name="start_error">No se pudo iniciar el asistente.</string>
+<string name="bubble">Abrir asistente</string>
+<string name="drag_window">Mover ventana</string>
+<string name="expand_window">Ampliar o reducir</string>
+<string name="window_settings">Ajustes de ventana</string>
+<string name="bubble_size">Tamaño del botón</string>
+<string name="bubble_opacity">Opacidad del botón</string>
+<string name="auto_collapse">Minimizar después de copiar</string>
+<string name="pinch_hint">Junta o separa dos dedos para cambiar el tamaño.</string>
+<string name="history_not_saved">Texto copiado, pero no guardado en el historial.</string>
+<string name="timer_channel">Temporizadores del juego</string>
+<string name="backup">Copia de seguridad</string>
+<string name="export_backup">Exportar copia</string>
+<string name="import_backup">Importar copia</string>
+<string name="keep_entries">Se conservarán las entradas existentes.</string>
+<string name="backup_saved">Copia guardada</string>
+<string name="backup_imported">Copia importada</string>
+<string name="backup_error">Copia no válida o límite de almacenamiento alcanzado.</string>
+<string name="window_height">Tamaño del botón (%)</string>
+<string name="window_width">Tamaño del botón (%)</string>
+</resources>

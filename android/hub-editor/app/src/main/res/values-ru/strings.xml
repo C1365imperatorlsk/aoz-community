@@ -1,13 +1,31 @@
 <resources>
-<string name="heading">Hub Assistant · 0.4 тест</string><string name="description">Запусти плавающий помощник и вернись в игру. Редактор, история текстов и заметки работают локально, без аккаунта и интернета.</string><string name="grant">Разрешить отображение поверх приложений</string><string name="start">Запустить плавающий редактор</string><string name="stop">Остановить плавающий редактор</string><string name="collapse">Свернуть</string><string name="channel">Плавающий редактор</string><string name="running">Плавающий редактор включён</string><string name="permission_needed">Сначала разреши отображение поверх приложений.</string><string name="start_error">Не удалось запустить редактор.</string><string name="bubble">Открыть редактор сообщений</string>
+<string name="heading">Hub Assistant · 0.5 — Тестовая версия</string>
+<string name="description">Запусти помощник и вернись в игру. Работает без интернета.</string>
+<string name="grant">Разрешить отображение поверх приложений</string>
+<string name="start">Запустить помощник</string>
+<string name="stop">Остановить помощник</string>
+<string name="collapse">Свернуть</string>
+<string name="channel">Плавающий помощник</string>
+<string name="running">Помощник запущен</string>
+<string name="permission_needed">Сначала разреши отображение поверх приложений.</string>
+<string name="start_error">Не удалось запустить помощник.</string>
+<string name="bubble">Открыть помощник</string>
 <string name="drag_window">Переместить окно</string>
 <string name="expand_window">Расширить или уменьшить</string>
 <string name="window_settings">Настройки окна</string>
-<string name="window_height">Высота окна, %</string>
-<string name="window_width">Ширина окна, %</string>
-<string name="bubble_size">Размер кнопки, dp</string>
-<string name="bubble_opacity">Прозрачность кнопки, %</string>
+<string name="bubble_size">Размер кнопки</string>
+<string name="bubble_opacity">Прозрачность кнопки</string>
 <string name="auto_collapse">Сворачивать после копирования</string>
-<string name="pinch_hint">Своди или разводи два пальца в любом месте редактора, чтобы изменить размер окна.</string>
-<string name="history_not_saved">Текст скопирован, но не сохранён в истории. Проверь свободное место и лимит истории.</string>
+<string name="pinch_hint">Своди или разводи два пальца для изменения размера окна.</string>
+<string name="history_not_saved">Текст скопирован, но не сохранён в истории.</string>
+<string name="timer_channel">Игровые таймеры</string>
+<string name="backup">Резервная копия</string>
+<string name="export_backup">Экспортировать копию</string>
+<string name="import_backup">Импортировать копию</string>
+<string name="keep_entries">Существующие записи сохранятся.</string>
+<string name="backup_saved">Копия сохранена</string>
+<string name="backup_imported">Копия импортирована</string>
+<string name="backup_error">Неверный файл или достигнут лимит хранилища.</string>
+<string name="window_height">Размер кнопки (%)</string>
+<string name="window_width">Размер кнопки (%)</string>
 </resources>

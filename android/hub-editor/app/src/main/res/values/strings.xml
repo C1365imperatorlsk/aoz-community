@@ -1,13 +1,31 @@
 <resources>
-<string name="heading">Hub Assistant · 0.4 test</string><string name="description">Start the floating assistant, then return to your game. Editor, text history and notes work offline without an account.</string><string name="grant">Allow display over other apps</string><string name="start">Start floating editor</string><string name="stop">Stop floating editor</string><string name="collapse">Collapse</string><string name="channel">Floating editor</string><string name="running">Floating editor is enabled</string><string name="permission_needed">Allow display over other apps first.</string><string name="start_error">Unable to start the editor.</string><string name="bubble">Open message editor</string>
-<string name="drag_window">Drag window</string>
+<string name="heading">Hub Assistant · 0.5 — Test version</string>
+<string name="description">Start the assistant, then return to your game. Works offline.</string>
+<string name="grant">Allow display over other apps</string>
+<string name="start">Start floating assistant</string>
+<string name="stop">Stop floating assistant</string>
+<string name="collapse">Collapse</string>
+<string name="channel">Floating assistant</string>
+<string name="running">Assistant is running</string>
+<string name="permission_needed">Allow display over other apps first.</string>
+<string name="start_error">Unable to start assistant.</string>
+<string name="bubble">Open assistant</string>
+<string name="drag_window">Move window</string>
 <string name="expand_window">Expand or compact</string>
 <string name="window_settings">Window settings</string>
-<string name="window_height">Window height, %</string>
-<string name="window_width">Window width, %</string>
-<string name="bubble_size">Bubble size, dp</string>
-<string name="bubble_opacity">Bubble opacity, %</string>
+<string name="bubble_size">Bubble size</string>
+<string name="bubble_opacity">Bubble opacity</string>
 <string name="auto_collapse">Collapse after copy</string>
-<string name="pinch_hint">Pinch with two fingers anywhere in the editor to resize the window.</string>
-<string name="history_not_saved">Text copied, but not saved to history. Check storage and history limits.</string>
+<string name="pinch_hint">Pinch with two fingers to resize the window.</string>
+<string name="history_not_saved">Text copied, but history could not be saved.</string>
+<string name="timer_channel">Game timers</string>
+<string name="backup">Backup</string>
+<string name="export_backup">Export backup</string>
+<string name="import_backup">Import backup</string>
+<string name="keep_entries">Existing entries will be kept.</string>
+<string name="backup_saved">Backup saved</string>
+<string name="backup_imported">Backup imported</string>
+<string name="backup_error">Invalid backup or storage limit reached.</string>
+<string name="window_height">Bubble size (%)</string>
+<string name="window_width">Bubble size (%)</string>
 </resources>

@@ -12,6 +12,7 @@ import android.view.*;
 
 public class MainActivity extends Activity {
     private Button start, grant;
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(AssistantLanguage.context(base));}
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         LinearLayout box = new LinearLayout(this); box.setOrientation(1); int p=dp(20); box.setPadding(p,p,p,p);

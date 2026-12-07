@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Versi uji</string>
+<string name="description">Mulai asisten lalu kembali ke game. Berfungsi offline.</string>
+<string name="grant">Izinkan tampil di atas aplikasi lain</string>
+<string name="start">Mulai asisten mengambang</string>
+<string name="stop">Hentikan asisten mengambang</string>
+<string name="collapse">Ciutkan</string>
+<string name="channel">Asisten mengambang</string>
+<string name="running">Asisten sedang berjalan</string>
+<string name="permission_needed">Izinkan tampil di atas aplikasi lain terlebih dahulu.</string>
+<string name="start_error">Gagal memulai asisten.</string>
+<string name="bubble">Buka asisten</string>
+<string name="drag_window">Pindahkan jendela</string>
+<string name="expand_window">Perbesar atau perkecil</string>
+<string name="window_settings">Pengaturan jendela</string>
+<string name="bubble_size">Ukuran tombol</string>
+<string name="bubble_opacity">Opasitas tombol</string>
+<string name="auto_collapse">Ciutkan setelah menyalin</string>
+<string name="pinch_hint">Cubit atau renggangkan dua jari untuk mengubah ukuran jendela.</string>
+<string name="history_not_saved">Teks disalin tetapi tidak tersimpan di riwayat.</string>
+<string name="timer_channel">Timer game</string>
+<string name="backup">Cadangan</string>
+<string name="export_backup">Ekspor cadangan</string>
+<string name="import_backup">Impor cadangan</string>
+<string name="keep_entries">Entri yang ada tetap disimpan.</string>
+<string name="backup_saved">Cadangan tersimpan</string>
+<string name="backup_imported">Cadangan diimpor</string>
+<string name="backup_error">Cadangan tidak valid atau batas penyimpanan tercapai.</string>
+<string name="window_height">Ukuran tombol (%)</string>
+<string name="window_width">Ukuran tombol (%)</string>
+</resources>

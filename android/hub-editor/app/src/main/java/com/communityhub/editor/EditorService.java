@@ -21,22 +21,22 @@ public class EditorService extends Service {
     private static final String ORIGIN="https://hub-editor.invalid/", CHANNEL="hub_editor";
     private static final int NOTIFICATION=101;
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private HistoryStore history; private WindowManager wm; private TextView bubble; private LinearLayout panel; private WebView web;
+    private HistoryStore history; private TimerStore timers; private WindowManager wm; private TextView bubble; private LinearLayout panel; private WebView web;
     private WindowManager.LayoutParams bp,pp; private boolean bubbleAttached,panelAttached;
     private boolean expanded=false; private float compactPercent=45, panelWidthPercent=92, expandedHeight=80, expandedWidth=92; private int bubbleSize=44, bubbleOpacity=90; private boolean autoCollapse=true;
     private float panelDownX,panelDownY; private int panelBaseX,panelBaseY; private float downX,downY; private int baseX,baseY; private boolean moved;
-    private static final Set<String> ASSETS=new HashSet<>(Arrays.asList("index.html","shell.js","shell.css","message-editor-core.js","message-editor-locales.js","message-editor-tools.js","message-editor.js","message-editor-ui.css","assistant.js","assistant.css"));
+    private static final Set<String> ASSETS=new HashSet<>(Arrays.asList("index.html","shell.js","shell.css","message-editor-core.js","message-editor-locales.js","message-editor-tools.js","message-editor.js","message-editor-ui.css","assistant.js","assistant.css","assistant-dict.js","assistant-tools-dict.js","assistant-i18n.js","assistant-tools.js","editor-i18n.js"));
     @Override public IBinder onBind(Intent intent){return null;}
-    @Override public void onCreate(){super.onCreate();history=new HistoryStore(this);wm=(WindowManager)getSystemService(WINDOW_SERVICE); SharedPreferences p=getSharedPreferences("editorWindow",MODE_PRIVATE);compactPercent=readPercent(p,"height",45);panelWidthPercent=readPercent(p,"width",92);expandedHeight=readPercent(p,"expandedHeight",80);expandedWidth=readPercent(p,"expandedWidth",92);bubbleSize=p.getInt("bubbleSize",44);bubbleOpacity=p.getInt("bubbleOpacity",90);autoCollapse=p.getBoolean("autoCollapse",true);}
+    @Override public void onCreate(){super.onCreate();history=new HistoryStore(this);timers=TimerStore.get(this);timers.restore();wm=(WindowManager)getSystemService(WINDOW_SERVICE); SharedPreferences p=getSharedPreferences("editorWindow",MODE_PRIVATE);compactPercent=readPercent(p,"height",45);panelWidthPercent=readPercent(p,"width",92);expandedHeight=readPercent(p,"expandedHeight",80);expandedWidth=readPercent(p,"expandedWidth",92);bubbleSize=p.getInt("bubbleSize",44);bubbleOpacity=p.getInt("bubbleOpacity",90);autoCollapse=p.getBoolean("autoCollapse",true);}
     @Override public int onStartCommand(Intent i,int flags,int id){
         if(i!=null && "stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
         if(!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
         try{
             NotificationManager nm=getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL,getString(R.string.channel),NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL,localized(R.string.channel),NotificationManager.IMPORTANCE_LOW));
             PendingIntent stop=PendingIntent.getService(this,1,new Intent(this,EditorService.class).setAction("stop"),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             PendingIntent open=PendingIntent.getActivity(this,2,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-            Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_edit).setContentTitle("Hub Assistant").setContentText(getString(R.string.running)).setOngoing(true).setContentIntent(open).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,getString(R.string.stop),stop).build()).build();
+            Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.ic_menu_edit).setContentTitle("Hub Assistant").setContentText(localized(R.string.running)).setOngoing(true).setContentIntent(open).addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,localized(R.string.stop),stop).build()).build();
             if(Build.VERSION.SDK_INT>=34)startForeground(NOTIFICATION,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);else startForeground(NOTIFICATION,n);
             if(!bubbleAttached&&!panelAttached)showBubble();
         }catch(RuntimeException e){stopSelf();}
@@ -52,7 +52,7 @@ public class EditorService extends Service {
         if(!Settings.canDrawOverlays(this)){stopSelf();return;}
         if(bubbleAttached)return;
         if(bubble==null){
-            bubble=new TextView(this);bubble.setText("✦");bubble.setGravity(Gravity.CENTER);bubble.setTextSize(27);bubble.setTextColor(-1);bubble.setBackground(bg(0xff2467aa,32));bubble.setElevation(dp(5));bubble.setContentDescription(getString(R.string.bubble));
+            bubble=new TextView(this);bubble.setText("✦");bubble.setGravity(Gravity.CENTER);bubble.setTextSize(27);bubble.setTextColor(-1);bubble.setBackground(bg(0xff2467aa,32));bubble.setElevation(dp(5));bubble.setContentDescription(localized(R.string.bubble));
             bubble.setAlpha(bubbleOpacity/100f);bp=params(dp(bubbleSize),dp(bubbleSize),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);bp.gravity=Gravity.TOP|Gravity.LEFT;
             SharedPreferences prefs=getSharedPreferences("bubble",MODE_PRIVATE);bp.x=prefs.getInt("x",width()-dp(bubbleSize+10));bp.y=prefs.getInt("y",height()/2);
             bubble.setOnClickListener(v->showPanel());
@@ -80,7 +80,7 @@ public class EditorService extends Service {
             pp=params(panelWidth(),panelHeight(),WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
             pp.gravity=Gravity.TOP|Gravity.LEFT;
             SharedPreferences pos=getSharedPreferences("editorWindow",MODE_PRIVATE);pp.x=pos.getInt("x",(width()-pp.width)/2);pp.y=pos.getInt("y",Math.max(dp(8),(height()-pp.height)/2));clampPanel();pp.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN;
-            wm.addView(panel,pp);panelAttached=true;applyExpanded();
+            wm.addView(panel,pp);panelAttached=true;applyExpanded();if(web!=null)web.evaluateJavascript("window.hubAssistantRefresh && window.hubAssistantRefresh()",null);
             if(bubbleAttached){wm.removeView(bubble);bubbleAttached=false;}
         }catch(RuntimeException e){stopSelf();}
     }
@@ -92,14 +92,14 @@ public class EditorService extends Service {
         showBubble();
     }
     private void buildPanel(){
-        panel=new PinchPanel(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(bg(0xff101a29,12));panel.setClipToOutline(true);
+        panel=new PinchPanel(this);panel.setLayoutDirection(AssistantLanguage.code(this).equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);panel.setOrientation(LinearLayout.VERTICAL);panel.setBackground(bg(0xff101a29,12));panel.setClipToOutline(true);
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(8),0,dp(8),0);
         TextView title=new TextView(this);title.setText("Hub Assistant  ⋮");title.setTextColor(-1);title.setTextSize(14);top.addView(title,new LinearLayout.LayoutParams(0,dp(36),1));title.setGravity(Gravity.CENTER_VERTICAL);
-        title.setContentDescription(getString(R.string.drag_window));title.setOnTouchListener((v,e)->{switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:panelDownX=e.getRawX();panelDownY=e.getRawY();panelBaseX=pp.x;panelBaseY=pp.y;return true;case MotionEvent.ACTION_MOVE:pp.x=panelBaseX+Math.round(e.getRawX()-panelDownX);pp.y=panelBaseY+Math.round(e.getRawY()-panelDownY);clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ignored){}return true;case MotionEvent.ACTION_UP:savePosition();return true;case MotionEvent.ACTION_CANCEL:return true;default:return true;}});
+        title.setContentDescription(localized(R.string.drag_window));title.setOnTouchListener((v,e)->{switch(e.getActionMasked()){case MotionEvent.ACTION_DOWN:panelDownX=e.getRawX();panelDownY=e.getRawY();panelBaseX=pp.x;panelBaseY=pp.y;return true;case MotionEvent.ACTION_MOVE:pp.x=panelBaseX+Math.round(e.getRawX()-panelDownX);pp.y=panelBaseY+Math.round(e.getRawY()-panelDownY);clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ignored){}return true;case MotionEvent.ACTION_UP:savePosition();return true;case MotionEvent.ACTION_CANCEL:return true;default:return true;}});
         Button grow=headerButton("↕",R.string.expand_window,()->{expanded=!expanded;resizePanel();applyExpanded();});top.addView(grow,new LinearLayout.LayoutParams(dp(38),dp(36)));
         Button settings=headerButton("⚙",R.string.window_settings,()->showSettings());top.addView(settings,new LinearLayout.LayoutParams(dp(38),dp(36)));
-        Button hide=new Button(this);hide.setText("−");hide.setMinWidth(0);hide.setMinimumWidth(0);hide.setPadding(0,0,0,0);hide.setContentDescription(getString(R.string.collapse));hide.setOnClickListener(v->collapse());top.addView(hide,new LinearLayout.LayoutParams(dp(38),dp(36)));
-        Button stop=new Button(this);stop.setText("×");stop.setMinWidth(0);stop.setMinimumWidth(0);stop.setPadding(0,0,0,0);stop.setContentDescription(getString(R.string.stop));stop.setOnClickListener(v->stopSelf());top.addView(stop,new LinearLayout.LayoutParams(dp(38),dp(36)));
+        Button hide=new Button(this);hide.setText("−");hide.setMinWidth(0);hide.setMinimumWidth(0);hide.setPadding(0,0,0,0);hide.setContentDescription(localized(R.string.collapse));hide.setOnClickListener(v->collapse());top.addView(hide,new LinearLayout.LayoutParams(dp(38),dp(36)));
+        Button stop=new Button(this);stop.setText("×");stop.setMinWidth(0);stop.setMinimumWidth(0);stop.setPadding(0,0,0,0);stop.setContentDescription(localized(R.string.stop));stop.setOnClickListener(v->stopSelf());top.addView(stop,new LinearLayout.LayoutParams(dp(38),dp(36)));
         panel.addView(top,new LinearLayout.LayoutParams(-1,-2));
         web=new WebView(this);web.setBackgroundColor(0xff101a29);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setBlockNetworkLoads(true);s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.addJavascriptInterface(new Bridge(),"HubAndroid");
@@ -172,15 +172,15 @@ public class EditorService extends Service {
     private void savePosition(){getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("x",pp.x).putInt("y",pp.y).apply();}
     private void resizePanel(){if(!panelAttached)return;pp.width=panelWidth();pp.height=panelHeight();clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ex){stopSelf();}}
     private void applyExpanded(){if(web!=null)web.evaluateJavascript("window.hubEditorSetExpanded && window.hubEditorSetExpanded("+expanded+");window.hubEditorSetAutoCollapse && window.hubEditorSetAutoCollapse("+autoCollapse+")",null);}
-    private Button headerButton(String t,int description,Runnable action){Button b=new Button(this);b.setText(t);b.setTextSize(15);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setContentDescription(getString(description));b.setOnClickListener(v->action.run());return b;}
-    private SeekBar slider(LinearLayout l,int label,int min,int max,int value){TextView t=new TextView(this);t.setText(getString(label)+" · "+value);l.addView(t);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(value-min);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){t.setText(getString(label)+" · "+(p+min));}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});l.addView(bar);return bar;}
+    private Button headerButton(String t,int description,Runnable action){Button b=new Button(this);b.setText(t);b.setTextSize(15);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setContentDescription(localized(description));b.setOnClickListener(v->action.run());return b;}
+    private SeekBar slider(LinearLayout l,int label,int min,int max,int value){TextView t=new TextView(this);t.setText(localized(label)+" · "+value);l.addView(t);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(value-min);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){t.setText(getString(label)+" · "+(p+min));}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});l.addView(bar);return bar;}
     private void showSettings(){
         if(panel==null||!panelAttached)return;
         LinearLayout l=new LinearLayout(this);l.setOrientation(1);int p=dp(12);l.setPadding(p,p,p,p);l.setBackground(bg(0xff17293b,10));
         TextView hint=new TextView(this);hint.setText(R.string.pinch_hint);l.addView(hint);
         SeekBar bs=slider(l,R.string.bubble_size,36,64,bubbleSize),bo=slider(l,R.string.bubble_opacity,50,100,bubbleOpacity);
         CheckBox ac=new CheckBox(this);ac.setText(R.string.auto_collapse);ac.setChecked(autoCollapse);l.addView(ac);
-        Button done=new Button(this);done.setText(android.R.string.ok);l.addView(done);
+        Button done=new Button(this);done.setText(AssistantLanguage.context(this).getString(android.R.string.ok));l.addView(done);
         android.widget.PopupWindow popup=new android.widget.PopupWindow(l,Math.min(pp.width,dp(340)),-2,true);popup.setBackgroundDrawable(bg(0xff17293b,10));popup.setOutsideTouchable(true);popup.setElevation(dp(8));
         done.setOnClickListener(v->{bubbleSize=bs.getProgress()+36;bubbleOpacity=bo.getProgress()+50;autoCollapse=ac.isChecked();getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("bubbleSize",bubbleSize).putInt("bubbleOpacity",bubbleOpacity).putBoolean("autoCollapse",autoCollapse).apply();if(bubble!=null){bp.width=bp.height=dp(bubbleSize);bubble.setAlpha(bubbleOpacity/100f);}popup.dismiss();savePosition();applyExpanded();});
         popup.showAtLocation(panel,Gravity.CENTER,0,0);
@@ -200,9 +200,33 @@ public class EditorService extends Service {
         },false);
     }
     private void historyError(){
-        ui.post(()->Toast.makeText(this,R.string.history_not_saved,Toast.LENGTH_SHORT).show());
+        ui.post(()->Toast.makeText(this,localized(R.string.history_not_saved),Toast.LENGTH_SHORT).show());
     }
+    private String localized(int id){return AssistantLanguage.context(this).getString(id);}
     public final class Bridge {
+        @JavascriptInterface public void setLanguage(String language){
+            if(!AssistantLanguage.set(EditorService.this,language))return;
+            ui.post(()->{if(bubble!=null)bubble.setContentDescription(localized(R.string.bubble));if(panel!=null){panel.setLayoutDirection(language.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);}});
+        }
+        @JavascriptInterface public String listTimers(){return timers.list();}
+        @JavascriptInterface public String createTimer(String title,long duration,long warning,boolean sound,boolean vibrate,String doneText,String warningText){return timers.create(title,duration,warning,sound,vibrate,doneText,warningText);}
+        @JavascriptInterface public String removeTimer(String id){return timers.remove(id);}
+        @JavascriptInterface public String restartTimer(String id){return timers.restart(id);}
+        @JavascriptInterface public boolean exactTimers(){return TimerStore.exact(EditorService.this);}
+        @JavascriptInterface public boolean timerNotifications(){return TimerStore.notifications(EditorService.this);}
+        @JavascriptInterface public void openTimerSettings(boolean exact){
+            ui.post(()->{if(!focused())return;try{
+                Intent i=exact&&Build.VERSION.SDK_INT>=31?new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())):new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);
+            }catch(Exception ignored){}});
+        }
+        @JavascriptInterface public String copyCalculation(String text){
+            if(text==null||text.isEmpty()||text.length()>100000)return "invalid";
+            if(!writeClipboard(text))return "no_focus";
+            try{String code=history.saveClip(text,"history");if(!code.equals("ok")&&!code.equals("duplicate"))historyError();}catch(Exception e){historyError();}
+            return "ok";
+        }
+
         @JavascriptInterface public boolean copy(String code){
             if(code==null||code.isEmpty()||code.length()>480)return false;
             if(!writeClipboard(code))return false;
@@ -225,15 +249,17 @@ public class EditorService extends Service {
             if(!result[0].equals("text"))return result[0];
             try{return history.saveClip(result[1],"import");}catch(Exception e){return "error";}
         }
-        @JavascriptInterface public String listEntries(String kind,String query,boolean pinned,int offset){
-            try{return history.list(kind,query,pinned,offset);}catch(Exception e){return "{\"error\":true}";}
+        @JavascriptInterface public String listEntries(String kind,String query,boolean pinned,int offset,String folder){
+            try{return history.list(kind,query,pinned,offset,folder);}catch(Exception e){return "{\"error\":true}";}
         }
+        @JavascriptInterface public String folders(){try{return history.folders();}catch(Exception e){return "[]";}}
+        @JavascriptInterface public void backup(boolean importing){ui.post(()->{if(!focused())return;try{Intent i=new Intent(EditorService.this,BackupActivity.class).putExtra("import",importing).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);collapse();}catch(Exception ignored){}});}
         @JavascriptInterface public String getEntry(long id){
             try{org.json.JSONObject e=history.entry(id);return e==null?"null":e.toString();}catch(Exception e){return "null";}
         }
         @JavascriptInterface public boolean pinEntry(long id,boolean pinned){try{return history.pin(id,pinned);}catch(Exception e){return false;}}
         @JavascriptInterface public boolean deleteEntry(long id){try{return history.delete(id);}catch(Exception e){return false;}}
-        @JavascriptInterface public String saveNote(long id,String title,String body){try{return history.saveNote(id,title,body);}catch(Exception e){return "error";}}
+        @JavascriptInterface public String saveNote(long id,String title,String body,String folder,int color){try{return history.saveNote(id,title,body,folder,color);}catch(Exception e){return "error";}}
         @JavascriptInterface public String editClip(long id,String body){try{return history.editClip(id,body);}catch(Exception e){return "error";}}
         @JavascriptInterface public String copyEntry(long id){
             try{

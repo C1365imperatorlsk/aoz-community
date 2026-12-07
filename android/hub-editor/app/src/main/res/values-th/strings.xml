@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — เวอร์ชันทดสอบ</string>
+<string name="description">เริ่มผู้ช่วยแล้วกลับไปที่เกม ใช้งานออฟไลน์ได้</string>
+<string name="grant">อนุญาตให้แสดงทับแอปอื่น</string>
+<string name="start">เปิดผู้ช่วยแบบลอย</string>
+<string name="stop">หยุดผู้ช่วยแบบลอย</string>
+<string name="collapse">ย่อ</string>
+<string name="channel">ผู้ช่วยแบบลอย</string>
+<string name="running">ผู้ช่วยกำลังทำงาน</string>
+<string name="permission_needed">อนุญาตให้แสดงทับแอปอื่นก่อน</string>
+<string name="start_error">ไม่สามารถเริ่มผู้ช่วยได้</string>
+<string name="bubble">เปิดผู้ช่วย</string>
+<string name="drag_window">ย้ายหน้าต่าง</string>
+<string name="expand_window">ขยายหรือย่อ</string>
+<string name="window_settings">ตั้งค่าหน้าต่าง</string>
+<string name="bubble_size">ขนาดปุ่ม</string>
+<string name="bubble_opacity">ความทึบของปุ่ม</string>
+<string name="auto_collapse">ย่อหลังคัดลอก</string>
+<string name="pinch_hint">บีบหรือกางสองนิ้วเพื่อปรับขนาดหน้าต่าง</string>
+<string name="history_not_saved">คัดลอกแล้ว แต่บันทึกในประวัติไม่ได้</string>
+<string name="timer_channel">ตัวจับเวลาเกม</string>
+<string name="backup">ข้อมูลสำรอง</string>
+<string name="export_backup">ส่งออกข้อมูลสำรอง</string>
+<string name="import_backup">นำเข้าข้อมูลสำรอง</string>
+<string name="keep_entries">รายการเดิมจะถูกเก็บไว้</string>
+<string name="backup_saved">บันทึกข้อมูลสำรองแล้ว</string>
+<string name="backup_imported">นำเข้าข้อมูลสำรองแล้ว</string>
+<string name="backup_error">ข้อมูลสำรองไม่ถูกต้องหรือพื้นที่จัดเก็บถึงขีดจำกัด</string>
+<string name="window_height">ขนาดปุ่ม (%)</string>
+<string name="window_width">ขนาดปุ่ม (%)</string>
+</resources>

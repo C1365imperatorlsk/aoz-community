@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Versão de teste</string>
+<string name="description">Inicie o assistente e volte ao jogo. Funciona offline.</string>
+<string name="grant">Permitir sobreposição a outros apps</string>
+<string name="start">Iniciar assistente flutuante</string>
+<string name="stop">Parar assistente flutuante</string>
+<string name="collapse">Recolher</string>
+<string name="channel">Assistente flutuante</string>
+<string name="running">Assistente em execução</string>
+<string name="permission_needed">Primeiro permita a sobreposição a outros apps.</string>
+<string name="start_error">Não foi possível iniciar o assistente.</string>
+<string name="bubble">Abrir assistente</string>
+<string name="drag_window">Mover janela</string>
+<string name="expand_window">Expandir ou reduzir</string>
+<string name="window_settings">Configurações da janela</string>
+<string name="bubble_size">Tamanho do botão</string>
+<string name="bubble_opacity">Opacidade do botão</string>
+<string name="auto_collapse">Recolher após copiar</string>
+<string name="pinch_hint">Junte ou afaste dois dedos para redimensionar a janela.</string>
+<string name="history_not_saved">Texto copiado, mas não salvo no histórico.</string>
+<string name="timer_channel">Temporizadores do jogo</string>
+<string name="backup">Backup</string>
+<string name="export_backup">Exportar backup</string>
+<string name="import_backup">Importar backup</string>
+<string name="keep_entries">Os itens existentes serão mantidos.</string>
+<string name="backup_saved">Backup salvo</string>
+<string name="backup_imported">Backup importado</string>
+<string name="backup_error">Backup inválido ou limite de armazenamento atingido.</string>
+<string name="window_height">Tamanho do botão (%)</string>
+<string name="window_width">Tamanho do botão (%)</string>
+</resources>

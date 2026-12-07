@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Version de test</string>
+<string name="description">Démarrez l’assistant puis retournez au jeu. Fonctionne hors ligne.</string>
+<string name="grant">Autoriser l’affichage sur les autres applications</string>
+<string name="start">Démarrer l’assistant flottant</string>
+<string name="stop">Arrêter l’assistant flottant</string>
+<string name="collapse">Réduire</string>
+<string name="channel">Assistant flottant</string>
+<string name="running">Assistant actif</string>
+<string name="permission_needed">Autorisez d’abord l’affichage sur les autres applications.</string>
+<string name="start_error">Impossible de démarrer l’assistant.</string>
+<string name="bubble">Ouvrir l’assistant</string>
+<string name="drag_window">Déplacer la fenêtre</string>
+<string name="expand_window">Agrandir ou réduire</string>
+<string name="window_settings">Paramètres de la fenêtre</string>
+<string name="bubble_size">Taille du bouton</string>
+<string name="bubble_opacity">Opacité du bouton</string>
+<string name="auto_collapse">Réduire après copie</string>
+<string name="pinch_hint">Pincez ou écartez deux doigts pour redimensionner la fenêtre.</string>
+<string name="history_not_saved">Texte copié, mais non enregistré dans l’historique.</string>
+<string name="timer_channel">Minuteurs de jeu</string>
+<string name="backup">Sauvegarde</string>
+<string name="export_backup">Exporter la sauvegarde</string>
+<string name="import_backup">Importer la sauvegarde</string>
+<string name="keep_entries">Les entrées existantes seront conservées.</string>
+<string name="backup_saved">Sauvegarde enregistrée</string>
+<string name="backup_imported">Sauvegarde importée</string>
+<string name="backup_error">Sauvegarde invalide ou limite de stockage atteinte.</string>
+<string name="window_height">Taille du bouton (%)</string>
+<string name="window_width">Taille du bouton (%)</string>
+</resources>

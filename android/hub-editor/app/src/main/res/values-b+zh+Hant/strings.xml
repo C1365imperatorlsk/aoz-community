@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — 測試版本</string>
+<string name="description">啟動助手後返回遊戲。可離線使用。</string>
+<string name="grant">允許顯示在其他應用程式上層</string>
+<string name="start">啟動浮動助手</string>
+<string name="stop">停止浮動助手</string>
+<string name="collapse">收合</string>
+<string name="channel">浮動助手</string>
+<string name="running">助手執行中</string>
+<string name="permission_needed">請先允許顯示在其他應用程式上層。</string>
+<string name="start_error">無法啟動助手。</string>
+<string name="bubble">開啟助手</string>
+<string name="drag_window">移動視窗</string>
+<string name="expand_window">展開或縮小</string>
+<string name="window_settings">視窗設定</string>
+<string name="bubble_size">按鈕大小</string>
+<string name="bubble_opacity">按鈕不透明度</string>
+<string name="auto_collapse">複製後收合</string>
+<string name="pinch_hint">雙指捏合或張開以調整視窗大小。</string>
+<string name="history_not_saved">已複製文字，但未能儲存至歷史記錄。</string>
+<string name="timer_channel">遊戲計時器</string>
+<string name="backup">備份</string>
+<string name="export_backup">匯出備份</string>
+<string name="import_backup">匯入備份</string>
+<string name="keep_entries">現有項目將保留。</string>
+<string name="backup_saved">備份已儲存</string>
+<string name="backup_imported">已匯入備份</string>
+<string name="backup_error">備份無效或已達儲存上限。</string>
+<string name="window_height">按鈕大小 (%)</string>
+<string name="window_width">按鈕大小 (%)</string>
+</resources>

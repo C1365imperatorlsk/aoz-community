@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Testversie</string>
+<string name="description">Start de assistent en keer terug naar het spel. Werkt offline.</string>
+<string name="grant">Weergave over andere apps toestaan</string>
+<string name="start">Zwevende assistent starten</string>
+<string name="stop">Zwevende assistent stoppen</string>
+<string name="collapse">Inklappen</string>
+<string name="channel">Zwevende assistent</string>
+<string name="running">Assistent actief</string>
+<string name="permission_needed">Sta eerst weergave over andere apps toe.</string>
+<string name="start_error">Assistent kon niet starten.</string>
+<string name="bubble">Assistent openen</string>
+<string name="drag_window">Venster verplaatsen</string>
+<string name="expand_window">Vergroten of verkleinen</string>
+<string name="window_settings">Vensterinstellingen</string>
+<string name="bubble_size">Knopgrootte</string>
+<string name="bubble_opacity">Dekking van knop</string>
+<string name="auto_collapse">Inklappen na kopiëren</string>
+<string name="pinch_hint">Knijp twee vingers samen of spreid ze om het venster te schalen.</string>
+<string name="history_not_saved">Tekst gekopieerd maar niet opgeslagen in geschiedenis.</string>
+<string name="timer_channel">Speltimers</string>
+<string name="backup">Back-up</string>
+<string name="export_backup">Back-up exporteren</string>
+<string name="import_backup">Back-up importeren</string>
+<string name="keep_entries">Bestaande items blijven behouden.</string>
+<string name="backup_saved">Back-up opgeslagen</string>
+<string name="backup_imported">Back-up geïmporteerd</string>
+<string name="backup_error">Ongeldige back-up of opslaglimiet bereikt.</string>
+<string name="window_height">Knopgrootte (%)</string>
+<string name="window_width">Knopgrootte (%)</string>
+</resources>

@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Test sürümü</string>
+<string name="description">Asistanı başlatıp oyuna dönün. Çevrimdışı çalışır.</string>
+<string name="grant">Diğer uygulamalar üzerinde göstermeye izin ver</string>
+<string name="start">Yüzen asistanı başlat</string>
+<string name="stop">Yüzen asistanı durdur</string>
+<string name="collapse">Daralt</string>
+<string name="channel">Yüzen asistan</string>
+<string name="running">Asistan çalışıyor</string>
+<string name="permission_needed">Önce diğer uygulamalar üzerinde görüntülemeye izin verin.</string>
+<string name="start_error">Asistan başlatılamadı.</string>
+<string name="bubble">Asistanı aç</string>
+<string name="drag_window">Pencereyi taşı</string>
+<string name="expand_window">Genişlet veya küçült</string>
+<string name="window_settings">Pencere ayarları</string>
+<string name="bubble_size">Düğme boyutu</string>
+<string name="bubble_opacity">Düğme opaklığı</string>
+<string name="auto_collapse">Kopyaladıktan sonra daralt</string>
+<string name="pinch_hint">Pencereyi yeniden boyutlandırmak için iki parmağı açıp kapatın.</string>
+<string name="history_not_saved">Metin kopyalandı ancak geçmişe kaydedilemedi.</string>
+<string name="timer_channel">Oyun zamanlayıcıları</string>
+<string name="backup">Yedek</string>
+<string name="export_backup">Yedeği dışa aktar</string>
+<string name="import_backup">Yedeği içe aktar</string>
+<string name="keep_entries">Mevcut kayıtlar korunacak.</string>
+<string name="backup_saved">Yedek kaydedildi</string>
+<string name="backup_imported">Yedek içe aktarıldı</string>
+<string name="backup_error">Geçersiz yedek veya depolama sınırı aşıldı.</string>
+<string name="window_height">Düğme boyutu (%)</string>
+<string name="window_width">Düğme boyutu (%)</string>
+</resources>

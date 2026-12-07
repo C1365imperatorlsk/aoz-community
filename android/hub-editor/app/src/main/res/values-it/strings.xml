@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Versione di prova</string>
+<string name="description">Avvia l’assistente e torna al gioco. Funziona offline.</string>
+<string name="grant">Consenti visualizzazione sopra altre app</string>
+<string name="start">Avvia assistente flottante</string>
+<string name="stop">Ferma assistente flottante</string>
+<string name="collapse">Comprimi</string>
+<string name="channel">Assistente flottante</string>
+<string name="running">Assistente attivo</string>
+<string name="permission_needed">Consenti prima la visualizzazione sopra altre app.</string>
+<string name="start_error">Impossibile avviare l’assistente.</string>
+<string name="bubble">Apri assistente</string>
+<string name="drag_window">Sposta finestra</string>
+<string name="expand_window">Espandi o riduci</string>
+<string name="window_settings">Impostazioni finestra</string>
+<string name="bubble_size">Dimensione pulsante</string>
+<string name="bubble_opacity">Opacità pulsante</string>
+<string name="auto_collapse">Riduci dopo la copia</string>
+<string name="pinch_hint">Avvicina o allontana due dita per ridimensionare la finestra.</string>
+<string name="history_not_saved">Testo copiato ma non salvato nella cronologia.</string>
+<string name="timer_channel">Timer di gioco</string>
+<string name="backup">Backup</string>
+<string name="export_backup">Esporta backup</string>
+<string name="import_backup">Importa backup</string>
+<string name="keep_entries">Le voci esistenti saranno conservate.</string>
+<string name="backup_saved">Backup salvato</string>
+<string name="backup_imported">Backup importato</string>
+<string name="backup_error">Backup non valido o limite di memoria raggiunto.</string>
+<string name="window_height">Dimensione pulsante (%)</string>
+<string name="window_width">Dimensione pulsante (%)</string>
+</resources>

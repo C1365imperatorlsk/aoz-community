@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Phiên bản thử nghiệm</string>
+<string name="description">Bật trợ lý rồi quay lại trò chơi. Hoạt động ngoại tuyến.</string>
+<string name="grant">Cho phép hiển thị trên ứng dụng khác</string>
+<string name="start">Bật trợ lý nổi</string>
+<string name="stop">Tắt trợ lý nổi</string>
+<string name="collapse">Thu gọn</string>
+<string name="channel">Trợ lý nổi</string>
+<string name="running">Trợ lý đang chạy</string>
+<string name="permission_needed">Trước tiên hãy cho phép hiển thị trên ứng dụng khác.</string>
+<string name="start_error">Không thể khởi động trợ lý.</string>
+<string name="bubble">Mở trợ lý</string>
+<string name="drag_window">Di chuyển cửa sổ</string>
+<string name="expand_window">Mở rộng hoặc thu gọn</string>
+<string name="window_settings">Cài đặt cửa sổ</string>
+<string name="bubble_size">Kích thước nút</string>
+<string name="bubble_opacity">Độ đục của nút</string>
+<string name="auto_collapse">Thu gọn sau khi sao chép</string>
+<string name="pinch_hint">Chụm hoặc tách hai ngón tay để đổi kích thước.</string>
+<string name="history_not_saved">Đã sao chép nhưng không lưu được vào lịch sử.</string>
+<string name="timer_channel">Hẹn giờ trò chơi</string>
+<string name="backup">Bản sao lưu</string>
+<string name="export_backup">Xuất bản sao lưu</string>
+<string name="import_backup">Nhập bản sao lưu</string>
+<string name="keep_entries">Các mục hiện có được giữ lại.</string>
+<string name="backup_saved">Đã lưu bản sao</string>
+<string name="backup_imported">Đã nhập bản sao</string>
+<string name="backup_error">Bản sao không hợp lệ hoặc đã đạt giới hạn lưu trữ.</string>
+<string name="window_height">Kích thước nút (%)</string>
+<string name="window_width">Kích thước nút (%)</string>
+</resources>

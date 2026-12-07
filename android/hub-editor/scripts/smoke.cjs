@@ -10,7 +10,7 @@ const server=http.createServer((req,res)=>{
 });
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let browser;try{
  browser=await chromium.launch({headless:true});
- for(const locale of ['ru-RU','en-US','es-ES','ar','zh-TW','zh-CN','hr','vi','it','pt']){
+ for(const locale of ['ru-RU','en-US','es-ES','vi','ar','zh-TW','hr','it','pt-BR','de','nl','fr','zh-CN','ja','ko','th','tr','pl','ms','id']){
  const page=await browser.newPage({locale,viewport:{width:350,height:360},isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error(locale,'PAGE ERROR',e);});
  await page.addInitScript(()=>{window.HubAndroid={copy:s=>{window.lastCopied=s;return true;}}});

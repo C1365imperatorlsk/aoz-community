@@ -1,0 +1,31 @@
+<resources>
+<string name="heading">Hub Assistant · 0.5 — Versi ujian</string>
+<string name="description">Mulakan pembantu dan kembali ke permainan. Berfungsi di luar talian.</string>
+<string name="grant">Benarkan paparan di atas aplikasi lain</string>
+<string name="start">Mulakan pembantu terapung</string>
+<string name="stop">Hentikan pembantu terapung</string>
+<string name="collapse">Kuncupkan</string>
+<string name="channel">Pembantu terapung</string>
+<string name="running">Pembantu sedang berjalan</string>
+<string name="permission_needed">Benarkan paparan di atas aplikasi lain dahulu.</string>
+<string name="start_error">Pembantu tidak dapat dimulakan.</string>
+<string name="bubble">Buka pembantu</string>
+<string name="drag_window">Alihkan tetingkap</string>
+<string name="expand_window">Kembangkan atau kecilkan</string>
+<string name="window_settings">Tetapan tetingkap</string>
+<string name="bubble_size">Saiz butang</string>
+<string name="bubble_opacity">Kelegapan butang</string>
+<string name="auto_collapse">Kuncup selepas menyalin</string>
+<string name="pinch_hint">Cubit atau renggangkan dua jari untuk mengubah saiz tetingkap.</string>
+<string name="history_not_saved">Teks disalin tetapi tidak disimpan dalam sejarah.</string>
+<string name="timer_channel">Pemasa permainan</string>
+<string name="backup">Sandaran</string>
+<string name="export_backup">Eksport sandaran</string>
+<string name="import_backup">Import sandaran</string>
+<string name="keep_entries">Entri sedia ada akan dikekalkan.</string>
+<string name="backup_saved">Sandaran disimpan</string>
+<string name="backup_imported">Sandaran diimport</string>
+<string name="backup_error">Sandaran tidak sah atau had storan dicapai.</string>
+<string name="window_height">Saiz butang (%)</string>
+<string name="window_width">Saiz butang (%)</string>
+</resources>
