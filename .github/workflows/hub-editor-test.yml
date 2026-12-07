@@ -44,7 +44,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pinch-test"
           javac -d "$RUNNER_TEMP/pinch-test" app/src/main/java/com/communityhub/editor/PinchGeometry.java scripts/PinchGeometryTest.java
           java -cp "$RUNNER_TEMP/pinch-test" com.communityhub.editor.PinchGeometryTest
-      - run: node --check app/src/main/assets/shell.js
+      - run: node --check app/src/main/assets/shell.js && node --check app/src/main/assets/assistant.js
       - run: gradle :app:assembleDebug --no-daemon
       - run: node app/build/generated/editorUpstreamTests/tests/message-editor-core.test.js
       - name: Compact editor browser smoke tests
@@ -52,14 +52,15 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/editor-browser" playwright
           "$RUNNER_TEMP/editor-browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/smoke.cjs
+          NODE_PATH="$RUNNER_TEMP/editor-browser/node_modules" node scripts/assistant-smoke.cjs
       - run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          cp "$APK" Hub-Editor-0.3-ci-test.apk
+          cp "$APK" Hub-Assistant-0.4-ci-test.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: Hub-Editor-0.3-ci-test
-          path: android/hub-editor/Hub-Editor-0.3-ci-test.apk
+          name: Hub-Assistant-0.4-ci-test
+          path: android/hub-editor/Hub-Assistant-0.4-ci-test.apk
           if-no-files-found: error
       - name: Export Android signature utility for private signing
         run: |

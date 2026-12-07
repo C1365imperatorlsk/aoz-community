@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Editor · 0.3 тест</string><string name="description">Запусти плавающий редактор и вернись в игру. Нажми кнопку для редактирования. Копирование допустимого сообщения сворачивает окно. Аккаунт и интернет не нужны.</string><string name="grant">Разрешить отображение поверх приложений</string><string name="start">Запустить плавающий редактор</string><string name="stop">Остановить плавающий редактор</string><string name="collapse">Свернуть</string><string name="channel">Плавающий редактор</string><string name="running">Плавающий редактор включён</string><string name="permission_needed">Сначала разреши отображение поверх приложений.</string><string name="start_error">Не удалось запустить редактор.</string><string name="bubble">Открыть редактор сообщений</string>
+<string name="heading">Hub Assistant · 0.4 тест</string><string name="description">Запусти плавающий помощник и вернись в игру. Редактор, история текстов и заметки работают локально, без аккаунта и интернета.</string><string name="grant">Разрешить отображение поверх приложений</string><string name="start">Запустить плавающий редактор</string><string name="stop">Остановить плавающий редактор</string><string name="collapse">Свернуть</string><string name="channel">Плавающий редактор</string><string name="running">Плавающий редактор включён</string><string name="permission_needed">Сначала разреши отображение поверх приложений.</string><string name="start_error">Не удалось запустить редактор.</string><string name="bubble">Открыть редактор сообщений</string>
 <string name="drag_window">Переместить окно</string>
 <string name="expand_window">Расширить или уменьшить</string>
 <string name="window_settings">Настройки окна</string>
@@ -9,4 +9,5 @@
 <string name="bubble_opacity">Прозрачность кнопки, %</string>
 <string name="auto_collapse">Сворачивать после копирования</string>
 <string name="pinch_hint">Своди или разводи два пальца в любом месте редактора, чтобы изменить размер окна.</string>
+<string name="history_not_saved">Текст скопирован, но не сохранён в истории. Проверь свободное место и лимит истории.</string>
 </resources>

@@ -59,7 +59,7 @@ for(const el of original)if(el.parentNode===section)details.append(el);
 mainCopy.classList.add('originalCopy');
 const budget=$('edCount');let autoCollapse=true;
 function sync(){
- quick.textContent=(autoCollapse?labels[0]:labels[5])||mainCopy.textContent;quick.disabled=mainCopy.disabled;$('quick').hidden=false;
+ quick.textContent=(autoCollapse?labels[0]:labels[5])||mainCopy.textContent;quick.disabled=mainCopy.disabled;$('quick').hidden=document.body.dataset.screen!=='editor';
  const stats=budget.querySelectorAll('strong');counter.textContent=stats[1]?.textContent||'';
  counter.dataset.budget=budget.dataset.budget||'normal';
 }

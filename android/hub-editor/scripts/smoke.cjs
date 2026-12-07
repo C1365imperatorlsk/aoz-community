@@ -15,6 +15,7 @@ const server=http.createServer((req,res)=>{
  const errors=[];page.on('pageerror',e=>{errors.push(String(e));console.error(locale,'PAGE ERROR',e);});
  await page.addInitScript(()=>{window.HubAndroid={copy:s=>{window.lastCopied=s;return true;}}});
  await page.goto('http://127.0.0.1:'+server.address().port);
+ await page.locator('[data-tool="editor"]').click();
  await page.locator('#quickCopy').waitFor({state:'visible',timeout:8000});
  assert.equal(await page.locator('.quickExtra').evaluate(e=>e.open),false);
  assert.equal(await page.locator('#quickCopy').isDisabled(),true);
@@ -37,6 +38,7 @@ const server=http.createServer((req,res)=>{
  await page.locator('#edSplit').click();
  assert.ok(await page.locator('#edParts .edxPart').count()>=2);
  await page.reload();
+ await page.locator('[data-tool="editor"]').click();
  assert.equal((await page.locator('#edText').inputValue()).length,481);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
  assert.deepEqual(errors,[]);
