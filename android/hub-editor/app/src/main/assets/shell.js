@@ -37,7 +37,6 @@ const counter=wrap('span','quickBudget');
 moves(top,$('edDestination'),counter);
 const text=$('edText');text.rows=2;text.placeholder=byLabel(2).textContent;
 const palette=$('edQuick'),solid=$('edSolidBox');
-const tools=wrap('div','quickTools');
 const paletteWrap=wrap('div','quickPalette');
 const paletteButton=wrap('button','quickPaletteButton');paletteButton.type='button';paletteButton.textContent='⋯';paletteButton.setAttribute('aria-label',labels[4]);
 moves(paletteWrap,palette,paletteButton);
@@ -49,7 +48,7 @@ const originalPalette=solid.querySelectorAll('details')[0];
 const moreBtn=(title,fn)=>{const b=wrap('button','');b.type='button';b.textContent=title;b.onclick=fn;nav.append(b);return b;};
 function openExtra(){details.open=true;}
 moreBtn(labels[3],()=>{openExtra();if(templates){templates.open=true;templates.scrollIntoView({block:'nearest'});}});
-moreBtn(labels[2],()=>{openExtra();$('edTwo').click();$('edModes')?.scrollIntoView({block:'nearest'});section.querySelector('.edModes').scrollIntoView({block:'nearest'});});
+moreBtn(labels[2],()=>{openExtra();$('edTwo').click();section.querySelector('.edModes').scrollIntoView({block:'nearest'});});
 moreBtn(labels[1],()=>{details.open=!details.open;if(details.open)details.scrollIntoView({block:'nearest'});});
 paletteButton.onclick=()=>{openExtra();$('edSolid').click();if(originalPalette)originalPalette.open=true;solid.scrollIntoView({block:'nearest'});};
 moves(compact,top,text,paletteWrap,$('edToolbar'),preview,$('edOver'),$('edSplit'),$('edParts'),$('edStatus'),nav,details);
@@ -57,9 +56,9 @@ section.prepend(compact);
 for(const el of original)if(el.parentNode===section)details.append(el);
 // The original copy button stays wired, but the sticky action is the only visible one.
 mainCopy.classList.add('originalCopy');
-const budget=$('edCount');
+const budget=$('edCount');let autoCollapse=true;
 function sync(){
- quick.textContent=labels[0]||mainCopy.textContent;quick.disabled=mainCopy.disabled;$('quick').hidden=false;
+ quick.textContent=(autoCollapse?labels[0]:labels[5])||mainCopy.textContent;quick.disabled=mainCopy.disabled;$('quick').hidden=false;
  const stats=budget.querySelectorAll('strong');counter.textContent=stats[1]?.textContent||'';
  counter.dataset.budget=budget.dataset.budget||'normal';
 }
@@ -67,4 +66,5 @@ quick.addEventListener('click',()=>{if(!mainCopy.disabled)mainCopy.click();});
 new MutationObserver(sync).observe(mainCopy,{attributes:true,childList:true,subtree:true,characterData:true});
 new MutationObserver(sync).observe(budget,{attributes:true,childList:true,subtree:true,characterData:true});
 sync();
+window.hubEditorSetAutoCollapse=(value)=>{autoCollapse=!!value;sync();};
 window.hubEditorSetExpanded=(expanded)=>{document.body.classList.toggle('expanded',!!expanded);details.open=!!expanded;};

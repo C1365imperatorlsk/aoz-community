@@ -122,7 +122,7 @@ public class EditorService extends Service {
     private void clampPanel(){pp.x=Math.max(0,Math.min(pp.x,width()-pp.width));pp.y=Math.max(0,Math.min(pp.y,height()-pp.height-dp(28)));}
     private void savePosition(){getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("x",pp.x).putInt("y",pp.y).apply();}
     private void resizePanel(){if(!panelAttached)return;pp.width=panelWidth();pp.height=panelHeight();clampPanel();try{wm.updateViewLayout(panel,pp);}catch(RuntimeException ex){stopSelf();}}
-    private void applyExpanded(){if(web!=null)web.evaluateJavascript("window.hubEditorSetExpanded && window.hubEditorSetExpanded("+expanded+")",null);}
+    private void applyExpanded(){if(web!=null)web.evaluateJavascript("window.hubEditorSetExpanded && window.hubEditorSetExpanded("+expanded+");window.hubEditorSetAutoCollapse && window.hubEditorSetAutoCollapse("+autoCollapse+")",null);}
     private Button headerButton(String t,int description,Runnable action){Button b=new Button(this);b.setText(t);b.setTextSize(15);b.setMinWidth(0);b.setMinimumWidth(0);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(0,0,0,0);b.setContentDescription(getString(description));b.setOnClickListener(v->action.run());return b;}
     private SeekBar slider(LinearLayout l,int label,int min,int max,int value){TextView t=new TextView(this);t.setText(getString(label)+" · "+value);l.addView(t);SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(value-min);bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int p,boolean user){t.setText(getString(label)+" · "+(p+min));}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});l.addView(bar);return bar;}
     private void showSettings(){
@@ -132,7 +132,7 @@ public class EditorService extends Service {
         CheckBox ac=new CheckBox(this);ac.setText(R.string.auto_collapse);ac.setChecked(autoCollapse);l.addView(ac);
         Button done=new Button(this);done.setText(android.R.string.ok);l.addView(done);
         android.widget.PopupWindow popup=new android.widget.PopupWindow(l,Math.min(pp.width,dp(340)),-2,true);popup.setBackgroundDrawable(bg(0xff17293b,10));popup.setOutsideTouchable(true);popup.setElevation(dp(8));
-        done.setOnClickListener(v->{compactPercent=h.getProgress()+35;panelWidthPercent=w.getProgress()+70;bubbleSize=bs.getProgress()+36;bubbleOpacity=bo.getProgress()+50;autoCollapse=ac.isChecked();getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("height",compactPercent).putInt("width",panelWidthPercent).putInt("bubbleSize",bubbleSize).putInt("bubbleOpacity",bubbleOpacity).putBoolean("autoCollapse",autoCollapse).apply();if(bubble!=null){bp.width=bp.height=dp(bubbleSize);bubble.setAlpha(bubbleOpacity/100f);}popup.dismiss();resizePanel();savePosition();});
+        done.setOnClickListener(v->{compactPercent=h.getProgress()+35;panelWidthPercent=w.getProgress()+70;bubbleSize=bs.getProgress()+36;bubbleOpacity=bo.getProgress()+50;autoCollapse=ac.isChecked();getSharedPreferences("editorWindow",MODE_PRIVATE).edit().putInt("height",compactPercent).putInt("width",panelWidthPercent).putInt("bubbleSize",bubbleSize).putInt("bubbleOpacity",bubbleOpacity).putBoolean("autoCollapse",autoCollapse).apply();if(bubble!=null){bp.width=bp.height=dp(bubbleSize);bubble.setAlpha(bubbleOpacity/100f);}popup.dismiss();resizePanel();savePosition();applyExpanded();});
         popup.showAtLocation(panel,Gravity.CENTER,0,0);
     }
     public final class Bridge {
