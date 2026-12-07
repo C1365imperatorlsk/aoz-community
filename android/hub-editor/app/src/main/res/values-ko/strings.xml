@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — 테스트 버전</string>
+<string name="heading">Hub Assistant · 0.6 — 테스트 버전</string>
 <string name="description">도우미를 시작하고 게임으로 돌아가세요. 오프라인으로 작동합니다.</string>
 <string name="grant">다른 앱 위에 표시 허용</string>
 <string name="start">플로팅 도우미 시작</string>

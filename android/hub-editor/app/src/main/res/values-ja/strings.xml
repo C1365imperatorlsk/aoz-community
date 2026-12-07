@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — テスト版</string>
+<string name="heading">Hub Assistant · 0.6 — テスト版</string>
 <string name="description">アシスタントを起動してゲームに戻ります。オフラインで動作します。</string>
 <string name="grant">他のアプリの上に表示を許可</string>
 <string name="start">フローティングアシスタントを開始</string>

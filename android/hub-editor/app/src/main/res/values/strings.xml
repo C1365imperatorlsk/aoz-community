@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Test version</string>
+<string name="heading">Hub Assistant · 0.6 — Test version</string>
 <string name="description">Start the assistant, then return to your game. Works offline.</string>
 <string name="grant">Allow display over other apps</string>
 <string name="start">Start floating assistant</string>

@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Versión de prueba</string>
+<string name="heading">Hub Assistant · 0.6 — Versión de prueba</string>
 <string name="description">Inicia el asistente y vuelve al juego. Funciona sin conexión.</string>
 <string name="grant">Permitir mostrar sobre otras aplicaciones</string>
 <string name="start">Iniciar asistente flotante</string>

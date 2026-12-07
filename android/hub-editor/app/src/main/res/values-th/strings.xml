@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — เวอร์ชันทดสอบ</string>
+<string name="heading">Hub Assistant · 0.6 — เวอร์ชันทดสอบ</string>
 <string name="description">เริ่มผู้ช่วยแล้วกลับไปที่เกม ใช้งานออฟไลน์ได้</string>
 <string name="grant">อนุญาตให้แสดงทับแอปอื่น</string>
 <string name="start">เปิดผู้ช่วยแบบลอย</string>

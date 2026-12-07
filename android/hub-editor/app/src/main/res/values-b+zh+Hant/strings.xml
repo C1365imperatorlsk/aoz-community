@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — 測試版本</string>
+<string name="heading">Hub Assistant · 0.6 — 測試版本</string>
 <string name="description">啟動助手後返回遊戲。可離線使用。</string>
 <string name="grant">允許顯示在其他應用程式上層</string>
 <string name="start">啟動浮動助手</string>

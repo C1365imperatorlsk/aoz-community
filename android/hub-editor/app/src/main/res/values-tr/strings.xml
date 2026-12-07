@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Test sürümü</string>
+<string name="heading">Hub Assistant · 0.6 — Test sürümü</string>
 <string name="description">Asistanı başlatıp oyuna dönün. Çevrimdışı çalışır.</string>
 <string name="grant">Diğer uygulamalar üzerinde göstermeye izin ver</string>
 <string name="start">Yüzen asistanı başlat</string>

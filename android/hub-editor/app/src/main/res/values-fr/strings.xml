@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Version de test</string>
+<string name="heading">Hub Assistant · 0.6 — Version de test</string>
 <string name="description">Démarrez l’assistant puis retournez au jeu. Fonctionne hors ligne.</string>
 <string name="grant">Autoriser l’affichage sur les autres applications</string>
 <string name="start">Démarrer l’assistant flottant</string>

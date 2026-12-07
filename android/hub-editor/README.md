@@ -1,4 +1,6 @@
-# Hub Assistant 0.5-test
+# Hub Assistant 0.6-test
 Unified staged candidate: existing message editor and pinch overlay; clipboard history, pinned entries, notes with folders/colors and explicit JSON export/import; game timers with exact-alarm permission and inexact fallback, sound/vibration channels and reboot restoration; five universal calculators. Translator remains visibly unavailable until its model is chosen.
 Twenty selectable locales from Hub's canonical registry; existing editor copy extended from Hub's embedded language data. Manual selection persists. Native UI uses resource bundles. Browser smoke tests use mocked native bridges; physical device and HyperOS alarm, clipboard, backup, update and long-text testing remain required. Notes/history cap 50 million combined UTF-16 body units; no automatic deletion.
 No game access, root, accessibility service or network permission. Same application ID and local storage as 0.4. Sign with the private 0.3+ key outside public GitHub. Do not distribute CI-signed artifacts as updates.
+
+0.6: viewport-responsive six/four/list home menu, secondary tools via More, compact native header, flags for all twenty language options and current language, conventional keypad calculator with exact decimal arithmetic and ten-result local history. Same application ID, database, WebView origin and signature. No translation model yet.

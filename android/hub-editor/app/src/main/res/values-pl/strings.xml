@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Wersja testowa</string>
+<string name="heading">Hub Assistant · 0.6 — Wersja testowa</string>
 <string name="description">Uruchom asystenta i wróć do gry. Działa offline.</string>
 <string name="grant">Zezwól na wyświetlanie nad innymi aplikacjami</string>
 <string name="start">Uruchom pływającego asystenta</string>

@@ -53,6 +53,57 @@ function timers(api){
  }
  showList();
 }
+
+/* Decimal arithmetic with exact integer intermediates, no eval or floating-point rounding. */
+function gcd(a,b){a=a<0n?-a:a;b=b<0n?-b:b;while(b){const m=a%b;a=b;b=m;}return a||1n;}
+function ratio(n,d=1n){if(d===0n)throw Error('zero');if(d<0n){n=-n;d=-d;}const g=gcd(n,d);n/=g;d/=g;if(n.toString().length>200||d.toString().length>200)throw Error('range');return {n,d};}
+function arithmetic(a,b,op){return op==='+'?ratio(a.n*b.d+b.n*a.d,a.d*b.d):op==='−'?ratio(a.n*b.d-b.n*a.d,a.d*b.d):op==='×'?ratio(a.n*b.n,a.d*b.d):ratio(a.n*b.d,a.d*b.n);}
+function decimal(v){const bits=v.split('.');const raw=(bits[0]||'0')+(bits[1]||'');return ratio(BigInt(raw),10n**BigInt((bits[1]||'').length));}
+function evaluateExpression(expr){
+ if(typeof expr!=='string'||expr.length>120||!expr.trim())return null;
+ const tokens=expr.match(/\d+(?:\.\d*)?|\.\d+|[+−×÷%]/g)||[];if(tokens.join('')!==expr)return null;let i=0;
+ function value(){let sign=1n;if(tokens[i]==='−'||tokens[i]==='+'){if(tokens[i++]==='−')sign=-1n;}
+ const tok=tokens[i++];if(!tok||!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(tok)||tok.replace('.','').length>80)throw Error('value');
+ let a=decimal(tok);a=ratio(a.n*sign,a.d);let percent=false;if(tokens[i]==='%'){i++;percent=true;a=ratio(a.n,a.d*100n);}return {a,percent};}
+ function product(){let x=value();while(tokens[i]==='×'||tokens[i]==='÷'){const op=tokens[i++],y=value();x={a:arithmetic(x.a,y.a,op),percent:false};}return x;}
+ function sum(){let a=product().a;while(tokens[i]==='+'||tokens[i]==='−'){const op=tokens[i++],x=product();a=arithmetic(a,x.percent?arithmetic(a,x.a,'×'):x.a,op);}return a;}
+ try{const a=sum();if(i!==tokens.length)return null;const sign=a.n<0n?'-':'',abs=a.n<0n?-a.n:a.n,scale=10n**12n;let rounded=(abs*scale*2n+a.d)/(2n*a.d);const whole=rounded/scale,frac=(rounded%scale).toString().padStart(12,'0').replace(/0+$/,'');if(whole.toString().length>80)return null;return (rounded===0n?'':sign)+whole.toString()+(frac?'.'+frac:'');}catch{return null;}
+}
+function keypad(api,root){
+ const {el,button,bridge}=api,box=el('div','haKeyCalc');box.dir='ltr';box.id='haKeyCalc';
+ const display=el('div','haCalcDisplay'),expression=el('div','haCalcExpression',''),result=el('div','haCalcValue','0');result.setAttribute('aria-live','polite');display.append(expression,result);
+ const grid=el('div','haKeypad');let expr='',last='',completed=false,invalid=false;
+ let history=[];try{const saved=JSON.parse(localStorage.getItem('assistantCalcHistory')||'[]');if(Array.isArray(saved))history=saved.filter(x=>x&&typeof x.expr==='string'&&typeof x.result==='string'&&x.expr.length<=120&&x.result.length<=100).slice(0,10);}catch{}
+ const feedback=message(api),actions=el('div','haCalcActions');
+ const copy=button(t('Copy result'),()=>{const v=completed&&!invalid?last:evaluateExpression(expr);if(v!==null&&v!=='')feedback.textContent=statusText(bridge('copyCalculation',v));},'haSecondary','copy');copy.id='haCalcCopy';copy.disabled=true;
+ const hist=el('details','haCalcHistory');hist.dir=document.documentElement.dir;hist.append(el('summary','',t('Text history')));const historyRows=el('div','haCalcHistoryRows');hist.append(historyRows);
+ function renderHistory(){historyRows.replaceChildren();for(const item of history){const b=button('',()=>{expr=item.result.replace('-','−');last=item.result;completed=true;invalid=false;render();hist.open=false;},'haCalcHistoryItem');b.append(el('span','',item.expr),el('strong','',item.result));historyRows.append(b);}if(!history.length)historyRows.append(el('div','haSub',t('Nothing here yet')));}
+ function render(){
+  const v=completed&&!invalid?last:evaluateExpression(expr);
+  expression.textContent=expr||' ';result.textContent=invalid?t('Invalid value'):v===null?(expr||'0'):v.replace('-','−');
+  result.classList.toggle('haCalcError',invalid);result.classList.toggle('haCalcLong',result.textContent.length>15);
+  copy.disabled=invalid||v===null||v==='';feedback.textContent='';
+ }
+ function key(k){
+  const op=/^[+−×÷]$/.test(k);
+  if(k==='AC'){expr='';last='';completed=false;invalid=false;render();return;}
+  if(k==='⌫'){if(completed&&!invalid)expr=last.replace('-','−');expr=expr.slice(0,-1);completed=false;invalid=false;render();return;}
+  if(k==='='){const v=evaluateExpression(expr);if(v===null){invalid=true;completed=false;render();return;}if(!completed){history=[{expr,result:v},...history.filter(x=>x.expr!==expr||x.result!==v)].slice(0,10);try{localStorage.setItem('assistantCalcHistory',JSON.stringify(history));}catch{}renderHistory();}last=v;completed=true;invalid=false;render();return;}
+  if(completed||invalid){if(completed&&!invalid&&(op||k==='%'||k==='±'))expr=last.replace('-','−');else expr='';completed=false;invalid=false;}
+  if(expr.length>=120){render();return;}
+  if(op){if(!expr){if(k==='−')expr=k;}else if(/[+−×÷]$/.test(expr)){if(expr==='−'){if(k!== '−')expr='';}else if(k==='−'&&/[×÷+]$/.test(expr))expr+=k;else expr=expr.replace(/[+−×÷]+$/,'')+k;}else expr+=k;}
+  else if(k==='±'){const m=expr.match(/(?:\d+(?:\.\d*)?|\.\d+)%?$/);if(m){const at=m.index,pre=expr.slice(0,at);if(pre.endsWith('−')&&(pre.length===1||/[+−×÷]/.test(pre[pre.length-2])))expr=pre.slice(0,-1)+m[0];else expr=pre+'−'+m[0];}else if(!expr)expr='−';}
+  else if(k==='%'){if(/\d$/.test(expr))expr+='%';}
+  else if(k==='.'){const m=expr.match(/[\d.]+$/);if(expr.endsWith('%'))return;if(!m)expr+='0.';else if(!m[0].includes('.'))expr+='.';}
+  else if(/^\d$/.test(k)){if(expr.endsWith('%'))return;const m=expr.match(/[\d.]+$/);if(!m||m[0].length<80){if(m&&m[0]==='0')expr=expr.slice(0,-1)+k;else expr+=k;}}
+  render();
+ }
+ const keys=['AC','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','±','0','.','='];
+ for(const k of keys){const b=button(k,()=>key(k),'haCalcKey');b.dataset.key=k;if(k==='=')b.classList.add('haEquals');else if(/[+−×÷%±]/.test(k))b.classList.add('haOperator');else if(k==='AC'||k==='⌫')b.classList.add('haUtility');if(k==='AC')b.setAttribute('aria-label',t('Clear'));if(k==='⌫')b.setAttribute('aria-label',t('Backspace'));if(k==='±')b.setAttribute('aria-label',t('Change sign'));grid.append(b);}
+ box.tabIndex=0;box.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey)return;const m={'Enter':'=','Escape':'AC','Backspace':'⌫','Delete':'AC','*':'×','/':'÷','-':'−',',':'.'};const k=m[e.key]||e.key;if(keys.includes(k)){e.preventDefault();key(k);}});
+ actions.append(copy);box.append(display,grid,actions,feedback);root.append(box,hist);renderHistory();render();
+}
+
 function calculators(api){
  leave();const {page,el,button,bridge}=api;
  const root=el('div','haCalcList');page.append(root);
@@ -62,6 +113,7 @@ function calculators(api){
  }
  function open(key){
   root.replaceChildren();leave();const heading=el('div','haToolActions');heading.append(button(t('Back'),menu,'haSecondary'),el('strong','',t(key)));root.append(heading);
+  if(key==='Basic calculator'){keypad(api,root);return;}
   const form=el('div','haToolForm'),result=el('div','haResult'),label=el('span','haSub',t('Result')),val=el('strong','','—'),sub=el('div','haSub'),msg=message(api);
   let output='';const copy=button(t('Copy result'),()=>{msg.textContent=statusText(bridge('copyCalculation',output));},'haPrimary');copy.disabled=true;
   result.append(label,val,sub,copy,msg);
@@ -97,5 +149,5 @@ function calculators(api){
  }
  menu();
 }
-return Object.freeze({timers,calculators,leave,number,integer,calculate,percentage,duration,formatDuration,serverOffset,serverToLocal});
+return Object.freeze({timers,calculators,leave,number,integer,calculate,percentage,duration,formatDuration,serverOffset,serverToLocal,evaluateExpression});
 })();

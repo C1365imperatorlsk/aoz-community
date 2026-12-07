@@ -1,5 +1,5 @@
 <resources>
-<string name="heading">Hub Assistant · 0.5 — Testna verzija</string>
+<string name="heading">Hub Assistant · 0.6 — Testna verzija</string>
 <string name="description">Pokreni pomoćnika i vrati se u igru. Radi izvan mreže.</string>
 <string name="grant">Dopusti prikaz preko drugih aplikacija</string>
 <string name="start">Pokreni plutajućeg pomoćnika</string>
