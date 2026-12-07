@@ -12,13 +12,14 @@ import android.os.*;
 import android.provider.Settings;
 import android.view.*;
 import android.widget.*;
+import app.communityhub.translator.ModelSetupActivity;
 
 public class MainActivity extends Activity {
     private static final int BG=0xff101d2e,CARD=0xff1b3045,LINE=0xff304b63,TEXT=0xffeaf3fb,MUTED=0xffa9bfd1,BLUE=0xff8bc9f7,GREEN=0xff64d5a6;
     private static final String[][] LANGS={
         {"ru","🇷🇺","Русский"},{"en","🇺🇸","English"},{"es","🇪🇸","Español"},{"vi","🇻🇳","Tiếng Việt"},{"ar","🇸🇦","العربية"},{"zh","🇹🇼","繁體中文"},{"hr","🇭🇷","Hrvatski"},{"it","🇮🇹","Italiano"},{"pt","🇧🇷","Português (Brasil)"},{"de","🇩🇪","Deutsch"},{"nl","🇳🇱","Nederlands"},{"fr","🇫🇷","Français"},{"zh-hans","🇨🇳","简体中文"},{"ja","🇯🇵","日本語"},{"ko","🇰🇷","한국어"},{"th","🇹🇭","ภาษาไทย"},{"tr","🇹🇷","Türkçe"},{"pl","🇵🇱","Polski"},{"ms","🇲🇾","Bahasa Melayu"},{"id","🇮🇩","Bahasa Indonesia"}
     };
-    private Button start,stop,grant,notifications;private TextView status,notifyStatus;private String currentLanguage;
+    private Button start,stop,grant,notifications;private TextView status,notifyStatus,modelStatus;private String currentLanguage;
     @Override protected void attachBaseContext(Context base){super.attachBaseContext(AssistantLanguage.context(base));}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);currentLanguage=AssistantLanguage.code(this);getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);getWindow().getDecorView().setBackgroundColor(BG);
@@ -29,7 +30,7 @@ public class MainActivity extends Activity {
         LinearLayout hero=column();hero.setGravity(Gravity.CENTER_HORIZONTAL);ImageView logo=new ImageView(this);logo.setImageResource(R.drawable.hub_mark);logo.setContentDescription("Hub Assistant");hero.addView(logo,new LinearLayout.LayoutParams(dp(84),dp(84)));
         TextView name=text("HUB ASSISTANT",24,TEXT,true);name.setGravity(Gravity.CENTER);name.setLetterSpacing(.04f);hero.addView(name);
         TextView subtitle=text(getString(R.string.launch_subtitle),15,MUTED,false);subtitle.setGravity(Gravity.CENTER);hero.addView(subtitle);
-        TextView version=text("0.8-test",12,BLUE,false);version.setGravity(Gravity.CENTER);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(8);hero.addView(version,vp);add(body,hero,22);
+        TextView version=text("0.9-test",12,BLUE,false);version.setGravity(Gravity.CENTER);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(8);hero.addView(version,vp);add(body,hero,22);
         LinearLayout permission=card();status=text("",15,GREEN,true);permission.addView(status);TextView desc=text(getString(R.string.description),13,MUTED,false);desc.setPadding(0,dp(7),0,0);permission.addView(desc);
         grant=action(getString(R.string.grant),false,()->openOverlay());add(permission,grant,0);add(body,permission,12);
         start=action("▶  "+getString(R.string.start),true,()->startAssistant());add(body,start,7);
@@ -37,9 +38,13 @@ public class MainActivity extends Activity {
         String[] active=LANGS[1];for(String[] l:LANGS)if(l[0].equals(currentLanguage))active=l;
         add(body,row("◎",getString(R.string.launch_language),active[1]+" "+active[2],this::chooseLanguage),8);
         add(body,row("⚙",getString(R.string.window_settings),"",this::windowSettings),8);
+        String[] modelLabels=ModelSetupActivity.labels(this,currentLanguage);
+        LinearLayout modelCard=card();modelStatus=text("",13,MUTED,false);modelCard.addView(modelStatus);
+        add(modelCard,action(modelLabels[0]+" · "+modelLabels[10],false,()->{if(ModelSetupActivity.supported())startActivity(ModelSetupActivity.intent(this,AssistantLanguage.code(this)));else Toast.makeText(this,R.string.translator_unavailable,Toast.LENGTH_LONG).show();}),0);
+        add(body,modelCard,8);
         LinearLayout notify=card();notifyStatus=text("",13,MUTED,false);notify.addView(notifyStatus);
         notifications=action(getString(R.string.launch_notifications),false,()->notificationSettings());add(notify,notifications,0);add(body,notify,8);
-        add(body,row("ⓘ",getString(R.string.launch_about),"",()->new AlertDialog.Builder(this).setTitle("Hub Assistant").setMessage(getString(R.string.description)+"\n\n0.8-test\nCOMMUNITY HUB · HUB TOOLS").setPositiveButton(android.R.string.ok,null).show()),18);
+        add(body,row("ⓘ",getString(R.string.launch_about),"",()->new AlertDialog.Builder(this).setTitle("Hub Assistant").setMessage(getString(R.string.description)+"\n\n0.9-test\nCOMMUNITY HUB · HUB TOOLS").setPositiveButton(android.R.string.ok,null).show()),18);
         TextView footer=text("COMMUNITY HUB · HUB TOOLS",10,MUTED,true);footer.setGravity(Gravity.CENTER);body.addView(footer);scroll.addView(body);setContentView(scroll);refresh();
     }
     private void openOverlay(){try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){Toast.makeText(this,R.string.permission_needed,Toast.LENGTH_SHORT).show();}}
@@ -54,6 +59,7 @@ public class MainActivity extends Activity {
         start.setEnabled(allowed);start.setAlpha(allowed?1f:.5f);grant.setVisibility(allowed?View.GONE:View.VISIBLE);
         stop.setEnabled(EditorService.running);stop.setAlpha(EditorService.running?1f:.5f);
         status.setText((allowed?"✓  ":"!  ")+getString(EditorService.running?R.string.running:allowed?R.string.launch_ready:R.string.permission_needed));status.setTextColor(allowed?GREEN:0xffefbd7b);
+        if(modelStatus!=null){String[] labels=ModelSetupActivity.labels(this,AssistantLanguage.code(this));boolean supported=ModelSetupActivity.supported(),linked=supported&&ModelSetupActivity.linked(this);modelStatus.setText(supported?labels[linked?19:17]+" · Tencent Hy-MT3 1.8B":getString(R.string.translator_unavailable));modelStatus.setTextColor(linked?GREEN:0xffefbd7b);}
         boolean enabled=getSystemService(NotificationManager.class).areNotificationsEnabled();notifyStatus.setText(getString(enabled?R.string.launch_notifications_on:R.string.launch_notifications_off));notifyStatus.setTextColor(enabled?GREEN:0xffefbd7b);
     }
     @Override public void onResume(){super.onResume();if(currentLanguage!=null&&!currentLanguage.equals(AssistantLanguage.code(this))){recreate();return;}refresh();}

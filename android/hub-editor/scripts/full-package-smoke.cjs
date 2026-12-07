@@ -82,5 +82,24 @@ const server=http.createServer((req,res)=>{const name=req.url.slice(1).split('?'
  assert.deepEqual(errors,[]);assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.close();console.log(code,'full package UI PASS');
  }
+ // Native preference must be updated before reloading; storage alone is not authoritative.
+ const switching=await browser.newPage({locale:'en-US',viewport:{width:350,height:400},isMobile:true,hasTouch:true});
+ await switching.addInitScript(()=>{
+   window.HubAndroid={getLanguage:()=>sessionStorage.getItem('nativeLocale')||'en',changeLanguage:code=>{sessionStorage.setItem('nativeLocale',code);setTimeout(()=>location.reload(),0);return true;},openTranslator:()=>true,modelStateLabel:()=> 'No model connected',modelActionLabel:()=> 'Connect model',openModelSettings:()=>{window.modelSetupOpened=true;}};
+ });
+ await switching.goto('http://127.0.0.1:'+server.address().port);
+ for(const c of D.codes){
+   const current=await switching.locator('html').getAttribute('lang');
+   if(current!==c){await switching.locator('#haLanguage').click();await switching.locator('.haLangList [data-language="'+c+'"]').click();await switching.waitForFunction(x=>document.documentElement.lang===x,c);}
+   assert.equal(await switching.locator('[data-tool="clip"] strong').textContent(),D.t(c,'Clipboard'));
+   assert.equal(await switching.locator('html').getAttribute('dir'),c==='ar'?'rtl':'ltr');
+   assert.equal(await switching.evaluate(()=>window.HubAndroid.getLanguage()),c);
+ }
+ await switching.locator('[data-tool="translator"]').click();
+ await switching.evaluate(()=>window.hubAssistantTranslatorFailed());
+ await switching.locator('.haPlanned .haPrimary').click();
+ assert.equal(await switching.evaluate(()=>window.modelSetupOpened),true);
+ await switching.close();
+ console.log('Language switching and independent model setup PASS');
  console.log('Locale contract PASS:',D.codes.length,'languages,',expected.length,'web strings each,',base.length,'native strings each');
  }finally{if(browser)await browser.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

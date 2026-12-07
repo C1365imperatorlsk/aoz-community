@@ -14,7 +14,7 @@ import android.webkit.*;
 import android.widget.*;
 import android.net.Uri;
 import app.communityhub.translator.TranslatorPanel;
-import app.communityhub.translator.TranslatorActivity;
+import app.communityhub.translator.ModelSetupActivity;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
@@ -38,7 +38,7 @@ public class EditorService extends Service {
     @Override public void onCreate(){super.onCreate();history=new HistoryStore(this);timers=TimerStore.get(this);timers.restore();wm=(WindowManager)getSystemService(WINDOW_SERVICE); SharedPreferences p=getSharedPreferences("editorWindow",MODE_PRIVATE);compactPercent=readPercent(p,"height",45);panelWidthPercent=readPercent(p,"width",92);expandedHeight=readPercent(p,"expandedHeight",80);expandedWidth=readPercent(p,"expandedWidth",92);bubbleSize=p.getInt("bubbleSize",44);bubbleOpacity=p.getInt("bubbleOpacity",90);autoCollapse=p.getBoolean("autoCollapse",true);}
     @Override public int onStartCommand(Intent i,int flags,int id){
         if(i!=null && "settings".equals(i.getAction()) && running){reloadWindowSettings();return START_NOT_STICKY;}
-        if(i!=null && "language".equals(i.getAction()) && running){closeTranslator(false);if(web!=null){web.reload();}return START_NOT_STICKY;}
+        if(i!=null && "language".equals(i.getAction()) && running){reloadLanguage();return START_NOT_STICKY;}
         if(i!=null && "stop".equals(i.getAction())){stopSelf();return START_NOT_STICKY;}
         if(!Settings.canDrawOverlays(this)){stopSelf();return START_NOT_STICKY;}
         try{
@@ -219,23 +219,32 @@ public class EditorService extends Service {
         latestContentHeight=(int)Math.min(Integer.MAX_VALUE,Math.ceil(cssHeight*(double)actual/cssWidth));
         ui.removeCallbacks(fitTask);if(!pinching&&!editing)ui.postDelayed(fitTask,55);
     }
-    private boolean translatorSupported(){return java.util.Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");}
+    private boolean translatorSupported(){return ModelSetupActivity.supported();}
+    private void openModelSettings(){
+        if(!translatorSupported()){Toast.makeText(this,localized(R.string.translator_unavailable),Toast.LENGTH_LONG).show();return;}
+        try{startActivity(ModelSetupActivity.intent(this,AssistantLanguage.code(this)));collapse();}
+        catch(RuntimeException e){android.util.Log.e("HubAssistant","Model settings launch failed",e);Toast.makeText(this,localized(R.string.translator_unavailable),Toast.LENGTH_LONG).show();}
+    }
+    private void reloadLanguage(){
+        String language=AssistantLanguage.code(this);
+        closeTranslator(false);
+        if(bubble!=null)bubble.setContentDescription(localized(R.string.bubble));
+        if(panel!=null){panel.setLayoutDirection(language.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);if(header!=null&&header.getChildCount()==5){int[] ids={R.string.drag_window,R.string.expand_window,R.string.window_settings,R.string.collapse,R.string.stop};for(int n=0;n<5;n++)header.getChildAt(n).setContentDescription(localized(ids[n]));}}
+        if(web!=null){geometryGeneration++;latestContentHeight=-1;cachedHeight=-1;web.loadUrl(ORIGIN+"index.html");}
+    }
     private boolean openTranslator(){
         if(!panelAttached||!translatorSupported())return false;
         if(translator!=null)return true;
         try{
             Context themed=new ContextThemeWrapper(AssistantLanguage.context(this),R.style.HubTheme);
-            translator=new TranslatorPanel(themed,AssistantLanguage.code(this),()->{
-                try{startActivity(TranslatorActivity.createIntent(this,AssistantLanguage.code(this),true));collapse();}
-                catch(Exception e){Toast.makeText(this,localized(R.string.translator_unavailable),Toast.LENGTH_SHORT).show();}
-            },()->closeTranslator(true));
-            translatorContent=translator.view;styleTranslator(translator.view);
+            translator=new TranslatorPanel(themed,AssistantLanguage.code(this),this::openModelSettings,()->closeTranslator(true));
+            translatorContent=translator.view;try{styleTranslator(translator.view);}catch(RuntimeException styling){android.util.Log.w("HubAssistant","Translator styling failed",styling);}
             ui.removeCallbacks(fitTask);geometryGeneration++;latestContentHeight=-1;contentEditable=false;
             web.setVisibility(View.GONE);
             panel.addView(translator.view,new LinearLayout.LayoutParams(-1,0,1));
             translator.view.getChildAt(0).addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{if(b-t!=ob-ot||r-l!=or-ol)measureTranslator();});
             measureTranslator();return true;
-        }catch(RuntimeException|LinkageError ex){closeTranslator(false);return false;}
+        }catch(RuntimeException|LinkageError ex){android.util.Log.e("HubAssistant","Translator panel failed",ex);try{closeTranslator(false);}catch(RuntimeException cleanup){android.util.Log.w("HubAssistant","Translator cleanup failed",cleanup);translator=null;translatorContent=null;if(web!=null)web.setVisibility(View.VISIBLE);}return false;}
     }
     private static final String[] TRANSLATOR_FLAGS={"🇷🇺","🇺🇸","🇪🇸","🇻🇳","🇸🇦","🇹🇼","🇭🇷","🇮🇹","🇧🇷","🇩🇪","🇳🇱","🇫🇷","🇨🇳","🇯🇵","🇰🇷","🇹🇭","🇹🇷","🇵🇱","🇲🇾","🇮🇩"};
     private void styleTranslator(View v){
@@ -310,13 +319,20 @@ public class EditorService extends Service {
     }
     private String localized(int id){return AssistantLanguage.context(this).getString(id);}
     public final class Bridge {
-        @JavascriptInterface public boolean openTranslator(){return onUi(()->EditorService.this.openTranslator(),false);}
+        @JavascriptInterface public boolean openTranslator(){
+            if(!translatorSupported())return false;
+            ui.post(()->{if(panelAttached&&!EditorService.this.openTranslator()&&web!=null)web.evaluateJavascript("window.hubAssistantTranslatorFailed && window.hubAssistantTranslatorFailed()",null);});return true;
+        }
+        @JavascriptInterface public String modelActionLabel(){return ModelSetupActivity.labels(EditorService.this,AssistantLanguage.code(EditorService.this))[10];}
+        @JavascriptInterface public String modelStateLabel(){if(!translatorSupported())return localized(R.string.translator_unavailable);return ModelSetupActivity.labels(EditorService.this,AssistantLanguage.code(EditorService.this))[ModelSetupActivity.linked(EditorService.this)?19:17];}
+        @JavascriptInterface public void openModelSettings(){ui.post(()->{if(panelAttached)EditorService.this.openModelSettings();});}
         @JavascriptInterface public void reportContentSize(int cssHeight,int cssWidth,long generation,boolean editing){ui.post(()->receiveFit(cssHeight,cssWidth,generation,editing));}
         @JavascriptInterface public String getLanguage(){return AssistantLanguage.code(EditorService.this);}
-        @JavascriptInterface public void setLanguage(String language){
-            if(!AssistantLanguage.set(EditorService.this,language))return;
-            ui.post(()->{if(bubble!=null)bubble.setContentDescription(localized(R.string.bubble));if(panel!=null){panel.setLayoutDirection(language.equals("ar")?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);if(header!=null&&header.getChildCount()==5){int[] ids={R.string.drag_window,R.string.expand_window,R.string.window_settings,R.string.collapse,R.string.stop};for(int n=0;n<5;n++)header.getChildAt(n).setContentDescription(localized(ids[n]));}}});
+        @JavascriptInterface public boolean changeLanguage(String language){
+            if(!AssistantLanguage.set(EditorService.this,language))return false;
+            ui.post(()->reloadLanguage());return true;
         }
+        @JavascriptInterface public void setLanguage(String language){if(!AssistantLanguage.code(EditorService.this).equals(language))changeLanguage(language);}
         @JavascriptInterface public String listTimers(){return timers.list();}
         @JavascriptInterface public String createTimer(String title,long duration,long warning,boolean sound,boolean vibrate,String doneText,String warningText){return timers.create(title,duration,warning,sound,vibrate,doneText,warningText);}
         @JavascriptInterface public String removeTimer(String id){return timers.remove(id);}

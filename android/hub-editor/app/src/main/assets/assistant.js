@@ -97,15 +97,24 @@ function orderScreen(){
  const note=el('p','haOrderHint');const actions=el('div','haOrderActions');actions.append(save,button(strings.cancel,()=>go('home'),'haSecondary'));page.append(actions,note);render();
 }
 function translatorScreen(){
- const result=bridge('openTranslator');const msg=el('div','haPlanned');
- msg.append(ico('translator'),el('p','',tr(result===true?'Opening translator…':'Translator unavailable on this device')),button(strings.back,()=>go('home'),'haSecondary'));page.append(msg);
+ const result=bridge('openTranslator');renderTranslatorStatus(result===true?'opening':'unsupported');
+}
+function renderTranslatorStatus(state){
+ const msg=el('div','haPlanned');
+ const label=state==='opening'?tr('Opening translator…'):state==='unsupported'?tr('Translator unavailable on this device'):statuses.error;
+ msg.append(ico('translator'),el('p','',label));
+ const modelState=bridge('modelStateLabel');if(modelState&&state!=='unsupported')msg.append(el('p','haSub',modelState));
+ if(state!=='unsupported'&&typeof window.HubAndroid?.openModelSettings==='function')msg.append(button(bridge('modelActionLabel')||strings.translator,()=>bridge('openModelSettings'),'haPrimary'));
+ if(state==='error')msg.append(button(strings.translator,()=>go('translator'),'haSecondary'));
+ msg.append(button(strings.back,()=>go('home'),'haSecondary'));page.replaceChildren(msg);
 }
 window.hubAssistantGoHome=()=>go('home');
+window.hubAssistantTranslatorFailed=()=>{if(screen==='translator')renderTranslatorStatus('error');};
 function brandMark(){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 80 80');svg.setAttribute('aria-hidden','true');svg.innerHTML='<rect x="5" y="5" width="70" height="70" rx="21" fill="#1b3650" stroke="#72b9ef" stroke-width="1.5"/><path d="M22 24V56M58 24V56M22 40H58" stroke="#9bd8ff" stroke-width="8" stroke-linecap="round"/><circle cx="64" cy="15" r="4" fill="#64d5a6"/>';return svg;}
 function flag(code){const f=el('span','haFlag',HubAssistantLocales.flags[code]);f.setAttribute('aria-hidden','true');return f;}
 function languagePicker(){
  const list=el('div','haLangList');
- for(const [code,tag,name] of HubAssistantLocales.registry){const b=button('',()=>{if(code===lang()){go('home');return;}try{localStorage.setItem('assistantLanguage',code);bridge('setLanguage',code);location.reload();}catch(e){go('home');}},'haSecondary');b.append(flag(code),el('bdi','haLanguageName',name));if(code===lang())b.append(el('span','haLangCheck','✓'));b.lang=tag;b.dir=document.documentElement.dir;b.dataset.language=code;b.setAttribute('aria-pressed',String(code===lang()));list.append(b);}
+ for(const [code,tag,name] of HubAssistantLocales.registry){const b=button('',()=>{if(code===lang()){go('home');return;}if(typeof window.HubAndroid?.changeLanguage==='function'){if(bridge('changeLanguage',code)!==true){const err=el('p','haStatus',statuses.error);list.append(err);}return;}try{localStorage.setItem('assistantLanguage',code);location.reload();}catch(e){const err=el('p','haStatus',statuses.error);list.append(err);}},'haSecondary');b.append(flag(code),el('bdi','haLanguageName',name));if(code===lang())b.append(el('span','haLangCheck','✓'));b.lang=tag;b.dir=document.documentElement.dir;b.dataset.language=code;b.setAttribute('aria-pressed',String(code===lang()));list.append(b);}
  page.append(list);
 }
 function planned(key){const p=el('div','haPlanned');p.append(ico(key),el('h3','',strings[key]),el('p','',key==='translator'?L('Подключим после выбора языковой модели.','Available after the language model is selected.'):L('Этот инструмент ещё не подключён.','This tool is not connected yet.')),button(strings.back,()=>go('home'),'haPrimary'));page.append(p);}

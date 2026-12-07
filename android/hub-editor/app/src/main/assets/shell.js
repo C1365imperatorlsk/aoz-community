@@ -10,7 +10,7 @@ let chosen='';try{chosen=localStorage.getItem('assistantLanguage')||'';}catch{}
 try{const native=window.HubAndroid.getLanguage();if(supported.includes(native)){chosen=native;localStorage.setItem('assistantLanguage',native);}}catch{}
 const lang=()=>supported.includes(chosen)?chosen:(supported.includes(base)?base:'en');
 globalThis.aozSurfacePreview=HubEditorExtraLocales[lang()];
-try{window.HubAndroid.setLanguage(lang());}catch{}
+// Native preferences are authoritative; only an explicit user choice may change them.
 
 document.documentElement.lang=lang();document.documentElement.dir=lang()==='ar'?'rtl':'ltr';
 let fresh=false;try{fresh=localStorage.getItem('aozMessageEditor_v1')===null}catch{}
