@@ -89,6 +89,19 @@ async function run() {
         assert.equal(await page.locator('html').getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
         await page.locator('.at-navbtn.cityBetaNav').click();
 
+        await page.locator('.cpStock').evaluate(element => { element.open = false; });
+        for (const key of ['plan','stock','attributes','inventory']) {
+          await page.evaluate(() => scrollTo(0, 0));
+          await page.locator('[data-city-jump="' + key + '"]').tap();
+          const target = page.locator('[data-city-jump-target="' + key + '"]');
+          assert(await target.evaluate(element => {
+            const top = element.getBoundingClientRect().top;
+            return document.activeElement === element && top >= 0 &&
+              top < document.querySelector('.at-nav').getBoundingClientRect().top;
+          }), 'Shortcut must focus and reveal its destination: ' + key);
+        }
+
+        assert.equal(await page.locator('.cpStock').evaluate(element => element.open), true);
         const picker = page.locator('.cpStockLanguage').getByRole('combobox');
         await placeAboveNavigation(picker);
         const reference = page.locator('[data-city-inventory] .cpSmartPrimary').first();

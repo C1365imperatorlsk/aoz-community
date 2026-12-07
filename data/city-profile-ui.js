@@ -210,9 +210,10 @@ const CityProfileUI = (() => {
       if (!plan.steps.length) result.append(node('p', '', words.complete));
       if (incomplete) result.append(node('p', 'warn', words.partial));
       if (plan.review.length) result.append(node('p', 'warn', words.note));
-      for (const [keys, key] of [[assumed, 'assumed'], [lower, 'lower']]) {
+      const renderLevelNotice = (keys, key) => {
         if (keys.length) result.append(node('p', 'cpNotice', words[key] + ' ' + keys.map(k => buildingName(k) + ' ' + fmt(current[k] || 0)).join(' · ')));
-      }
+      };
+      renderLevelNotice(lower, 'lower');
       const grid = node('div', 'cpBudget');
       const {values,approximate} = typeof CityStockUI === 'undefined' ? {values:p.stock,approximate:[]} : CityStockUI.effective(storage,data.version,p.stock);
       for (const [i, line] of CityProfile.budget(plan, values).entries()) {
@@ -221,11 +222,14 @@ const CityProfileUI = (() => {
         card.append(node('h4', '', names[i]));
         const missing = !incomplete && line.cost === 0 ? words.enough : line.have === null ? words.enterStock : incomplete ? (line.missing > 0 ? (approximate[i] ? '≈ ≥ ' : '≥ ') + fmt(line.missing) : words.unknownTotal) : approximate[i] ? '≈ ' + fmt(line.missing) : line.missing === 0 ? words.enough : fmt(line.missing);
         for (const [title, value] of [[words.cost, (incomplete ? '≥ ' : '') + fmt(line.cost)], [words.have, line.have === null ? '—' : (approximate[i] ? '≈ ' : '') + fmt(line.have)], [words.missing, missing]]) {
-          const row = node('div', 'line'); row.append(node('span', '', title), node('strong', '', value)); card.append(row);
+          const row = node('div', title === words.missing ? 'line cpBalance' : 'line');
+          const amount = node('strong'); amount.append(node('bdi', '', value));
+          row.append(node('span', '', title), amount); card.append(row);
         }
         grid.append(card);
       }
       result.append(grid);
+      renderLevelNotice(assumed, 'assumed');
       if (plan.steps.length) {
         const details = node('details', 'cpSequence'), list = node('ol');
         details.append(node('summary', '', words.sequence));
@@ -592,7 +596,9 @@ const CityProfileUI = (() => {
         if (Number.isInteger(start) && Number.isInteger(end)) replacement?.setSelectionRange?.(start, end);
       });
       const hero = node('div', 'cpHero');
-      hero.append(node('div', 'cpBrand', 'AOZ COMMUNITY HUB'), node('h2', '', words.title), node('p', '', guestNotice() || words.lead));
+      hero.append(node('h2', '', words.title));
+      const description = guestNotice() || (p.levels.main === null ? words.lead : '');
+      if (description) hero.append(node('p', '', description));
       section.append(hero);
       if (cloudRequest && !cloud && verification.candidate && (!verification.status || verification.status === 'checking')) {
         cloudSlot = node('div', 'cpCloudSlot');
@@ -608,6 +614,20 @@ const CityProfileUI = (() => {
         section.append(cloudSlot);
         renderCloud();
       }
+      const jumps = node('nav', 'cpJump');
+      jumps.setAttribute('aria-label', words.title);
+      hero.append(jumps);
+      const addJump = (key, label, destination, beforeJump) => {
+        destination.tabIndex = -1;
+        destination.dataset.cityJumpTarget = key;
+        const jump = button(label, () => {
+          beforeJump?.();
+          destination.focus({preventScroll: true});
+          destination.scrollIntoView({block: 'start', behavior: 'instant'});
+        });
+        jump.dataset.cityJump = key;
+        jumps.append(jump);
+      };
       const hall = node('div', 'cpFields');
       const hallAndTarget = current => current.levels.main + ':' + current.target;
       select(hall, words.hall, 'main', [[null, words.unknown], ...Array.from({length: meta.main.max}, (_, i) => [i + 1, fmt(i + 1)])], p.levels.main,
@@ -617,6 +637,7 @@ const CityProfileUI = (() => {
         value => editField(current => { current.target = Math.max(current.levels.main || 1, value); }, hallAndTarget));
       if (deviceStorage.sessionOnly) HubGuestNotice.describe(hall, guestNotice(), 'guestCityHall');
       section.append(hall);
+      addJump('plan', words.result, hall);
       result = node('div', 'cpResult'); section.append(result); renderResult();
       if(goals&&globalThis.AOZCityGoalsUI) {
         const host=node('section');host.dataset.cityGoals='';
@@ -653,6 +674,7 @@ const CityProfileUI = (() => {
       });
       if (deviceStorage.sessionOnly) HubGuestNotice.describe(inputs, guestNotice(), 'guestCityStock');
       resources.append(inputs); section.append(resources);
+      addJump('stock', words.stock, resources.firstElementChild || resources, () => { resources.open = true; });
       const provisions = typeof CityStockUI === 'undefined' || typeof CityStockUI.overview !== 'function' ? null : CityStockUI.overview({
         node,lang:stockLocale(),fmt,game:gameForFields,storage
       });
@@ -664,6 +686,8 @@ const CityProfileUI = (() => {
             return commitDetails(action, changes);
           })});
         section.append(smartImport.element);
+        const heading = smartImport.element.querySelector('h3');
+        addJump('attributes', heading.textContent, heading);
       }
       if (typeof CityStockUI !== 'undefined') {
         const scope = storage;
@@ -672,6 +696,8 @@ const CityProfileUI = (() => {
           current:()=>!root.hidden && scope===storage && id===accountId && gameForFields===data.version,
           onSave:()=>{renderResult(); provisions?.refresh();}});
         section.append(stockImport.element);
+        const heading = stockImport.element.querySelector('h3');
+        addJump('inventory', heading.textContent, heading);
       }
       const backup = node('details', 'cpTransfer'); backup.append(node('summary', '', words.backup));
       const actions = node('div', 'cpActions'), file = node('input');
