@@ -1,0 +1,11 @@
+#aozAlliancePilotEntry{width:100%;margin:0 0 10px;min-height:48px;padding:11px 14px;text-align:start;border:1px solid #456579;border-radius:13px;background:#172b3d;color:#baf0ff;font:700 16px system-ui}
+#aozAlliancePilotDialog{box-sizing:border-box;max-width:min(540px,calc(100vw - 22px));width:100%;max-height:88vh;overflow:auto;overscroll-behavior:contain;border:1px solid #476579;border-radius:17px;padding:16px;background:#111f30;color:#e7edf5;font:16px/1.45 system-ui;margin:auto}
+#aozAlliancePilotDialog::backdrop{background:#060d19cc}
+#aozAlliancePilotDialog .aop-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #344a5d;padding-bottom:8px;margin-bottom:12px}
+#aozAlliancePilotDialog h2{margin:0;font-size:20px}#aozAlliancePilotDialog h3{margin:5px 0;font-size:17px}#aozAlliancePilotDialog p{color:#c7d4e4;margin:8px 0;overflow-wrap:anywhere}
+#aozAlliancePilotDialog button,#aozAlliancePilotDialog a.aop-link{display:inline-block;width:auto;margin:6px 0;min-height:44px;padding:8px 12px;border-radius:9px;background:#70d1ee;color:#0a1821;border:1px solid transparent;text-decoration:none;font:700 14px system-ui;cursor:pointer}
+#aozAlliancePilotDialog .aop-small{background:#22384a;border-color:#456276;color:#d7eaf8;margin-inline-end:6px}
+#aozAlliancePilotDialog .aop-card{border:1px solid #455d73;border-radius:12px;background:#172639;padding:10px 12px;margin:10px 0}
+#aozAlliancePilotDialog label{display:block;color:#d4e4f1}#aozAlliancePilotDialog input{box-sizing:border-box;width:100%;min-height:44px;background:#0b1521;color:#d8e7f2;border:1px solid #536b7f;border-radius:8px;display:block;padding:8px;margin-bottom:8px;font:inherit}
+#aozAlliancePilotDialog .aop-status{color:#f5d08b}
+#aozAlliancePilotDialog :focus-visible,#aozAlliancePilotEntry:focus-visible{outline:2px solid #8edff7;outline-offset:2px}
