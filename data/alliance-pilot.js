@@ -32,6 +32,72 @@ function lang(){
  if(x.startsWith('pt'))return 'pt';
  const key=x.split('-')[0];return Object.hasOwn(dict,key)?key:'en';
 }
+const ownerWords = {
+ ru: {
+  saveError: "Не удалось сохранить. Открой кабинет заново и попробуй ещё раз.",
+  notices: "Личные уведомления",
+  noticeSaved: "Разрешение сохранено. В закрытом пилоте рассылки пока выключены.",
+  disableNotices: "Отключить уведомления",
+  allowHeading: "Разрешите боту писать в личку",
+  noticesOff: "Уведомления выключены. Разрешение можно дать в любой момент.",
+  noticePurpose: "Так бот сможет присылать напоминания о сборах и изменения. Кабинет доступен и без уведомлений.",
+  allowMessages: "Разрешить сообщения",
+  noticeUnsupported: "В этом клиенте Telegram запрос недоступен. Открой чат с ботом и нажми «Старт», затем вернись в кабинет.",
+  botChat: "Открыть чат с AOZ Hub",
+  noticeError: "Не удалось открыть запрос Telegram. Обнови Telegram или открой чат с ботом.",
+  later: "Не сейчас",
+  allianceName: "Название альянса",
+  pilot: "Закрытый пилот",
+  pilotHint: "Доступ открыт только тебе. После создания кабинета здесь можно проверить сборы и ответы.",
+  createRoom: "Создать кабинет",
+  event: "Событие",
+  eventStart: "Начало по времени телефона",
+  newEvent: "Новый сбор",
+  createEvent: "Создать событие",
+  empty: "Событий пока нет.",
+  yes: "Буду",
+  no: "Не буду",
+  unanswered: "Нет ответа",
+  cancelled: "Отменено",
+  cancelEvent: "Отменить событие",
+  confirmCancel: "Отменить это событие?",
+  history: "Изменения ответов",
+  late: "Поздний отказ",
+ },
+ ka: {
+  saveError: "შენახვა ვერ მოხერხდა. ხელახლა გახსენით ალიანსის ოთახი და კიდევ სცადეთ.",
+  notices: "პირადი შეტყობინებები",
+  noticeSaved: "ნებართვა შენახულია. დახურულ საცდელ რეჟიმში შეტყობინებების გაგზავნა ამჟამად გამორთულია.",
+  disableNotices: "შეტყობინებების გამორთვა",
+  allowHeading: "ნება მიეცით ბოტს, გამოგიგზავნოთ პირადი შეტყობინებები",
+  noticesOff: "შეტყობინებები გამორთულია. ნებართვის მიცემა ნებისმიერ დროს შეგიძლიათ.",
+  noticePurpose: "ბოტი შეძლებს შეხვედრების შეხსენებებისა და ცვლილებების გამოგზავნას. ალიანსის ოთახით შეტყობინებების გარეშეც შეგიძლიათ სარგებლობა.",
+  allowMessages: "შეტყობინებების დაშვება",
+  noticeUnsupported: "Telegram-ის ამ ვერსიაში ნებართვის მოთხოვნა მიუწვდომელია. ბოტთან ჩატში დააჭირეთ Start-ს და შემდეგ დაბრუნდით ალიანსის ოთახში.",
+  botChat: "AOZ Hub-ის ჩატის გახსნა",
+  noticeError: "Telegram-ის მოთხოვნა ვერ გაიხსნა. განაახლეთ Telegram ან გახსენით ჩატი ბოტთან.",
+  later: "ახლა არა",
+  allianceName: "ალიანსის სახელი",
+  pilot: "დახურული საცდელი რეჟიმი",
+  pilotHint: "წვდომა ამ ანგარიშს აქვს. ალიანსის ოთახის შექმნის შემდეგ აქ შეამოწმებთ შეხვედრებსა და პასუხებს.",
+  createRoom: "ალიანსის ოთახის შექმნა",
+  event: "ღონისძიება",
+  eventStart: "დაწყება ტელეფონის დროით",
+  newEvent: "ახალი შეხვედრა",
+  createEvent: "ღონისძიების შექმნა",
+  empty: "ღონისძიებები ჯერ არ არის.",
+  yes: "მოვალ",
+  no: "ვერ მოვალ",
+  unanswered: "პასუხი არ არის",
+  cancelled: "გაუქმებულია",
+  cancelEvent: "ღონისძიების გაუქმება",
+  confirmCancel: "გავაუქმოთ ეს ღონისძიება?",
+  history: "პასუხების ცვლილებები",
+  late: "დაგვიანებული უარი",
+ },
+};
+const ownerCopy = () => ownerWords[lang()] || ownerWords.ru;
+const ownerLocale = () => lang()==='ka' ? 'ka-GE' : 'ru-RU';
 function make(el,txt,cls){const x=document.createElement(el);if(txt)x.textContent=txt;if(cls)x.className=cls;return x;}
 function tg(){return window.Telegram?.WebApp;}
 function button(label,fn,small=false){const b=make('button',label,small?'aop-small':undefined);b.type='button';b.addEventListener('click',fn);return b;}
@@ -86,7 +152,7 @@ function start(){
    if(ticket!==id||!dlg.open)return;
    if(!fresh)throw new Error('failed');
    view=fresh.data;owner();
-  }catch{if(ticket===id&&dlg.open)error.textContent='Не удалось сохранить. Открой кабинет заново и попробуй ещё раз.';}
+  }catch{if(ticket===id&&dlg.open)error.textContent=ownerCopy().saveError;}
   finally{if(ticket===id)busy=false;}
  }
  function field(label,name,kind,max=0){
@@ -95,19 +161,19 @@ function start(){
  function submit(label){const v=make('button',label);v.type='submit';return v;}
  function consent(){
   const card=make('div',null,'aop-card');
-  card.setAttribute('aria-label','Личные уведомления');
+  card.setAttribute('aria-label',ownerCopy().notices);
   const status=make('p',null,'aop-status');status.role='status';
   const off=view.notices===false;
   if(view.notices===true){
-   card.append(make('h3','Личные уведомления'),make('p','Разрешение сохранено. В закрытом пилоте рассылки пока выключены.'),button('Отключить уведомления',()=>run('notice',{room:view.room,enabled:false},status),true));
+   card.append(make('h3',ownerCopy().notices),make('p',ownerCopy().noticeSaved),button(ownerCopy().disableNotices,()=>run('notice',{room:view.room,enabled:false},status),true));
   }else{
-   card.append(make('h3','Разрешите боту писать в личку'),make('p',off?'Уведомления выключены. Разрешение можно дать в любой момент.':'Так бот сможет присылать напоминания о сборах и изменения. Кабинет доступен и без уведомлений.'));
-   card.append(button('Разрешить сообщения',()=>{
+   card.append(make('h3',ownerCopy().allowHeading),make('p',off?ownerCopy().noticesOff:ownerCopy().noticePurpose));
+   card.append(button(ownerCopy().allowMessages,()=>{
     if(busy)return;
     const sdk=tg(),id=ticket;
     if(typeof sdk?.requestWriteAccess!=='function'){
-      status.textContent='В этом клиенте Telegram запрос недоступен. Открой чат с ботом и нажми «Старт», затем вернись в кабинет.';
-      if(!card.querySelector('a'))card.append(link('Открыть чат с AOZ Hub',bot));
+      status.textContent=ownerCopy().noticeUnsupported;
+      if(!card.querySelector('a'))card.append(link(ownerCopy().botChat,bot));
       return;
     }
     try{
@@ -116,37 +182,37 @@ function start(){
      const timeout=setTimeout(()=>{finished=true;if(ticket===id&&busy)busy=false;},30000);
      const cb=granted=>{if(finished||ticket!==id||!dlg.open)return;finished=true;clearTimeout(timeout);busy=false;void run('notice',{room:view.room,enabled:granted===true},status);};
      sdk.requestWriteAccess(cb);
-    }catch{busy=false;status.textContent='Не удалось открыть запрос Telegram. Обнови Telegram или открой чат с ботом.';if(!card.querySelector('a'))card.append(link('Открыть чат с AOZ Hub',bot));}
-   }),button('Не сейчас',()=>run('notice',{room:view.room,enabled:false},status),true));
+    }catch{busy=false;status.textContent=ownerCopy().noticeError;if(!card.querySelector('a'))card.append(link(ownerCopy().botChat,bot));}
+   }),button(ownerCopy().later,()=>run('notice',{room:view.room,enabled:false},status),true));
   }
   card.append(status);return card;
  }
  function owner(){
-  dlg.lang='ru';dlg.dir='ltr';body.replaceChildren();
+  dlg.lang=lang()==='ka'?'ka':'ru';dlg.dir='ltr';body.replaceChildren();
   const error=make('p',null,'aop-status');error.role='status';
   if(!view.room){
-   const form=make('form',null,'aop-card'),[l,t]=field('Название альянса','title','text',80);
-   form.append(make('h3','Закрытый пилот'),make('p','Доступ открыт только тебе. После создания кабинета здесь можно проверить сборы и ответы.'),l,submit('Создать кабинет'),error);
+   const form=make('form',null,'aop-card'),[l,t]=field(ownerCopy().allianceName,'title','text',80);
+   form.append(make('h3',ownerCopy().pilot),make('p',ownerCopy().pilotHint),l,submit(ownerCopy().createRoom),error);
    form.addEventListener('submit',e=>{e.preventDefault();void run('create',{title:t.value.trim()},error);});
    body.append(form);return;
   }
   body.append(make('h3',view.title+' · R5'),consent());
-  const f=make('form',null,'aop-card'),[l,t]=field('Событие','title','text',100),[dl,d]=field('Начало по времени телефона','start','datetime-local');
-  f.append(make('h3','Новый сбор'),l,dl,submit('Создать событие'),error);
+  const f=make('form',null,'aop-card'),[l,t]=field(ownerCopy().event,'title','text',100),[dl,d]=field(ownerCopy().eventStart,'start','datetime-local');
+  f.append(make('h3',ownerCopy().newEvent),l,dl,submit(ownerCopy().createEvent),error);
   f.addEventListener('submit',e=>{e.preventDefault();const dt=new Date(d.value);if(!Number.isFinite(dt.getTime()))return;void run('new_event',{room:view.room,title:t.value.trim(),start:dt.toISOString()},error)});
   body.append(f);
-  if(!(view.events??[]).length){body.append(make('p','Событий пока нет.'));return;}
+  if(!(view.events??[]).length){body.append(make('p',ownerCopy().empty));return;}
   for(const event of view.events){
-   const row=make('div',null,'aop-card');const outcome=event.your_answer==='yes'?'Буду':event.your_answer==='no'?'Не буду':'Нет ответа';
-   row.append(make('h3',event.title),make('p',new Date(event.start).toLocaleString('ru-RU')+(event.cancelled?' · Отменено':' · '+outcome)));
+   const row=make('div',null,'aop-card');const outcome=event.your_answer==='yes'?ownerCopy().yes:event.your_answer==='no'?ownerCopy().no:ownerCopy().unanswered;
+   row.append(make('h3',event.title),make('p',new Date(event.start).toLocaleString(ownerLocale())+(event.cancelled?' · '+ownerCopy().cancelled:' · '+outcome)));
    if(!event.cancelled&&Date.parse(event.start)>Date.now()){
-    row.append(button('Буду',()=>run('respond',{room:view.room,event:event.id,answer:'yes',revision:event.revision},error),true),
-     button('Не буду',()=>run('respond',{room:view.room,event:event.id,answer:'no',revision:event.revision},error),true),
-     button('Отменить событие',()=>{if(confirm('Отменить это событие?'))void run('cancel_event',{room:view.room,event:event.id},error)},true));
+    row.append(button(ownerCopy().yes,()=>run('respond',{room:view.room,event:event.id,answer:'yes',revision:event.revision},error),true),
+     button(ownerCopy().no,()=>run('respond',{room:view.room,event:event.id,answer:'no',revision:event.revision},error),true),
+     button(ownerCopy().cancelEvent,()=>{if(confirm(ownerCopy().confirmCancel))void run('cancel_event',{room:view.room,event:event.id},error)},true));
    }
    const list=(view.history??[]).filter(h=>h.event===event.id);
-   if(list.length){const d=make('details');d.append(make('summary','Изменения ответов'));const w={yes:'Буду',no:'Не буду'};
-    for(const h of list)d.append(make('p',w[h.old]+' → '+w[h.answer]+' · '+new Date(h.at).toLocaleString('ru-RU')+(h.late?' · Поздний отказ':'')));
+   if(list.length){const d=make('details');d.append(make('summary',ownerCopy().history));const w={yes:ownerCopy().yes,no:ownerCopy().no};
+    for(const h of list)d.append(make('p',w[h.old]+' → '+w[h.answer]+' · '+new Date(h.at).toLocaleString(ownerLocale())+(h.late?' · '+ownerCopy().late:'')));
     row.append(d);}
    body.append(row);
   }

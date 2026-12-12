@@ -10,9 +10,11 @@
       if(!Array.from(language.options).some(o=>o.value==='zh-hans'))language.add(new Option('简体中文','zh-hans'));if(!Array.from(language.options).some(o=>o.value==='ka'))language.add(new Option('ქართული','ka'));language.value=HubLocales.normalize(initial)||'en';
       document.documentElement.lang=initial;
     }
+    const initialTitle=document.title;
     const updatePreview=()=>{
       const entry=enabled?packs[language.value]:null;
-      language.setAttribute('aria-label',entry?.label||'Language');
+      language.setAttribute('aria-label',language.value==='ka'?'აპის ენა':entry?.label||'Language');
+      document.title=language.value==='ka'?'კუნძული · AOZ Community Hub':initialTitle;
       globalThis.aozPreviewTables=entry?.copy;
     };
     updatePreview();

@@ -473,7 +473,9 @@ const CityProfileUI = (() => {
       const localStats = device.systems?.details?.stats || {}, cloudStats = server.systems?.details?.stats || {};
       for (const stat of CityImportDetails.stats) {
         const toText = value => CitySmartImport.format(value, lang());
-        diff(stat.labels[lang()], display(localStats[stat.id], toText), display(cloudStats[stat.id], toText));
+        const label = lang() === 'ka' && typeof CityImportGeorgianCopy !== 'undefined' ?
+          CityImportGeorgianCopy.stats[stat.id] : stat.labels[lang()];
+        diff(label, display(localStats[stat.id], toText), display(cloudStats[stat.id], toText));
       }
       if (!rows.length) return null;
       const table = node('table', 'cpCloudDiff');

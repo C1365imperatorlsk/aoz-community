@@ -5,8 +5,9 @@
   const splash=document.getElementById('aozSplash');
   const logo=document.getElementById('aozSplashLogo');
   const config=globalThis.AOZ_HUB_SYNC_PREVIEW_CONFIG;
-  const ru=/^ru\b/i.test(String(globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language));
-  if(ru)splash.setAttribute('aria-label','Загрузка AOZ Community Hub');
+  const launchLocale=String(globalThis.Telegram?.WebApp?.initDataUnsafe?.user?.language_code||navigator.language);
+  if(/^ru\b/i.test(launchLocale))splash.setAttribute('aria-label','Загрузка AOZ Community Hub');
+  if(/^ka\b/i.test(launchLocale))splash.setAttribute('aria-label','AOZ Community Hub იტვირთება');
   const sharp=new Image();
   sharp.onload=()=>{if(!splash.hidden&&sharp.naturalWidth>0)logo.src=sharp.src};
   sharp.src='../assets/aoz-splash-512.svg';

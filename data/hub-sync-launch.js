@@ -36,7 +36,7 @@
   if(window.top!==window||!['/aoz-community/','/aoz-community/index.html'].includes(location.pathname))return;
   const parent=document.currentScript;
   if(!parent?.src)return;
-  const s=document.createElement('script');s.src=new URL('./alliance-pilot.js?v=1',parent.src).href;
+  const s=document.createElement('script');s.src=new URL('./alliance-pilot.js?v=ka-2',parent.src).href;
   const ready=()=>document.head.append(s);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

@@ -12,14 +12,14 @@ const embedded = (file, id) => JSON.parse(read(file).match(
 const context = vm.createContext({ lang: () => 'en' });
 
 for (const file of [
-  'hub-locales', 'city-import-details', 'tactical-search-index', 'plane-development', 'plane-ui',
+  'hub-locales', 'city-import-details', 'city-import-ka', 'tactical-search-index', 'plane-development', 'plane-ui',
   'officer-planner', 'officer-equipment', 'officer-equipment-ui', 'officer-learnable', 'officer-extra-stats',
   'island-source', 'island-names', 'island-locales', 'island-core',
   'technology-data', 'technology-locales', 'technology-core', 'commander-data'
 ]) vm.runInContext(read('data/' + file + '.js'), context, { filename: file });
 
 const game = vm.runInContext(`({
-  HubLocales, CityImportDetails, aozSearchCatalog, planeDevelopmentData, planeNames, planeIds,
+  HubLocales, CityImportDetails, CityImportGeorgianCopy, aozSearchCatalog, planeDevelopmentData, planeNames, planeIds,
   planeAttributes, planeAttributeIds, officerSource, officerAuditData, officerExtraStats,
   officerEquipmentData, officerEquipmentNames, officerEquipmentSkillNames, officerEquipmentWords,
   officerLearnableData, officerLearnableEffects1724,
@@ -66,7 +66,11 @@ function define(id, unit, reportId, scope) {
   verifiedIds.add(id);
   stats[id] = {unit, labels: {}, sources: []};
   if (scope) stats[id].scope = scope;
-  if (reportId) labels(id, details.get(reportId).labels);
+  if (reportId) {
+    labels(id, details.get(reportId).labels);
+    const displayName = game.CityImportGeorgianCopy.stats[reportId];
+    if (displayName) labels(id, {ka: displayName});
+  }
 }
 function percentIds(ids) {
   for (const id of ids) if (!verifiedIds.has(id)) define(id, 'percent');
@@ -129,6 +133,7 @@ const meleeReduction = {
   id: 'Pengurangan damage yang diterima pasukan jarak dekat dari pasukan jarak dekat, menengah, dan jauh'
 };
 labels(50397384, meleeReduction);
+labels(50397384, {ka: 'ახლო მანძილის ჯარის მიერ ახლო, საშუალო და შორი მანძილის ჯარისგან მიღებული ზიანის შემცირება'});
 labels(50397384, {ru: 'Снижение урона для войска ближнего боя от бойцов ближнего, среднего и дальнего боя'});
 labels(50397384, {en: 'Reduces damage taken by melee troops from melee, mid-range and long-range troops'});
 // These names have a distinct object/direction in the game. Avoid aliases that
@@ -157,9 +162,9 @@ for (const [i, [range,caseForm]] of [['ближнего','ближнем'],['с�
 }
 labels(50397384,{ru:'Снижение урона, получаемого войсками ближнего боя от войск ближнего, среднего и дальнего боя'});
 labels(50397438, {en: 'Reduces defense of enemy long-range troops'});
-labels(50397254, {en: 'Troop attack'});
-labels(50397255, {en: 'Troop HP'});
-labels(50397279, {en: 'Troop defense'});
+labels(50397254, {en: 'Troop attack', ka: 'ჯარის შეტევა'});
+labels(50397255, {en: 'Troop HP', ka: 'ჯარის სიცოცხლის ქულები'});
+labels(50397279, {en: 'Troop defense', ka: 'ჯარის დაცვა'});
 
 // Target routes and titles are stored once. Each effect links to a target and
 // records its first unlock and the verified values at the first and last steps.
@@ -233,6 +238,8 @@ const titanCopy = JSON.parse(hub.match(/^const titanCopy=(\{.*?\});/m)[1]);
 const titanOwners = JSON.parse(hub.match(/^const empressCopy=(\{.*?\});/m)[1]);
 // Reuse the actual localized Titan UI for the four targeted attributes only.
 const localizedTitanCopy = {...titanCopy};
+localizedTitanCopy.ka = JSON.parse(hub.match(/^titanCopy\.ka=(\{[^\n]*\});/m)[1]);
+titanOwners.ka = JSON.parse(hub.match(/^empressCopy\.ka=(\{[^\n]*\});/m)[1]);
 for (const lang of ['zh','hr','it']) {
   localizedTitanCopy[lang] = JSON.parse(hub.match(new RegExp('^titanCopy\\.'+lang+'=(\\{.*?\\});','m'))[1]);
 }
@@ -240,6 +247,7 @@ localizedTitanCopy['zh-hans'] = JSON.parse(hub.match(/titanCopy\['zh-hans'\]=(\{
 const titanStatWords = lang => hubTranslations[lang]?.tables.titanCopy ||
   {...localizedTitanCopy[lang], ...titanOwners[lang]};
 const planeStages = JSON.parse(hub.match(/,words=(\{"ru":\["Уровень самол.та".*?\}),root=/)[1]);
+planeStages.ka = JSON.parse(hub.match(/^words\.ka=(\[[^\n]*\]);/m)[1]);
 const equipmentNames = (who,i) => byLanguage(lang => {
   context.aozPreviewTables = hubTranslations[lang]?.tables;
   context.lang = () => lang;

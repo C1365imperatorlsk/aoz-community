@@ -2,7 +2,9 @@ const CityImportUI = (() => {
   'use strict';
   function install({node, button, lang, fmt, stamp, game, profile, canWrite, commit, revealFeedback, guestNotice = ''}) {
     const w = previewCopy?.screenshots || cityImportWords[lang], screen = CityImportDetails;
-    const display = lang === 'zh-hans' && typeof CityProfileSimplifiedCopy !== 'undefined' ? CityProfileSimplifiedCopy.details : null;
+    const display = lang === 'ka' && typeof CityImportGeorgianCopy !== 'undefined' ? CityImportGeorgianCopy :
+      lang === 'zh-hans' && typeof CityProfileSimplifiedCopy !== 'undefined' ? CityProfileSimplifiedCopy.details : null;
+    const gameLanguageNames = lang === 'ka' && typeof Intl.DisplayNames === 'function' ? new Intl.DisplayNames('ka', {type: 'language'}) : null;
     const statName = stat => display?.stats[stat.id] || stat.labels[lang] || stat.labels.en;
     const sectionName = (key, names) => display?.sections[key] || names[lang] || names.en;
     const section = node('section', 'cpSmart');
@@ -74,7 +76,7 @@ const CityImportUI = (() => {
       if (!result.rows.length) { revealFeedback(status); return; }
       const heading = node('h4', 'cpSmartHeading', w.ready);
       const source = node('p', 'cpHint');
-      source.append(node('bdi', '', (display?.title || screen.title[lang] || screen.title.en) + ' · ' + sources.map(l => screen.profile(l)?.name || l).join(' / ')));
+      source.append(node('bdi', '', (display?.title || screen.title[lang] || screen.title.en) + ' · ' + sources.map(l => gameLanguageNames?.of(l === 'zh' ? 'zh-Hant' : l) || screen.profile(l)?.name || l).join(' / ')));
       output.append(heading, source);
       const saved = profile().systems?.details?.stats || {};
       const controls = new Map();

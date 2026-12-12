@@ -64,6 +64,10 @@ async function calculate(page, {createGoal = true} = {}) {
   assert.equal(data.profiles.global.stock[1], '2500000');
   assert.equal(data.profiles.global.levels.main, 20);
   assert.equal(data.profiles.global.target, 22);
+  if (createGoal) {
+    const goals = data.profiles.global.systems?.goalQueue?.items;
+    assert(goals?.some(goal => goal.kind === 'build' && goal.building === 'wall' && goal.target === 3));
+  }
   return {totals, data};
 }
 
@@ -90,6 +94,12 @@ function withoutGoalIds(data) {
         const search = page.getByRole('searchbox',{name:'ძიება აპში'});
         await search.fill('City Wall');
         await page.locator('.at-result-item').filter({hasText:'City Wall'}).first().waitFor();
+        const stat = page.locator('.at-stat-summary strong');
+        for (const name of ['ჯარის შეტევა', 'Troop attack']) {
+          await search.fill(name + ' +1%');
+          await stat.filter({hasText:'ჯარის შეტევა'}).waitFor();
+          assert((await page.locator('.at-result-item').count()) > 0);
+        }
         await search.fill('არარსებული ტესტური ტექსტი');
         await page.getByText('შედეგები ვერ მოიძებნა',{exact:true}).waitFor();
         await chooseLanguage(page,'en');
