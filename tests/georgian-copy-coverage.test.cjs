@@ -9,16 +9,18 @@ const root = path.resolve(__dirname, '..');
 const georgian = /\p{Script=Georgian}/u;
 const read = file => fs.readFileSync(path.join(root, 'data', file + '.js'), 'utf8');
 const scope = vm.createContext({});
-for (const file of ['city-import-details', 'city-import-ka', 'officer-learnable', 'plane-ui',
+for (const file of ['city-import-details', 'city-import-ka', 'city-stock-game-words', 'officer-learnable', 'plane-ui',
     'titan-talents/empress-planner']) {
   vm.runInContext(read(file), scope, {filename: file});
 }
 
 test('Georgian review copy covers every import section and stat without an OCR profile', () => {
-  const {screen, copy} = vm.runInContext('({screen: CityImportDetails, copy: CityImportGeorgianCopy})', scope);
+  const {screen, copy, stock} = vm.runInContext('({screen: CityImportDetails, copy: CityImportGeorgianCopy, stock: CityStockGame})', scope);
   assert.deepEqual(Object.keys(copy.sections).sort(), Object.keys(screen.sections).sort());
   assert.deepEqual(Object.keys(copy.stats).sort(), Array.from(screen.stats, stat => stat.id).sort());
-  for (const value of [copy.title, ...Object.values(copy.sections), ...Object.values(copy.stats)]) {
+  assert.deepEqual(Object.keys(copy.languages).sort(), Object.keys(stock.profiles).sort());
+  assert(Array.from(screen.languages).every(language => copy.languages[language]));
+  for (const value of [copy.title, ...Object.values(copy.sections), ...Object.values(copy.stats), ...Object.values(copy.languages)]) {
     assert.match(value, georgian);
   }
   assert.equal(screen.profile('ka'), undefined);

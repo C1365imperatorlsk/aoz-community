@@ -52,6 +52,9 @@ const stockStub=`const readStock=async()=>({readings:{food:StockOCR.balance('200
       assert.equal(await conflict.locator('legend').textContent(),'მარშის სიჩქარე');
       assert.match(await p.locator('.cpSmartGroup > summary').first().textContent(),/^სამხედრო საქმე/u);
       assert.match(await p.locator('.cpSmartOutput > .cpHint').first().textContent(),/^დეტალები · ინგლისური/u);
+      const labels = await p.locator('.cpStockLanguage option').allTextContents();
+      assert.equal(labels.length,20);
+      assert(labels.every(label=>/[ა-ჰ]/u.test(label)));
     }
     const choice=conflict.locator('[data-city-ocr-include]');
     const field=conflict.locator('[data-city-ocr-value]');

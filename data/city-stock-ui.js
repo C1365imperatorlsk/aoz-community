@@ -75,7 +75,8 @@ const CityStockUI = (() => {
     const languageField=node('label','cpField cpStockLanguage',languageTitle);
     const languageSelect=node('select');
     const available=HubLocales.available.filter(({id})=>CityStockGame.profiles[id]);
-    for(const {id,label} of available)languageSelect.add(new Option(label,id));
+    const languageNames = lang === 'ka' && typeof CityImportGeorgianCopy !== 'undefined' ? CityImportGeorgianCopy.languages : null;
+    for(const {id,label} of available)languageSelect.add(new Option(languageNames?.[id] || label,id));
     languageSelect.value=available.some(p=>p.id===lang)?lang:'en';
     languageField.append(languageSelect);
     if (lang === 'ka') guide.append(node('p','cpHint','აირჩიეთ იმ თამაშის ენა, რომელზეც ეკრანის სურათია გადაღებული. ქართული ტექსტის ამოცნობა მიუწვდომელია.'));

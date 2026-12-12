@@ -1,6 +1,13 @@
 // Labels for reviewing imported values. OCR uses its original game-language profiles.
 const CityImportGeorgianCopy = {
   title: "დეტალები",
+  languages: {
+    ru: "რუსული", en: "ინგლისური", es: "ესპანური", vi: "ვიეტნამური", ar: "არაბული",
+    zh: "ტრადიციული ჩინური", hr: "ხორვატული", it: "იტალიური", pt: "პორტუგალიური (ბრაზილია)",
+    de: "გერმანული", nl: "ნიდერლანდური", fr: "ფრანგული", "zh-hans": "გამარტივებული ჩინური",
+    ja: "იაპონური", ko: "კორეული", th: "ტაილანდური", tr: "თურქული", pl: "პოლონური",
+    ms: "მალაიური", id: "ინდონეზიური"
+  },
   sections: {military: "სამხედრო საქმე", resources: "რესურსები", development: "განვითარება"},
   stats: {
     "march.count": "ფლოტი",
