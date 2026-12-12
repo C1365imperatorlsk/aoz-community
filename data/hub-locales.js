@@ -21,7 +21,8 @@ const HubLocales = (() => {
     ['tr','tr','Türkçe','🇹🇷',false],
     ['pl','pl','Polski','🇵🇱',false],
     ['ms','ms','Bahasa Melayu','🇲🇾',false],
-    ['id','id','Bahasa Indonesia','🇮🇩',false]
+    ['id','id','Bahasa Indonesia','🇮🇩',false],
+    ['ka','ka','ქართული','🇬🇪',true]
   ].map(([id,tag,label,flag,released,direction='ltr']) => Object.freeze({id,tag,label,flag,released:true,direction})));
   const available = Object.freeze(all.filter(x => x.released));
   const supported = Object.freeze(available.map(x => x.id));
@@ -59,5 +60,30 @@ const HubLocales = (() => {
   function languageTag(id) {
     return all.find(locale => locale.id === id)?.tag || 'en';
   }
-  return Object.freeze({all, available, supported, identify, normalize, pick, languageTag});
+  // The deployed sync contract accepts only its original language values.
+  // Keep the new client preference in the existing device storage adapter.
+  const devicePreferenceKey = 'aozHubDeviceLocale_v1';
+  function preference(storage) {
+    const device = storage.getItem(devicePreferenceKey);
+    if (device === 'auto' || device === 'ka') return device;
+    const manual = normalize(storage.getItem('aozHubManualLang'));
+    const legacy = normalize(storage.getItem('aozHubLang'));
+    return manual || (legacy !== 'ru' ? legacy : '') || 'auto';
+  }
+  function pickStored(storage, telegram, browser) {
+    let chosen = 'auto';
+    try { chosen = preference(storage); } catch {}
+    return pick(chosen, '', telegram, browser);
+  }
+  function savePreference(storage, id) {
+    if (id === 'auto' || id === 'ka') {
+      storage.setItem(devicePreferenceKey, id);
+      return;
+    }
+    if (!active.has(id)) return;
+    storage.setItem('aozHubManualLang', id);
+    storage.setItem('aozHubLang', id);
+    storage.removeItem(devicePreferenceKey);
+  }
+  return Object.freeze({all, available, supported, identify, normalize, pick, languageTag, preference, pickStored, savePreference});
 })();

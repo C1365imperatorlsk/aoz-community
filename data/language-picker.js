@@ -25,9 +25,10 @@ const HubLanguagePicker = (() => {
     'zh-hans': {title: '应用语言', change: '选择语言', close: '关闭语言菜单'},
     hr: {title: 'Jezik aplikacije', change: 'Odaberi jezik', close: 'Zatvori odabir jezika'},
     it: {title: 'Lingua dell’app', change: 'Scegli lingua', close: 'Chiudi selezione lingua'},
-    pt: {title: 'Idioma do aplicativo', change: 'Escolher idioma', close: 'Fechar seleção de idioma'}
+    pt: {title: 'Idioma do aplicativo', change: 'Escolher idioma', close: 'Fechar seleção de idioma'},
+  ka: {"title":"აპის ენა","change":"ენის არჩევა","close":"ენის არჩევის დახურვა"}
   };
-  function install({host, state, document: doc = document, window: win = window}) {
+  function install({host, state, automatic, document: doc = document, window: win = window}) {
     const make = (tag, cls, text) => {
       const el = doc.createElement(tag);
       if (cls) el.className = cls;
@@ -60,7 +61,8 @@ const HubLanguagePicker = (() => {
     closeButton.append(icon('m6 6 12 12M18 6 6 18', 'hlpCross'));
     header.append(globe(), title, closeButton);
     const list = make('div', 'hlpList'); list.setAttribute('role', 'listbox'); list.setAttribute('aria-labelledby', title.id);
-    const options = languages.map(({id: code, label, tag, flag: symbol}) => {
+    const choices = automatic ? [...languages, {id: 'auto', tag: '', label: '', flag: ''}] : languages;
+    const options = choices.map(({id: code, label, tag, flag: symbol}) => {
       const option = make('button', 'hlpOption'), name = make('span', 'hlpName', label);
       option.type = 'button'; option.dataset.language = code;
       option.setAttribute('role', 'option'); option.tabIndex = -1;
@@ -82,8 +84,10 @@ const HubLanguagePicker = (() => {
       trigger.setAttribute('aria-label', text.change + ': ' + locale.label);
       title.textContent = text.title; closeButton.setAttribute('aria-label', text.close);
       panel.dir = locale.direction; panel.lang = locale.tag;
-      options.forEach((option, i) => option.setAttribute('aria-selected', String(i === active)));
-      focused = active; options.forEach((option, i) => {option.tabIndex = i === focused ? 0 : -1;});
+      const selected = automatic?.selected() ? options.length - 1 : active;
+      if (automatic) options.at(-1).querySelector('.hlpName').textContent = automatic.label();
+      options.forEach((option, i) => option.setAttribute('aria-selected', String(i === selected)));
+      focused = selected; options.forEach((option, i) => {option.tabIndex = i === focused ? 0 : -1;});
     }
     function viewport() {
       const height = win.visualViewport?.height || win.innerHeight;
@@ -112,7 +116,7 @@ const HubLanguagePicker = (() => {
       closeTimer = win.setTimeout(() => {closeTimer = null; if (!opened) overlay.hidden = true;}, reduced() ? 0 : 180);
     }
     function choose(code) {
-      if (!languages.some(locale => locale.id === code)) return;
+      if (!choices.some(locale => locale.id === code)) return;
       state.value = code;
       state.dispatchEvent(new win.Event('change', {bubbles: true}));
       sync(); close();

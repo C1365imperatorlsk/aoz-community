@@ -1,6 +1,6 @@
 import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=3';
 import {plan,formatStage} from './artifacts-core.mjs';
-import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=set-bonuses-2';
+import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=ka-1';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
 const [{artifacts,sets},progress]=pack, panel=document.querySelector('#art-panel'),nav=document.querySelector('nav'),lookup=new Map(artifacts.map(x=>[x.id,x]));
 const requestedLang=new URL(location.href).searchParams.get('lang')||navigator.language;
@@ -16,6 +16,14 @@ const tabNames={5:t.legendary,4:t.epic,3:t.rare}, title=a=>zhHans?.artifactNames
 const stageLabel=(rows,i)=>zhHans?formatStage(rows,i).replace('★',' 星'):formatStage(rows,i);
 const normalizeSearch=s=>s.normalize('NFKC').toLocaleLowerCase(lang).replaceAll('ё','е');
 let view='all', search='', filter='', selected=570425388, from=-1,to=1,hold='';
+try {
+ const snapshot=window.parent.aozLocaleStateFor?.('artifacts');
+ if(snapshot&&['all','sets','upgrade'].includes(snapshot.view)&&lookup.has(snapshot.selected)){
+  ({view,search,filter,selected,from,to,hold}=snapshot);
+ }
+} catch {}
+window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold});
+
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
 function resetPlan(id){selected=id;from=-1;to=1;hold=''}
 function card(a,clickable=true){

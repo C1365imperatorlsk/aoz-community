@@ -51,7 +51,8 @@ const HubGuestNotice = (() => {
     tr: 'Misafir olarak yaptığın değişiklikler yalnızca uygulamayı kapatana kadar kalır.',
     pl: 'Zmiany gościa są przechowywane tylko do zamknięcia aplikacji.',
     ms: 'Perubahan tetamu hanya kekal sehingga anda menutup aplikasi.',
-    id: 'Perubahan sebagai tamu hanya bertahan sampai aplikasi ditutup.'
+    id: 'Perubahan sebagai tamu hanya bertahan sampai aplikasi ditutup.',
+  ka: "სტუმრის ცვლილებები მხოლოდ ამ სესიაში ინახება. გამოსვლამდე შეინახეთ სარეზერვო ასლი."
   };
   function describe(group, text, id) {
     const hint = document.createElement('p');

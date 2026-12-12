@@ -171,7 +171,8 @@ assert.deepEqual(report('Дополнительная атака × числен
 for(const locale of langs){
  assert.equal(Object.values(combat.words[locale]).length,25);
  for(const id of [50397384,50397438]){
-  const name=data.stats[id].labels[locale][0];
+  const names=data.stats[id].labels;
+  const name=(names[locale] || (locale==='ka' ? names.en : []))[0];
   assert.equal(combat.resolve(index,name+' 5,2%')?.id,String(id),locale+' '+name);
   const output=report(name+' 5,2%',locale);
   assert.equal(output.title,name);

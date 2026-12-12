@@ -1,7 +1,16 @@
 const TechnologyUI=(()=>{
  const C=TechnologyCore,groups=['academy','garage','alliance','allianceAcademy'],resources={67174403:'oil',67174409:'food',67174405:'steel',67174407:'minerals'},categories={academy:{1:'resources',2:'development',3:'war',4:'defense'},garage:{1:'fleets',2:'upgrades'},alliance:{16973833:'production',16973831:'war',16973835:'other'},allianceAcademy:{}};
- function install(root,language=()=> 'ru',onUsage=()=>{}){
+ function install(root,language=()=> 'ru',onUsage=()=>{},localeState){
   const key='aozTechnologyPlannerV1';let raw={};try{raw=JSON.parse((typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).getItem(key)||'{}')}catch{};if(!raw||typeof raw!=='object')raw={};let progress=raw.progress&&typeof raw.progress==='object'?raw.progress:{},tree=false;let state=C.normalize(raw.levels),speed=Number.isFinite(raw.speed)&&raw.speed>=0&&raw.speed<=100000?raw.speed:0,include=raw.include===true,group=groups.includes(raw.group)?raw.group:'academy',category='all',query='',view='catalog',selected=null;
+  if(localeState){
+   if(groups.includes(localeState.group))group=localeState.group;
+   if(localeState.category==='all'||Object.hasOwn(categories[group],localeState.category))category=localeState.category;
+   if(typeof localeState.query==='string')query=localeState.query;
+   tree=localeState.tree===true;
+   if(localeState.view==='plan')view='plan';
+   if(localeState.view==='detail'&&C.byId.has(localeState.selected)){view='detail';selected=localeState.selected;}
+  }
+  root.aozLocaleSnapshot=()=>({group,category,query,tree,view,selected});
   const L=()=>techLanguages.includes(language())?language():'en',T=()=>techWords[L()],name=x=>techName(x,L()),fmt=n=>new Intl.NumberFormat(L()==='zh'?'zh-TW':L(),{maximumFractionDigits:2}).format(n),level=n=>n===0?T().locked:fmt(n),effect=(id,v)=>C.percent(id)?fmt(v/10)+'%':fmt(v),resource=id=>T()[resources[id]]||String(id);
   const N=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};const B=(txt,fn,cls='')=>{const el=N('button',cls,txt);el.type='button';el.onclick=fn;return el};const save=()=>{try{(typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).setItem(key,JSON.stringify({levels:state,speed,group,include,progress}))}catch{}};const usage=()=>{try{onUsage('interact_tech')}catch{}};
   const allianceLike=item=>['alliance','allianceAcademy'].includes(item.group),isAllianceGroup=()=>['alliance','allianceAcademy'].includes(group),xpAt=(item,from)=>{const v=progress[item.id];return v&&v.level===from&&Number.isSafeInteger(v.xp)&&v.xp>=0?Math.min(v.xp,item.rows[from]?.xp||0):0};const range=item=>state[item.id]||[0,0];const setRange=(item,from,to)=>{state[item.id]=[from,to];save();usage()};

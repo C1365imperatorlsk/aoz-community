@@ -181,7 +181,7 @@
     // Only migrate previously account-scoped data. Legacy keys shared by a
     // WebView are never read or copied into another account.
     try{await client.migrate(k=>localStorage.getItem(k+':telegram:'+account),{accountScoped:true})}catch{}
-    const localOnly=/^aozMyCity_v1_(?:backups|pinned)$/;
+    const localOnly=/^(?:aozMyCity_v1_(?:backups|pinned)|aozHubDeviceLocale_v1)$/;
     const deviceKey=k=>{
       if(!localOnly.test(k)||config.credential()!==signed)throw Error('unknown-setting');
       return 'aozHubPreviewDevice_v1:'+account+':'+k;

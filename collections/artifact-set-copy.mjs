@@ -72,6 +72,7 @@ ms:[
 id:[
 'Bintang pada setiap artefak','Serangan, pertahanan, dan HP pasukan','Pengurangan kerusakan yang diterima pasukan jarak dekat','Pengurangan serangan musuh jarak menengah dan jauh','HP dan pertahanan pasukan','Serangan Titan dan pesawat tempur','Serangan, pertahanan, dan HP zombi biokimia','Bonus tambahan dalam pertempuran antarnegara','Batas pasukan armada',
 'Meningkatkan serangan, pertahanan, dan HP semua pasukanmu.','Pasukan jarak dekatmu menerima lebih sedikit kerusakan. Serangan pasukan musuh jarak menengah dan jauh berkurang.','Saat melawan komandan lain, turret menyerang kelompok musuh terbesar setiap 2 detik. Kerusakan bergantung pada jumlah pasukanmu yang masih hidup.','Meningkatkan HP dan pertahanan pasukanmu. Saat melawan komandan, kawanan menyerang tiga kelompok musuh secara acak setiap 10 detik. Kerusakan bergantung pada pasukanmu yang bertahan. Kawanan mengutamakan sasaran berperisai dan menimbulkan kerusakan 20% lebih besar pada mereka.','Meningkatkan serangan kedua Titan dan pesawat tempur selama 20 detik pertama pertempuran.','Meningkatkan serangan, pertahanan, dan HP zombi biokimia. Bonus 20% lebih besar dalam pertempuran antarnegara.','Meningkatkan jumlah maksimum pasukan dalam armada.'],
+  ka: ["თითოეული არტეფაქტის ვარსკვლავები","ჯარის შეტევა, დაცვა და სიცოცხლის ქულები","ახლო მანძილის ჯარის მიღებული ზიანის შემცირება","მტრის საშუალო და შორი მანძილის ჯარის შეტევის შემცირება","ჯარის სიცოცხლის ქულები და დაცვა","ტიტანისა და თვითმფრინავის შეტევა","ბიოქიმიური ზომბების შეტევა, დაცვა და სიცოცხლის ქულები","დამატებითი ბონუსი ერებს შორის ბრძოლაში","ფლოტის ტევადობა","ზრდის მთელი თქვენი ჯარის შეტევას, დაცვასა და სიცოცხლის ქულებს.","თქვენი ახლო მანძილის ჯარი ნაკლებ ზიანს იღებს. მტრის საშუალო და შორი მანძილის ჯარის შეტევა მცირდება.","სხვა მეთაურებთან ბრძოლაში კოშკურა ყოველ 2 წამში ურტყამს მტრის უდიდეს ჯგუფს. ზიანი გადარჩენილი ჯარის რაოდენობაზეა დამოკიდებული.","ზრდის მთელი ჯარის სიცოცხლის ქულებსა და დაცვას. მეთაურებთან ბრძოლაში გუნდი ყოველ 10 წამში ურტყამს სამ შემთხვევით ჯგუფს. ზიანი გადარჩენილი ჯარის რაოდენობაზეა დამოკიდებული. ფარიან სამიზნეებს პირველ რიგში უტევს და 20%-ით მეტ ზიანს აყენებს.","ზრდის ორივე ტიტანისა და თვითმფრინავის შეტევას ბრძოლის პირველი 20 წამის განმავლობაში.","ზრდის ბიოქიმიური ზომბების შეტევას, დაცვასა და სიცოცხლის ქულებს. ერებს შორის ბრძოლაში ბონუსი 20%-ით ძლიერია.","ზრდის ფლოტში ჯარის მაქსიმალურ რაოდენობას."]
 };
 const damageFactorLabel={
  ru:'Множитель урона',
@@ -94,6 +95,7 @@ const damageFactorLabel={
  pl:'Mnożnik obrażeń',
  ms:'Pengganda kerosakan',
  id:'Pengali kerusakan',
+  ka: "ზიანის მამრავლი"
 };
 const definitions={
  101711874:[9,[[1,'ratio',[50397254,50397255,50397279]]]],

@@ -15,7 +15,7 @@ const keys = value => Object.keys(value).sort();
 const expected = [...languages].sort();
 const examples = {split:'9+116',integer:'+235',percent:'-42.75%',ratio:'+43 (9.5%)',hourly:'300/h+67.75/h',interval:'+2/90s'};
 test('shared OCR profiles, dictionaries and both import interfaces match',()=>{
-  for(const table of [screen.profiles,screen.model,screen.title,words,videoWords,...Object.values(screen.sections)])
+  for(const table of [screen.profiles,screen.model,screen.title,...Object.values(screen.sections)])
     assert.deepEqual(keys(table),expected);
   assert.deepEqual([...screen.languages].sort(),expected);
   assert.equal(new Set(screen.stats.map(s=>s.id)).size,screen.stats.length);
@@ -39,6 +39,8 @@ test('shared OCR profiles, dictionaries and both import interfaces match',()=>{
     assert.ok(p.units.length===2&&p.units.every(x=>typeof x==='string'&&x.trim()));
     assert.ok(typeof p.parallelAllowed==='boolean');
     for(const key of ['beta','arabicBetaHint','arabicBetaReview'])assert.ok(videoWords[lang][key]?.trim(),lang+' '+key);
+  }
+  for(const lang of [...languages,'ka']){
     for(const table of [words,videoWords]){
       assert.deepEqual(keys(table[lang]),keys(table.en));
       for(const key of keys(table.en)){
@@ -48,6 +50,8 @@ test('shared OCR profiles, dictionaries and both import interfaces match',()=>{
       }
     }
   }
+  assert.equal(screen.profile('ka'),undefined);
+  for(const table of [words,videoWords])assert.deepEqual(keys(table),[...languages,'ka'].sort());
   assert.equal(screen.profile('__proto__'),undefined);
   assert.deepEqual(plain(screen.modelsFor('unlisted')),['eng']);
   assert.deepEqual(plain(screen.discoveryLanguages('global')),['ru','ar','zh','vi']);

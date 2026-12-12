@@ -18,7 +18,8 @@ const uiRows = {
  tr:'Askerî rütbeler|Birlik bonuslarını ve gereken liyakati görmek için bir rütbe seç.|Rütbe|Gereken liyakat|Birlik saldırısı|Birlik sağlığı|Sefer kapasitesi|Rütbe seç|Önceki rütbe|Sonraki rütbe',
  pl:'Stopnie wojskowe|Wybierz stopień, aby sprawdzić premie oddziałów i wymagane zasługi.|Stopień|Wymagane zasługi|Atak oddziałów|Zdrowie oddziałów|Limit wojsk w marszu|Wybierz stopień|Poprzedni stopień|Następny stopień',
  ms:'Kedudukan Ketenteraan|Pilih kedudukan untuk melihat bonus pasukan dan merit yang diperlukan.|Kedudukan|Merit diperlukan|Serangan pasukan|Nyawa pasukan|Had unit armada|Pilih kedudukan|Kedudukan sebelumnya|Kedudukan seterusnya',
- id:'Pangkat militer|Pilih pangkat untuk melihat bonus pasukan dan poin jasa yang diperlukan.|Pangkat|Poin jasa diperlukan|Serangan pasukan|Kesehatan pasukan|Kapasitas pengerahan|Pilih pangkat|Pangkat sebelumnya|Pangkat berikutnya'
+ id:'Pangkat militer|Pilih pangkat untuk melihat bonus pasukan dan poin jasa yang diperlukan.|Pangkat|Poin jasa diperlukan|Serangan pasukan|Kesehatan pasukan|Kapasitas pengerahan|Pilih pangkat|Pangkat sebelumnya|Pangkat berikutnya',
+  ka: "სამხედრო წოდებები|აირჩიეთ წოდება ჯარის ბონუსებისა და Merit-ის მოთხოვნების სანახავად.|წოდება|საჭირო Merit|ჯარის შეტევა|ჯარის სიცოცხლის ქულები|ფლოტის ტევადობა|აირჩიეთ წოდება|წინა წოდება|შემდეგი წოდება"
 };
 const nameRows = {
  ru:'Новобранец|Рядовой|Рядовой первого класса|Сержант|Мастер-сержант|Прапорщик|Младший лейтенант|Лейтенант|Капитан|Майор|Подполковник|Полковник|Бригадный генерал|Генерал|Генерал армии|Маршал|Главный маршал|Фельдмаршал',

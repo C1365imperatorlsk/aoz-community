@@ -12,6 +12,7 @@
     shielder:'Shielder',armored:'Armored soldier',empCannon:'EMP cannon',biochemicalZombie:'Biochemical zombie'};
   const observedCopy={
     ru:['Время с экрана, дд:чч:мм:сс','Время с экрана','Стоимость базовая, без скидок за вербовку.'],
+    ka:['თამაშში ნაჩვენები დრო (დღ:სთ:წთ:წმ)','თამაშში ნაჩვენები დრო','რესურსების საბაზო ღირებულება გაწვევის ფასდაკლების გარეშე.'],
     en:['Time shown in game, dd:hh:mm:ss','Time shown in game','Base resource cost, before recruitment discounts.'],
     es:['Tiempo del juego, dd:hh:mm:ss','Tiempo del juego','Coste base sin descuentos de reclutamiento.'],
     vi:['Thời gian trong game, dd:hh:mm:ss','Thời gian trong game','Chi phí cơ bản chưa gồm giảm giá tuyển quân.'],

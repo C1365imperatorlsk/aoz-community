@@ -1,4 +1,4 @@
-import {labels} from './locales.mjs?v=locale-3';
+import {labels} from './locales.mjs?v=ka-1';
 import {decorationsZhHans,decorationLanguage} from './zh-hans.mjs';
 import {calculate} from './calc.mjs';
 const data=await fetch('./decorations.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
@@ -15,6 +15,13 @@ const name=x=>localized?.itemNames[x.id]||(lang==='ru'?x.name||x.en:x.en||x.name
 const type=x=>x.type.startsWith('cityComponent')?T.comp:['avatarFrame','chatBubble','avatar','nameplate'].includes(x.type)?T.appearance:names[x.type];
 const items=new Map(data.items.map(x=>[x.id,x]));const types=[T.all,T.city,T.guardian,T.march,T.appearance,T.comp,T.domain];
 let active='learn', selected=69074949;
+let localeState;
+try {localeState=window.parent.aozLocaleStateFor?.('decorations');} catch {}
+if(localeState&&['learn','catalog','sets'].includes(localeState.active)&&items.has(localeState.selected)){
+ ({active,selected}=localeState);
+}
+window.aozLocaleSnapshot=()=>({active,selected,values:['from','to','stock'].map(id=>$('#'+id)?.value)});
+
 const E=(tag,t,c)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;if(c)el.className=c;return el};
 const B=(t,fn)=>{const b=E('button',t);b.type='button';b.onclick=fn;return b};
 const norm=t=>t.toLocaleLowerCase(localeTag).replaceAll('ё','е').trim();
@@ -63,6 +70,7 @@ function lesson(){
   }
   if(plan.steps.length){const d=E('details'),ol=E('ol');d.append(E('summary',T.steps));for(const r of plan.steps)ol.append(E('li',levelNumber(T.step,r.level)+' · '+(r.materials.map(m=>fmt(m.qty)).join(' + ')||T.free)));d.append(ol);result.append(d)}
  }
+ if(localeState?.values){[f,t,s].forEach((field,i)=>{if(typeof localeState.values[i]==='string')field.value=localeState.values[i]});localeState=null;}
  fields.oninput=paint;paint();
  const children=list().filter(a=>a.parent===item.id);
  if(children.length){panel.append(E('h2',T.compGroup,'separate'));const group=E('div',null,'list');for(const obj of children)group.append(row(obj,()=>open(obj.id)));panel.append(group)}

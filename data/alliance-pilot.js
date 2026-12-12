@@ -22,7 +22,8 @@ const dict={
  tr:['İttifak odası','Erişim kapalı','Yöneticiden erişim isteyin.','Erişim iste','Kapat'],
  pl:['Pokój sojuszu','Dostęp jest zamknięty','Poproś administratora o dostęp.','Poproś o dostęp','Zamknij'],
  ms:['Bilik pakatan','Akses ditutup','Minta akses daripada pentadbir.','Minta akses','Tutup'],
- id:['Ruang aliansi','Akses ditutup','Minta akses kepada administrator.','Minta akses','Tutup']
+ id:['Ruang aliansi','Akses ditutup','Minta akses kepada administrator.','Minta akses','Tutup'],
+  ka: ["ალიანსის ოთახი","წვდომა დახურულია","წვდომისთვის მიმართეთ ადმინისტრატორს.","წვდომის მოთხოვნა","დახურვა"]
 };
 function lang(){
  const x=String(document.documentElement.lang??'').toLowerCase();

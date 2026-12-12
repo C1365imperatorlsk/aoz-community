@@ -115,7 +115,7 @@ test('revisions are rechecked after acquiring storage lock; failed backup leaves
   assert.equal(denied.data.get(core.storageKey), raw(15));
 });
 
-test('preview locale selects recovery messages on all 20 application languages', async () => {
+test('preview locale selects recovery messages on all 21 application languages', async () => {
   const supported = vm.runInContext(fs.readFileSync(path.join(root, 'data/hub-locales.js'), 'utf8') + '\nHubLocales.supported', context);
   const buttons = new Set(), guestLabels = new Set();
   const sessionHint = vm.runInContext(fs.readFileSync(path.join(root, 'data/hub-sync-storage.js'), 'utf8') + '\nHubGuestNotice.text', context);
@@ -130,8 +130,8 @@ test('preview locale selects recovery messages on all 20 application languages',
     env.open(); await env.choose(raw(26));
     assert.match(env.host.textContent, /Test account A/);
   }
-  assert.equal(buttons.size, 20);
-  assert.equal(guestLabels.size, 20);
+  assert.equal(buttons.size, 21);
+  assert.equal(guestLabels.size, 21);
 });
 
 const conflictFile = JSON.stringify({format: 'aoz-hub-conflict-backup', schema: 2, accountId: 'A',

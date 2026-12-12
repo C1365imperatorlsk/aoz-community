@@ -78,6 +78,7 @@ const CityStockUI = (() => {
     for(const {id,label} of available)languageSelect.add(new Option(label,id));
     languageSelect.value=available.some(p=>p.id===lang)?lang:'en';
     languageField.append(languageSelect);
+    if (lang === 'ka') guide.append(node('p','cpHint','აირჩიეთ იმ თამაშის ენა, რომელზეც ეკრანის სურათია გადაღებული. ქართული ტექსტის ამოცნობა მიუწვდომელია.'));
     const pick = button(ui.choose, () => file.click());
     pick.classList.add('cpSmartPrimary');
     const stop = button(ui.cancel, () => {

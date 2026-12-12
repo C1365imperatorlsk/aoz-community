@@ -19,3 +19,20 @@ test('board filter labels are translated in every supported language', async () 
     assert.notEqual(locales.t(lang,key), locales.t(lang,'error_default'), lang + ':' + key);
   }
 });
+
+test('Georgian board copy has every English key and the same parameters', async () => {
+  const scope = vm.createContext({});
+  for (const name of ['hub-locales.js','board09-locales.js']) {
+    vm.runInContext(await readFile(new URL('../data/' + name, import.meta.url), 'utf8'), scope);
+  }
+  const locales = scope.AOZBoard09Locales;
+  assert.equal(locales.bcp47('ka-GE'),'ka');
+  const tokens = {count:'XcountX',done:'XdoneX',total:'XtotalX',percent:'XpercentX',version:'XversionX',username:'XusernameX'};
+  const placeholders = text => text.match(/X\w+?X/g)?.sort() || [];
+  for (const key of locales.keys) {
+    assert.ok(locales.has('ka',key),key);
+    const translated = locales.t('ka',key,tokens);
+    assert.deepEqual(placeholders(translated),placeholders(locales.t('en',key,tokens)),key);
+    if (!key.startsWith('game_')) assert.match(translated,/[ა-ჰ]/u,key);
+  }
+});

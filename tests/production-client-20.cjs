@@ -37,7 +37,7 @@ const ids='en ru es vi ar zh hr it pt de nl fr zh-hans ja ko th tr pl ms id'.spl
   await page.evaluate(()=>window.aozFinishSplash?.());
   assert.equal(await page.locator('#lang').inputValue(),id);
   assert.equal(await page.evaluate(()=>localStorage.getItem('aozHubManualLang')),id);
-  assert.equal(await page.evaluate(()=>HubLocales.supported.length),20);
+  assert.deepEqual((await page.evaluate(()=>HubLocales.supported)).sort(),[...ids,'ka'].sort());
   assert(await page.locator('#board09Open').evaluate(el=>el.hidden));
   const service=ids.indexOf(id)<9?id:'en';
   assert(seen.some(x=>x.name==='aoz-board'&&x.data.lang===service));

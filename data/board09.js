@@ -34,14 +34,14 @@ window.AOZBoard09 = (() => {
     }
   }
 
-  function install({ root, config, language, telegram, prepareImage, onAvailable, onBackState, onDecline }) {
+  function install({ root, config, language, uiLanguage=language, telegram, prepareImage, onAvailable, onBackState, onDecline }) {
     const endpoint = targetUrl(config.endpoint);
     const locales = window.AOZBoard09Locales;
     if (!endpoint || !locales) return null;
     const launchUrl = targetUrl(config.launchUrl);
     const imageOrigin = targetUrl(config.imageOrigin, endpoint.origin)?.origin;
-    const strings = (key, vars) => locales.t(language(), key, vars);
-    const displayLanguage = () => locales.bcp47(language());
+    const strings = (key, vars) => locales.t(uiLanguage(), key, vars);
+    const displayLanguage = () => locales.bcp47(uiLanguage());
     const rejectionReasons = ["mod_photos_unreadable","mod_photos_inappropriate","mod_wrong_category","mod_missing_details","mod_misleading","mod_prohibited","mod_duplicate"];
     const localizedReason = reason => rejectionReasons.includes(reason) ? strings(reason) : reason;
     const formatNumber = value => new Intl.NumberFormat(displayLanguage()).format(value);
@@ -52,7 +52,7 @@ window.AOZBoard09 = (() => {
     };
     const categoryName = slug => {
       const key = 'category_' + slug;
-      return locales.has(language(), key) ? strings(key) : slug;
+      return locales.has(uiLanguage(), key) ? strings(key) : slug;
     };
 
     let role = '';
@@ -341,7 +341,7 @@ window.AOZBoard09 = (() => {
         node('span', 'b9-pill', categoryName(listing.category)));
       if (withStatus && listing.status) {
         const key = 'status_' + listing.status;
-        const badge = node('span', 'b9-pill', locales.has(language(), key) ? strings(key) : strings('pendingModeration'));
+        const badge = node('span', 'b9-pill', locales.has(uiLanguage(), key) ? strings(key) : strings('pendingModeration'));
         badge.dataset.tone = listing.status;
         badges.append(badge);
       }
@@ -1458,7 +1458,7 @@ window.AOZBoard09 = (() => {
 
     function render() {
       root.lang = displayLanguage();
-      root.dir = locales.direction(language());
+      root.dir = locales.direction(uiLanguage());
       if (gallery?.open) gallery.close();
       const shell = node('div', 'b9-shell');
       shell.append(nodeWithChildren('div', 'b9-hero', node('h2', '', strings('title')),

@@ -2,6 +2,7 @@
 'use strict';
 const HubConflictUI=(()=>{
  const words={
+ ka:'აირჩიეთ ასლი|ამ მოწყობილობის ასლის შენარჩუნება|ღრუბლოვანი ასლის გამოყენება|არჩევანის გამოყენება|ორივე ასლის ჩამოტვირთვა|მონაცემები შეიცვალა. განახლებული ასლები შეამოწმეთ.|აპი შეიძლება ხელახლა ჩაიტვირთოს. ჯერ დაასრულეთ შეუნახავი ცვლილებები.',
  'en':'Choose a copy|Keep this device|Use the cloud copy|Apply choices|Download both copies|The data changed. Review the updated copies.|Applying may reload the app. Finish any unsaved edits first.',
  'ru':'Выбери копию|Оставить на этом устройстве|Взять из облака|Применить выбор|Скачать обе копии|Данные изменились. Сверь обновлённые копии.|При применении приложение может перезагрузиться. Сначала закончи несохранённые правки.',
  'es':'Elige una copia|Conservar la de este dispositivo|Usar la copia en la nube|Aplicar selección|Descargar ambas copias|Los datos cambiaron. Revisa las copias actualizadas.|La aplicación podría recargarse. Termina primero los cambios sin guardar.',
