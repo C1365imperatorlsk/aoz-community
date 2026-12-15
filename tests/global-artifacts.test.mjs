@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {plan} from '../collections/artifacts-core.mjs';
 import {globalStats,nextBonus,searchEntries,localize} from '../collections/artifact-global.mjs';
+import {readFileSync} from 'node:fs';
+import {remaining,uiText} from '../collections/artifact-exploration.mjs';
 const require=createRequire(import.meta.url);
 const data=require('../collections/artifacts.global.json');
 const common=require('../collections/artifacts.json');
@@ -63,4 +65,34 @@ test('Global search sources are independent of the original stat index',()=>{
  };
  check(50397513,101711880,['setStars',4],1.6,12.8);
  check(50397423,570425398,['artifact',3,0,0],1.5,59.5);
+});
+
+test('Each available new icon has a unique WebP matching the item ID',()=>{
+ const files=new Set();
+ for(const item of data.artifacts){
+  if(!item.image){assert.equal(item.id,570425398);continue}
+  assert.equal(item.image,item.id+'.webp');
+  const bytes=readFileSync(new URL('../collections/art/'+item.image,import.meta.url));
+  assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  files.add(bytes.toString('base64'));
+ }
+ assert.equal(files.size,data.artifacts.filter(item=>item.image).length);
+ assert(files.size>=9);
+});
+
+test('Each threshold depends on the lowest member, no bonus is summed twice',()=>{
+ assert.deepEqual(nextBonus(data.set,[6,8,5,7]),{reached:[4],next:6,missing:[0,0,1,0]});
+ assert.deepEqual(nextBonus(data.set,[0,0,0,0]).missing,[4,4,4,4]);
+ for(const [i,n] of data.set.stars.entries()){
+  const actual=nextBonus(data.set,[n,n,n,n]);
+  assert.deepEqual(actual.reached,data.set.stars.slice(0,i+1));
+  assert.equal(actual.next,data.set.stars[i+1]??null);
+ }
+});
+test('Limited exploration counts only valid runs since the full reward',()=>{
+ for(const lang of Object.keys(data.translations))assert(Object.values(uiText(lang)).every(v=>v.trim()));
+ for(const [done,stock] of [[NaN,0],[0,NaN],[-1,1],[50,0],[1.2,2],[0,-1],[12,1.5],['',0]])assert.equal(remaining(done,stock),null);
+ assert.deepEqual(remaining(0,0),{left:50,need:50});
+ assert.deepEqual(remaining(17,8),{left:33,need:25});
+ assert.deepEqual(remaining(49,2),{left:1,need:0});
 });

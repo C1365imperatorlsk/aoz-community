@@ -2,7 +2,7 @@ import {qualifiedTiers} from './artifacts-core.mjs';
 
 let pending;
 export function loadGlobal(){
- if(!pending)pending=fetch(new URL('./artifacts.global.json?v=1',import.meta.url))
+ if(!pending)pending=fetch(new URL('./artifacts.global.json?v=2',import.meta.url))
   .then(r=>{if(!r.ok)throw Error('Global artifacts');return r.json()})
   .catch(error=>{pending=null;throw error});
  return pending;

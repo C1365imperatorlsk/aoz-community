@@ -14,7 +14,11 @@ async function main() {
   const browser = await chromium.launch({executablePath: process.env.AOZ_CHROMIUM, args: ['--no-sandbox']});
   try {
     const context = await browser.newContext({viewport:{width:390,height:844}, reducedMotion:'reduce', serviceWorkers:'block'});
-    let account = 7001, stall = true, release, writes = 0;
+    let account = 7001, stall = true, release;
+    const sentStock = [];
+    let releaseWrite, firstWrite;
+    const holdWrite = new Promise(resolve => { releaseWrite = resolve; });
+    const intercepted = new Promise(resolve => { firstWrite = resolve; });
     const gate = new Promise(resolve => { release = resolve; });
     const errors = [];
 
@@ -47,7 +51,13 @@ async function main() {
         const message = request.postDataJSON();
         const owner = JSON.parse(new URLSearchParams(message.initData).get('user')).id;
         if (message.action === 'write') {
-          writes++;
+          const value = message.data.aozMyCity_v1;
+          sentStock.push(value ? JSON.parse(value).profiles.global.stock[0] : null);
+          // Keep the first write on reopen pending until the quota check is complete.
+          if (!stall && owner === 7001) {
+            firstWrite();
+            await holdWrite;
+          }
           return route.abort('failed');
         }
         return route.fulfill({headers,json:{ok:true,accountId:String(owner),profile:null}});
@@ -77,7 +87,6 @@ async function main() {
 
     const reopened = await open();
     assert.equal(await reopened.stock.inputValue(),'4321');
-    const writesBeforeFailure = writes;
     await reopened.page.evaluate(key=>{
       const set = Storage.prototype.setItem;
       Storage.prototype.setItem = function(name,value) {
@@ -89,7 +98,16 @@ async function main() {
     assert.match(await reopened.label.textContent(),/Unable to save changes/i);
     assert.equal(await reopened.page.evaluate(key=>JSON.parse(localStorage.getItem(key)).profiles.global.stock[0],cityKey),'4321');
     assert.equal(await reopened.page.locator('#status').isVisible(),false);
-    assert.equal(writes,writesBeforeFailure);
+    // The failed write is retried on a timer. Wait for a retry and inspect what it sent.
+    await Promise.race([intercepted, new Promise((_,reject) => {
+      setTimeout(()=>reject(new Error('Expected a pending cloud write')),12000).unref();
+    })]);
+    const retried = reopened.page.waitForRequest(req => req.url().endsWith('/aoz-hub-sync-beta') &&
+      req.method()==='POST' && req.postDataJSON().action==='write', {timeout:12000});
+    releaseWrite();
+    const saved = JSON.parse((await retried).postDataJSON().data.aozMyCity_v1);
+    assert.equal(saved.profiles.global.stock[0],'4321');
+    assert.ok(sentStock.every(value => value === '4321'), 'Only persisted city data may be retried');
     await reopened.page.close();
 
     account = 7002;

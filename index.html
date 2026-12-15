@@ -1350,7 +1350,7 @@ const previousLabels=hubLabels;hubLabels=()=>{previousLabels();if(api)api.render
 let artifactProfile=()=>null,artifactChoice=aozLocaleStateFor('artifacts')?.edition;
 let globalCatalog,globalCatalogRequest;
 function loadGlobalCatalog(){
- return globalCatalogRequest??=import('./collections/artifact-global.mjs?v=1').then(async api=>{
+ return globalCatalogRequest??=import('./collections/artifact-global.mjs?v=2').then(async api=>{
   const data=await api.loadGlobal();
   return globalCatalog={api,data};
  }).catch(()=>{globalCatalogRequest=null;return null});
@@ -1372,7 +1372,7 @@ try{(()=>{
   const l=previewLang||lang(),game=artifactEdition(),key=l+'-'+game;
   if(loaded===key)return;
   loaded=key;frame.title=names[l]||names.en;
-  frame.src=previewPage('collections/artifacts')+'?v=global-1&game='+game+'&lang='+encodeURIComponent(l);
+  frame.src=previewPage('collections/artifacts')+'?v=global-2&game='+game+'&lang='+encodeURIComponent(l);
  }
  window.aozSelectArtifactEdition=game=>{
   if(!['global','china'].includes(game))return false;

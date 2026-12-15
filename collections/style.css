@@ -20,7 +20,7 @@
 .art-picker-body{display:grid;gap:7px;border:1px solid #4b7186;border-radius:12px;background:#0d1c2b;padding:8px}
 .art-picker-body[hidden]{display:none}
 .art-picker-count{margin:0;padding-inline:2px;color:var(--quiet);font-size:.76rem}
-.art-picker-results{display:grid;gap:5px;max-height:272px;max-height:min(272px,42svh);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-color:#51738c #152638;padding:2px}
+.art-picker-results{display:grid;grid-auto-rows:max-content;gap:5px;max-height:272px;max-height:min(272px,42svh);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-color:#51738c #152638;padding:2px}
 .art-picker-option{min-height:56px;border-color:#314b63;border-radius:9px}
 .art-picker-option:hover,.art-picker-option:focus-visible{border-color:var(--aqua)}
 .art-picker-option[aria-current=true]{background:#1c4051;border-color:#629bb0}
@@ -65,10 +65,6 @@
 .art-set-tier.next :is(dt,dd){color:var(--gold)}
 .art-set-tier.reached{background:#103533}
 .art-set-tier.reached dd{color:#79e2c2}
-.artifact-card .art-emblem,.art-picker-thumb.art-emblem{background:radial-gradient(ellipse at 50% 86%,#29445c,#0e1c2a 80%);color:var(--aqua);display:grid;place-items:center}
-.art-emblem[data-quality="5"]{color:var(--gold);background:radial-gradient(ellipse at 50% 86%,#5a4426,#171f29 80%)}
-.art-emblem[data-quality="4"]{color:#deb8ff;background:radial-gradient(ellipse at 50% 86%,#45345c,#141e2c 80%)}
-.art-emblem svg{width:70%;height:70%;max-height:46px;max-width:46px}
 .art-header h1{font-size:clamp(1.65rem,8vw,2.125rem);line-height:1.35}
 .art-header nav{grid-template-columns:minmax(0,.85fr) minmax(0,1.05fr) minmax(0,1.18fr)}
 @media(max-width:338px){
@@ -82,3 +78,32 @@
 .art-set-link strong{display:block;font-size:1.05rem;margin:2px 0}
 .art-set-link>span:last-child{font-size:1.8rem}
 .art-retry{margin-top:6px}
+.artifact-card[data-rarity]{--glow:#32658a;grid-template-rows:auto auto 1fr auto;align-items:start}
+.artifact-card[data-rarity="4"]{--glow:#6e4f92}
+.artifact-card[data-rarity="5"]{--glow:#896532}
+.artifact-card[data-rarity] img.art-icon,.artifact-card .art-unavailable{
+ width:100%;height:clamp(107px,32vw,150px);padding:5px;background:radial-gradient(ellipse at 50% 52%,var(--glow),#0c1827 83%);border-radius:8px
+}
+.artifact-card[data-rarity] small{grid-row:4}
+.art-unavailable{color:var(--quiet);display:grid;place-items:center;text-align:center;font-size:.78rem;overflow-wrap:anywhere;line-height:1.25}
+.artifact-card[data-rarity] .art-unavailable{background:#101f2f}
+.art-missing{display:block;color:var(--quiet);font-size:.75rem;font-weight:400}
+.art-picker-text .art-picker-info{grid-column:1/3}
+img.art-icon{object-fit:contain;object-position:center}
+.set-member{grid-template-columns:clamp(44px,15vw,66px) minmax(0,1fr) auto}
+.set-member .set-icon{grid-row:1/3;width:100%;aspect-ratio:1;min-width:0;border-radius:8px;background:#0b1a2c;padding:2px;align-self:center}
+.set-member .set-stars{grid-column:2}
+.set-member label{grid-column:2/-1;overflow-wrap:anywhere}
+.set-active:empty{display:none}
+.set-active{color:#8ce7cb;border-bottom:1px solid #335065;margin-bottom:10px}
+.set-active dl,.art-exploration dl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:5px 10px;font-size:.875rem;margin:7px 0 12px;color:#e1edfa}
+.set-active dd,.art-exploration dd{margin:0;direction:ltr;font-weight:750;color:#8ce7cb}
+.art-exploration{background:#132639;border:1px solid var(--edge);border-radius:12px;margin:0 0 10px;padding:0 12px;overflow-wrap:anywhere}
+.art-exploration summary{padding:12px 0;color:var(--aqua);cursor:pointer;font-weight:700}
+.art-exploration bdi{white-space:nowrap}
+.art-exploration p{font-size:.88rem;color:var(--quiet);margin:0 0 12px}
+.art-exploration label{display:grid;grid-template-columns:minmax(0,1fr) 88px;align-items:center;gap:8px;font-size:.875rem;margin:8px 0}
+.art-exploration button,.art-exploration input{background:#0c1a2b;border:1px solid #466882;padding:6px 8px;border-radius:9px;font:inherit;color:inherit;min-height:44px;min-width:0}
+.art-exploration input[aria-invalid=true]{border-color:#ff967e}
+.art-exploration dl{padding-top:12px;margin-top:12px;border-top:1px solid #365068}
+.art-exploration button{background:#1b374f;width:100%;margin-bottom:12px;font-size:.875rem;color:var(--aqua);cursor:pointer}

@@ -1,7 +1,7 @@
 import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=4';
-import {loadGlobal,localize} from './artifact-global.mjs?v=1';
-import {renderPlanner} from './artifact-set-planner.mjs?v=1';
-import {emblem} from './artifact-emblems.mjs?v=1';
+import {loadGlobal,localize} from './artifact-global.mjs?v=2';
+import {renderPlanner} from './artifact-set-planner.mjs?v=2';
+import {renderExploration,uiText} from './artifact-exploration.mjs?v=1';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=ka-1';
 const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
@@ -26,6 +26,8 @@ const upgradeLabel={
 };
 const edition=['v1','v3','china'].includes(query.get('game')?.toLowerCase())?'china':'global';
 let extra,copy;
+const ui=uiText(lang);
+let exploration={open:false,done:'',stock:'0'};
 if(edition==='global'){
  try{extra=await loadGlobal()}catch{}
 }
@@ -81,9 +83,11 @@ try {
   ({view,search,filter,selected,from,to,hold}=snapshot);
   if(copy&&snapshot.stars?.length===stars.length)stars=[...snapshot.stars];
   openSets=snapshot.openSets??[];
+  if(copy&&snapshot.exploration)exploration={...snapshot.exploration};
+  if(!copy&&filter==='recent')filter='';
  }
 } catch {}
-window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold,edition,stars,
+window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold,edition,stars,exploration,
  openSets:[...panel.querySelectorAll('.artset[open]')].map(x=>Number(x.dataset.set))});
 
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
@@ -108,9 +112,20 @@ function setLink(){
  };
  return link;
 }
+function artwork(item,mode){
+ const className={picker:'art-picker-thumb',set:'set-icon',card:''}[mode];
+ if(!item.image)return el('span',ui.unavailable,'art-unavailable');
+ const img=el('img',null,className);
+ img.alt='';img.src='./art/'+item.image;
+ if(!extra?.rows[item.id])img.loading='lazy';
+ else img.classList.add('art-icon');
+ if(mode==='card'&&item.imageStyle==='scene')img.className='artifact-scene';
+ return img;
+}
 function card(a,clickable=true){
  const box=el(clickable?'button':'div',null,'artifact-card');box.dataset.item=a.id;if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('.art-picker-trigger')?.focus()}}
- if(a.image){const img=el('img');img.alt='';img.src='./art/'+a.image;img.loading='lazy';if(a.imageStyle==='scene')img.className='artifact-scene';box.append(img)}else box.append(emblem(el,a,'tile'));
+ box.append(artwork(a,'card'));
+ if(extra?.rows[a.id])box.dataset.rarity=a.quality;
  box.append(el('strong',title(a)));originalName(a,box);
  box.append(el('small',t.stars+' '+nf.format(a.maxStars)+(zhHans?' 星':' ★')));return box;
 }
@@ -137,9 +152,14 @@ function artifactPicker(a){
  const trigger=el('button',null,'art-picker-trigger'),body=el('div',null,'art-picker-body');
  const searchBox=el('input'),results=el('div',null,'art-picker-results'),count=el('p',null,'art-picker-count');
  const order=new Intl.Collator(lang,{sensitivity:'base',numeric:true});
- function thumb(item){
-  if(!item.image)return emblem(el,item,'art-picker-thumb art-picker-placeholder');
-  const img=el('img',null,'art-picker-thumb');img.src='./art/'+item.image;img.alt='';img.loading='lazy';return img;
+ function option(button,item,tail){
+  const text=row(item);
+  if(item.image)button.append(artwork(item,'picker'));
+  else{
+   button.classList.add('art-picker-text');
+   text.append(el('small',ui.unavailable,'art-missing'));
+  }
+  button.append(text,tail);
  }
  function row(item){
   const info=el('span',null,'art-picker-info');
@@ -152,7 +172,7 @@ function artifactPicker(a){
  trigger.type='button';trigger.setAttribute('aria-expanded','false');
  trigger.setAttribute('aria-controls',body.id);trigger.setAttribute('aria-label',t.choose+': '+title(a));
  const caret=el('span','⌄','art-picker-caret');caret.ariaHidden='true';
- trigger.append(thumb(a),row(a),caret);
+ option(trigger,a,caret);
  searchBox.type='search';searchBox.autocomplete='off';searchBox.enterKeyHint='search';searchBox.placeholder=t.search;searchBox.setAttribute('aria-label',t.search);
  count.setAttribute('role','status');
  results.setAttribute('role','group');results.setAttribute('aria-labelledby',caption.id);
@@ -166,7 +186,7 @@ function artifactPicker(a){
    const btn=el('button',null,'art-picker-option');btn.type='button';btn.dataset.artifact=String(item.id);
    if(item.id===a.id)btn.setAttribute('aria-current','true');
    const mark=el('span',item.id===a.id?'✓':'','art-picker-mark');mark.ariaHidden='true';
-   btn.append(thumb(item),row(item),mark);
+   option(btn,item,mark);
    btn.onclick=()=>{if(item.id===a.id){close();return}resetPlan(item.id);render();panel.querySelector('.art-picker-trigger')?.focus({preventScroll:true})};
    return btn;
   });
@@ -195,7 +215,7 @@ function render(){
    box.ontoggle=()=>{openSets=[...panel.querySelectorAll('.artset[open]')].map(x=>Number(x.dataset.set))};
    const custom=s.id===copy?.set.id,starMark=zhHans?'星':'★';
    const bonuses=renderSetBonuses(s.id,progress.sets[s.id]??[],{el,lang,nf,starMark,customGroups:custom?copy.groups:null});
-   if(custom)box.append(renderPlanner(s,bonuses,{el,nf,t,copy,title,lookup,stars,starMark}));
+   if(custom)box.append(renderPlanner(s,bonuses,{el,nf,t,copy,title,lookup,stars,starMark,artwork,ui,tiers:extra.tiers}));
    if(bonuses)box.append(bonuses);
    box.append(grid);
    stack.append(box)
@@ -222,15 +242,17 @@ function render(){
   holdInput.oninput=()=>{hold=holdInput.value;paint()};form.append(holdLabel,result);panel.append(form);paint();return;
  }
  const tools=el('div',null,'tools'),input=el('input'),sel=el('select'),groups=el('div',null,'stack');input.type='search';input.value=search;input.placeholder=t.search;input.setAttribute('aria-label',t.search);sel.setAttribute('aria-label',t.every);
- for(const [k,v] of [['',t.every],...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
+ const versions=copy?[['recent','1.3.884 · '+nf.format(copy.items.length)]]:[];
+ if(copy)panel.append(renderExploration({ui,nf,el,state:exploration}));
+ for(const [k,v] of [['',t.every],...versions,...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
  function paint(){
   const q=(zhHans?normalizeSearch(search):search.toLocaleLowerCase(lang)).trim();groups.replaceChildren();
   if(copy&&(!filter||filter==='5')&&(!q||normalizeSearch(copy.set.name+' '+copy.set.label).includes(normalizeSearch(q)))){
    groups.append(setLink());
   }
   for(const quality of [5,4,3]){
-   if(filter&&quality!==+filter)continue;
-   const list=artifacts.filter(a=>a.quality===quality&&(!q||(zhHans?normalizeSearch(a.name+' '+title(a)):(a.name+' '+title(a)).toLocaleLowerCase(lang)).includes(q)));
+   if(filter&&filter!=='recent'&&quality!==+filter)continue;
+   const list=artifacts.filter(a=>a.quality===quality&&(filter!=='recent'||extra?.rows[a.id])&&(!q||(zhHans?normalizeSearch(a.name+' '+title(a)):(a.name+' '+title(a)).toLocaleLowerCase(lang)).includes(q)));
    if(!list.length)continue;
    const section=el('section',null,'artifact-section'),grid=el('div',null,'artifact-grid');section.dataset.quality=quality;
    section.append(el('h2',tabNames[quality]+' · '+list.length),grid);for(const a of list)grid.append(card(a));groups.append(section)
