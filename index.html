@@ -377,7 +377,7 @@ const words={"ru":["Атмосфера","Вкл.","Выкл."],"en":["Atmosphere
 <script src="data/city-stock-locales.js?v=ka-1"></script>
 
 <script src="data/city-stock-ui.js?v=ka-2"></script>
-<script src="data/city-profile-ui.js?v=ka-2"></script>
+<script src="data/city-profile-ui.js?v=ka-3"></script>
 <script src="data/commander-locales.js?v=ka-1"></script><link rel="stylesheet" href="data/city-goals/ui.css?v=1"><script src="data/city-goals/core.js?v=2"></script><script src="data/city-goals/adapter.js?v=2"></script><script src="data/city-goals/ui.js?v=ka-1"></script><script src="data/expansion/recruitment-data.js?v=1"></script><script src="data/expansion/recruitment-names.js?v=2"></script><script src="data/expansion/recruitment-core.js?v=1"></script><link rel="stylesheet" href="data/expansion/panels.css?v=2"><script src="data/expansion/i18n.js?v=ka-1"></script><script src="data/building-reference.js?v=0.7.82"></script><script src="data/titan-talents/empress-planner.js?v=ka-2"></script><script src="data/plane-development.js?v=0.7.105"></script><script src="data/plane-ui.js?v=ka-2"></script><script src="data/officer-equipment.js?v=0.7.82"></script><script src="data/officer-extra-stats.js?v=0.7.82"></script><script src="data/officer-equipment-ui.js?v=ka-1"></script><script src="data/officer-learnable.js?v=ka-2"></script><script src="data/officer-planner.js?v=ka-1"></script><script src="data/tactical-search-index.js?v=0.8.2-l10n1"></script><script src="data/island-source.js?v=0.7.80.1"></script><script src="data/island-core.js?v=0.7.82"></script><script src="data/island-art.js?v=0.7.80.1"></script><script src="data/island-names.js?v=0.7.80.1"></script><script src="data/island-locales.js?v=ka-1"></script><script src="data/island-ui.js?v=ka-1"></script>
 <script src="data/building-core.js?v=1"></script>
 <script>
@@ -1346,6 +1346,19 @@ const style=document.createElement('link');style.rel='stylesheet';style.href='da
 const previousShow=hubShow;hubShow=(key,scroll=true)=>{previousShow(key,scroll);if(key==='tech')load()};
 const previousLabels=hubLabels;hubLabels=()=>{previousLabels();if(api)api.render();else if(hubActive==='tech')status()};
 })()}catch(e){console.warn('Technology section initialization',e)}
+// Read the active profile without writing back to it. An explicit catalog choice is local to this page.
+let artifactProfile=()=>null,artifactChoice=aozLocaleStateFor('artifacts')?.edition;
+let globalCatalog,globalCatalogRequest;
+function loadGlobalCatalog(){
+ return globalCatalogRequest??=import('./collections/artifact-global.mjs?v=1').then(async api=>{
+  const data=await api.loadGlobal();
+  return globalCatalog={api,data};
+ }).catch(()=>{globalCatalogRequest=null;return null});
+}
+function artifactEdition(){
+ const game=artifactChoice||new URLSearchParams(location.search).get('game')||artifactProfile();
+ return ['v1','v3','china'].includes(game?.toLowerCase())?'china':'global';
+}
 // Artifacts form an independent catalog route.
 try{(()=>{
  const names={ru:'Артефакты',en:'Artifacts',es:'Artefactos',vi:'Cổ vật',ar:'القطع الأثرية',zh:'神器',hr:'Artefakti',it:'Artefatti',pt:'Artefatos',
@@ -1355,15 +1368,27 @@ try{(()=>{
  const root=document.createElement('div');root.className='hubscreen';root.id='hub-artifacts';root.hidden=true;$('hubBuild').before(root);hubScreens.artifacts=root.id;
  const frame=document.createElement('iframe');frame.title=names[lang()]||names.en;frame.setAttribute('sandbox','allow-same-origin allow-scripts');frame.style.cssText='border:0;width:100%;height:620px;display:block;border-radius:14px';root.append(frame);
  let loaded='';
- function mount(){const l=lang();if(loaded===l)return;loaded=l;frame.title=names[l]||names.en;frame.src=previewPage('collections/artifacts')+'?v=ka-1&lang='+encodeURIComponent(l)}
+ function mount(){
+  const l=previewLang||lang(),game=artifactEdition(),key=l+'-'+game;
+  if(loaded===key)return;
+  loaded=key;frame.title=names[l]||names.en;
+  frame.src=previewPage('collections/artifacts')+'?v=global-1&game='+game+'&lang='+encodeURIComponent(l);
+ }
+ window.aozSelectArtifactEdition=game=>{
+  if(!['global','china'].includes(game))return false;
+  artifactChoice=game;mount();return true;
+ };
  let resizeObserver;const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.ceil(body.getBoundingClientRect().height)+'px'};
  frame.addEventListener('load',()=>{resizeObserver?.disconnect();const body=frame.contentDocument?.body;if(body){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(body);resize()}});
  new MutationObserver(resize).observe(root,{attributes:true,attributeFilter:['hidden']});
  let catalog;
  root.aozSearchOpen=async(id,mode,isCurrent)=>{
   catalog??=fetch('collections/artifacts.json').then(response=>{if(!response.ok)throw Error('artifacts');return response.json()}).catch(error=>{catalog=null;throw error});
-  const data=await catalog, item=mode?.type==='item'&&data.artifacts.some(x=>x.id===id), index=data.sets.findIndex(set=>set.id===id);
-  if((!item&&index<0)||!isCurrent())return false;
+  const data=await catalog;
+  const extra=artifactEdition()==='global'?(await loadGlobalCatalog())?.data:null;
+  const item=mode?.type==='item'&&(data.artifacts.some(x=>x.id===id)||extra?.artifacts.some(x=>x.id===id));
+  const set=data.sets.some(s=>s.id===id)||extra?.set.id===id;
+  if((!item&&!set)||!isCurrent())return false;
   const run=()=>{
    if(!isCurrent())return true;
    const doc=frame.contentDocument, nav=doc?.querySelector('nav button[data-mode="'+(item?'upgrade':'sets')+'"]');
@@ -1375,7 +1400,7 @@ try{(()=>{
     const row=doc.querySelector('.art-picker-option[data-artifact="'+id+'"]');if(!row)return false;
     row.click();return true;
    }
-   const target=doc.querySelectorAll('#art-panel .artset')[index];
+   const target=doc.querySelector('#art-panel .artset[data-set="'+id+'"]');
    if(!target)return false;
    target.open=true;target.scrollIntoView({block:'start'});return true;
   };
@@ -1471,6 +1496,7 @@ try{(() => {
     telegramLink:'https://t.me/AOZV3CommunityBot?startapp',
     storage:HubPreferenceStorage});
   hubScreens.city='hubCity'; aozRecruitmentSnapshot=city.recruitmentSnapshot;
+  artifactProfile=city.gameVersion||artifactProfile;
   aozAddCityGoal=item=>{
     if(!item)return false;
     const id=globalThis.crypto?.randomUUID?.()||'goal-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
@@ -1751,6 +1777,9 @@ function score(q,title,extra){const t=norm(title),all=norm(title+' '+extra);if(t
 function entries(){const a=keys().map(k=>({k,title:name(k),extra:aliases[k]||''}));for(const [k,id] of [['build','building'],['titan','tWho']])if(valid(k)){const sel=$(id);if(sel)for(const o of sel.options)if(o.value&&o.textContent.trim()&&!o.disabled)a.push({k,title:o.textContent.trim(),extra:'',option:{id,value:o.value}})}
 for(const k of ['officer','island','plane'])if(valid(k)){try{for(const item of ($(hubScreens[k]).aozSearchEntries?.()||[]))if(typeof item.title==='string'&&item.title.trim())a.push({k,title:item.title,extra:item.aliases||'',option:{adapter:true,id:item.id,mode:item.mode}})}catch(error){console.warn('AOZ search index',k,error)}}
 if(typeof aozSearchCatalog!=='undefined'){const i=aozSearchCatalog.langs.includes(lang())?aozSearchCatalog.langs.indexOf(lang()):aozSearchCatalog.langs.indexOf("en");if(valid('tech'))for(const [id,names] of aozSearchCatalog.tech)a.push({k:'tech',title:globalThis.aozSurfacePreview?.tech[id]||names[i],extra:[...names,globalThis.aozSurfacePreview?.techAliases[id]||''].join(' '),option:{adapter:true,id}});if(valid('biolab'))for(const [row,[pet,tab,branchId,names]] of aozSearchCatalog.bio.entries())a.push({k:'biolab',title:globalThis.aozSurfacePreview?.bio[row]||names[i],extra:names.join(' '),option:{adapter:true,id:[pet,tab,branchId]}})}
+if(globalCatalog&&artifactEdition()==='global'&&valid('artifacts')){
+ a.push(...globalCatalog.api.searchEntries(globalCatalog.data,previewLang||lang()));
+}
 if(effectsReady){
  const active=previewLang||lang(), surface=globalThis.aozPreviewTables;
  const equipment=surface?.officerEquipmentSkillNames||officerEquipmentSkillNames[lang()]||officerEquipmentSkillNames.en;
@@ -1815,7 +1844,15 @@ function loadSearchScripts(scripts){
  }));
  return Promise.all(requests).then(()=>scripts.every(([,ready])=>ready()));
 }
+let globalCombatIndex,loadingArtifacts=false;
 function loadSearchEffects(){
+ if(artifactEdition()==='global'&&!globalCatalog&&!loadingArtifacts){
+  loadingArtifacts=true;
+  void loadGlobalCatalog().then(catalog=>{
+   loadingArtifacts=false;
+   if(catalog){searchIndex=null;if(input.value.trim())renderSearch()}
+  });
+ }
  if(!effectsReady&&!effectsLoading){
   effectsLoading=true;
   void loadSearchScripts(effectScripts).then(ready=>{
@@ -1834,7 +1871,7 @@ function loadSearchEffects(){
 }
 let searchIndexKey='', searchIndex=null, rankedQuery='', rankedMatches=null;
 function rankedSearch(q){
- const key=[lang(),previewLang||'',keys().join(',')].join('|');
+ const key=[lang(),previewLang||'',artifactEdition(),!!globalCatalog,keys().join(',')].join('|');
  if(searchIndexKey!==key||!searchIndex){searchIndexKey=key;searchIndex=entries();rankedMatches=null}
  if(rankedQuery===q&&rankedMatches)return rankedMatches;
  rankedQuery=q;
@@ -1855,8 +1892,12 @@ function renderSearch(){
   return;
  }
  const modeHint=effectsReady?AOZEffectSearch.requestedMode(q):null;
- const match=combatIndex?AOZCombatSearch.resolve(combatIndex,raw,modeHint):null;
- const stat=match?AOZCombatSearch.result(combatIndex,match,active,valid):null;
+ let index=combatIndex;
+ if(index&&globalCatalog&&artifactEdition()==='global'){
+  index=globalCombatIndex??=AOZCombatSearch.build(globalCatalog.api.globalStats(AOZCombatStats,globalCatalog.data));
+ }
+ const match=index?AOZCombatSearch.resolve(index,raw,modeHint):null;
+ const stat=match?AOZCombatSearch.result(index,match,active,valid):null;
  const allMatches=stat?stat.rows:rankedSearch(q);
  if(stat){
   const summary=el('section','at-stat-summary');

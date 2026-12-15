@@ -833,7 +833,7 @@ const CityProfileUI = (() => {
         return true;
       }catch{return false;}
     }
-    return Object.freeze({render,recruitmentSnapshot,changeGoals});
+    return Object.freeze({render,recruitmentSnapshot,changeGoals,gameVersion:()=>data?.version});
   }
   return Object.freeze({install});
 })();

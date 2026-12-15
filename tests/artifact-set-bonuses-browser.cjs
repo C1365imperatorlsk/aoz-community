@@ -3,11 +3,12 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const origin='https://aoz.test',root=path.resolve(__dirname,'..');
 const packs=new Set(['de','nl','fr','ja','ko','th','tr','pl','ms','id']);
-const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs];
+const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...packs];
 (async()=>{
  const {setBonusSeries}=await import('../collections/artifact-set-bonuses.mjs');
  const {localizedSet}=await import('../collections/artifact-set-copy.mjs');
  const data=require('../collections/artifact-progression.json');
+ const extra=require('../collections/artifacts.global.json');
  const {sets}=require('../collections/artifacts.json');
  assert.equal(sets.length,7);
  assert.equal(sets.reduce((n,s)=>n+s.stars.length,0),67);
@@ -40,7 +41,8 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
   await p.goto(origin+'/collections/artifacts'+(packs.has(lang)?'.'+lang:'')+'.html?lang='+encodeURIComponent(lang));
   await p.locator('button[data-mode="sets"]').click();
   const cards=p.locator('.artset');
-  assert.equal(await cards.count(),7);
+  assert.equal(await cards.count(),8);
+  assert.equal(await cards.last().getAttribute('data-set'),'101711880');
   for(const [i,s] of sets.entries()){
    const card=cards.nth(i);
    await card.locator(':scope > summary').click();
@@ -68,6 +70,18 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
    if(i!==1)await card.locator(':scope > summary').click();
   }
+  const fatal=cards.last();
+  await fatal.locator('summary').click();
+  assert.ok((await fatal.locator('summary').textContent()).includes(extra.translations[lang][10]));
+  const inputs=fatal.locator('.set-member input');
+  for(const [i,n] of [4,6,3,4].entries())await inputs.nth(i).fill(String(n));
+  assert.equal(await fatal.locator('.art-set-tier.next').count(),2);
+  assert.equal(await fatal.locator('.art-set-tier.next').first().getAttribute('data-stars'),'4');
+  await fatal.locator('.set-member button').nth(5).click();
+  assert.equal(await fatal.locator('.art-set-tier.next').first().getAttribute('data-stars'),'6');
+  assert.equal(await fatal.locator('.art-set-tier.reached').count(),2);
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' set planner');
+  await fatal.locator('summary').click();
   const set=cards.nth(1),perk=set.locator('[data-effect="50397384"]');
   assert(await perk.isVisible(),lang+' perk visible before any extra tap');
   if(lang==='ru'){
@@ -97,6 +111,6 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt',...packs
   assert.equal(await card.locator(`[data-effect="${id}"] [data-stars="10"] dd`).innerText(),'×12');
  }
  assert.deepEqual(errors,[]);
- console.log('Seven set descriptions and 67 thresholds, Russian values, item navigation and no overflow on all 20 locales');
+ console.log('Eight sets, 75 thresholds, per-item planner, Russian values, item navigation and no overflow on 21 locales');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

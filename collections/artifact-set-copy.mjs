@@ -111,3 +111,5 @@ export function localizedSet(id,lang){
  const words=copy[lang]??copy.en;
  return {description:words[description],requirement:words[0],groups:groups.map(([label,unit,ids])=>({label:unit==='multiplier'?(damageFactorLabel[lang]??damageFactorLabel.en):words[label],unit,ids}))};
 }
+
+export function setRequirement(lang){return (copy[lang]??copy.en)[0]}
