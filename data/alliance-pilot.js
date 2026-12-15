@@ -1,4 +1,4 @@
-import { lockedCopy, words } from './alliance-pilot-locales.js?v=3';
+import { lockedCopy, words } from './alliance-pilot-locales.js?v=4';
 const api = 'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-alliance-pilot';
 const admin = 'https://t.me/MikhailXOne';
 const tg = () => window.Telegram?.WebApp;
@@ -75,12 +75,57 @@ function local(iso) {
   const d = new Date(iso);
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+// Gallery providers may advertise a generic MIME type or no filename at all.
+async function prepareFlag(file) {
+  if (!file?.size) throw Error('flagRead');
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const prefix = (...xs) => xs.every((x, i) => bytes[i] === x);
+  const mime = prefix(137, 80, 78, 71, 13, 10, 26, 10) ? 'image/png'
+    : prefix(255, 216, 255) ? 'image/jpeg'
+    : prefix(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8)) === 'WEBP' ? 'image/webp' : '';
+  if (!mime) throw Error('flagType');
+  // Decode as a raster with the detected type, then strip metadata. A 216 px
+  // RGBA square can still fit the upload limit even with incompressible pixels.
+  const url = URL.createObjectURL(file.slice(0, file.size, mime));
+  const img = new Image(), canvas = el('canvas');
+  try {
+    img.src = url;
+    try {
+      await img.decode();
+    } catch {
+      throw Error('flagDecode');
+    }
+    if (!img.naturalWidth || !img.naturalHeight) throw Error('flagDecode');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw Error('flagSize');
+    for (const edge of [512, 360, 256, 216]) {
+      const scale = Math.min(1, edge / Math.max(img.naturalWidth, img.naturalHeight));
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(done => canvas.toBlob(done, 'image/png'));
+      if (!blob || blob.size > 262144 || !blob.size) continue;
+      const payload = new Uint8Array(await blob.arrayBuffer());
+      let raw = '';
+      for (let i = 0; i < payload.length; i += 8192) {
+        raw += String.fromCharCode(...payload.subarray(i, i + 8192));
+      }
+      return btoa(raw);
+    }
+    throw Error('flagSize');
+  } finally {
+    URL.revokeObjectURL(url);
+    canvas.width = canvas.height = 0;
+  }
+}
+
 function start() {
   const hero = document.querySelector('#hubHome .hubhero');
   if (!hero || document.querySelector('#aozAlliancePilotEntry')) return;
   const css = el('link');
   css.rel = 'stylesheet';
-  css.href = new URL('./alliance-pilot.css?v=2', import.meta.url);
+  css.href = new URL('./alliance-pilot.css?v=3', import.meta.url);
   document.head.append(css);
   const entry = btn('', open);
   entry.id = 'aozAlliancePilotEntry';
@@ -97,7 +142,7 @@ function start() {
   status.role = 'status';
   dialog.append(header, body, status, nav);
   document.body.append(dialog);
-  let tab = 'board', view = null, ticket = 0, busy = false, issued = null, expanded = '', picking = false;
+  let tab = 'board', view = null, ticket = 0, busy = false, issued = null, expanded = '', picking = null;
   function locale() {
     const [label, , , , exit] = lockedCopy[lang()];
     entry.textContent = label + '  ›';
@@ -108,17 +153,93 @@ function start() {
     dialog.setAttribute('aria-label', label);
     if (dialog.open) render();
   }
-  function reset() {
+  // The only snapshot lives in this open dialog. A denied request, a lost
+  // identity or a missed deadline invalidates both it and in-flight responses.
+  let identity = '', watch, deadline, validUntil = 0, checking = false;
+  const upload = el('input');
+  upload.type = 'file';
+  upload.accept = 'image/*';
+  upload.hidden = true;
+  function mayShow() {
+    return view && !document.hidden && identity && identity === tg()?.initData &&
+      !window.AOZ_HUB_GUEST_SESSION && Date.now() < validUntil;
+  }
+  function reset(keepPicker = false) {
+    clearTimeout(watch);
+    clearTimeout(deadline);
+    validUntil = 0;
+    identity = '';
     ticket++;
-    busy = false;
-    picking = false;
-    issued = null;
-    view = null;
+    checking = busy = false;
+    if (!keepPicker) {
+      picking = null;
+      upload.value = '';
+      upload.remove();
+    }
+    issued = view = null;
     expanded = '';
     status.textContent = '';
     body.replaceChildren();
     nav.replaceChildren();
     dialog.removeAttribute('aria-busy');
+  }
+  function lock(reason = '') {
+    reset();
+    if (dialog.open && !document.hidden) {
+      render();
+      status.textContent = reason ? t(reason) : '';
+    }
+  }
+  function authorized() {
+    clearTimeout(watch);
+    clearTimeout(deadline);
+    validUntil = Date.now() + 8500;
+    deadline = setTimeout(() => lock('failed'), 8500);
+    watch = setTimeout(() => checkAccess(true), 4000);
+  }
+  async function checkAccess(quiet) {
+    if (!mayShow()) return lock();
+    if (checking || busy) return;
+    const id = ticket;
+    checking = true;
+    try {
+      if (quiet && view.room) {
+        const { data } = await rpc('verify', { room: view.room }, 4000);
+        if (ticket !== id) return;
+        if (!mayShow() || data.role !== view.role || data.seat !== mySeat() ||
+            data.admin !== !!view.admin) return lock();
+      } else {
+        const { data } = await rpc('open', {}, 4000);
+        if (ticket !== id) return;
+        if (!mayShow() || view.room !== data.room || view.role !== data.role ||
+            !!view.admin !== !!data.admin ||
+            (view.room && mySeat() !== data.people.find(p => p.me)?.seat)) return lock();
+        if (JSON.stringify(view) !== JSON.stringify(data)) {
+          view = data;
+          // Never erase a draft while a tab's background read is completing.
+          if (!picking && !body.querySelector('form[data-edited]')) {
+            const scroll = body.scrollTop;
+            render();
+            body.scrollTop = scroll;
+          }
+        }
+      }
+      authorized();
+    } catch (error) {
+      if (id === ticket) lock(['denied', 'telegram'].includes(error.message) ? '' : 'failed');
+    } finally {
+      if (id === ticket) checking = false;
+    }
+  }
+  function switchTab(next, detail = '') {
+    if (busy) return;
+    if (!mayShow()) return lock();
+    issued = null;
+    tab = next;
+    expanded = detail;
+    render();
+    body.scrollTop = 0;
+    void checkAccess(false);
   }
   function open() {
     reset();
@@ -127,18 +248,82 @@ function start() {
     render();
     void load(tab);
   }
-  dialog.addEventListener('close', reset);
+  dialog.addEventListener('close', () => reset());
   document.addEventListener('visibilitychange', () => {
-    if (!dialog.open || picking) return;
-    if (document.hidden) reset();
-    else void load(tab);
+    if (!dialog.open) return;
+    if (document.hidden) {
+      // Keep only the native input and picker context, never the private UI.
+      reset(!!picking);
+    } else if (picking) {
+      if (picking.returned) void finishPicker();
+      else picking.check = load('board');
+    } else void load(tab);
   });
   window.addEventListener('pagehide', () => {
+    reset();
     if (dialog.open) dialog.close();
   });
+  window.addEventListener('offline', () => {
+    if (dialog.open && view) lock('failed');
+  });
+  function pickerContext() {
+    return { session: identity, room: view.room, returned: false };
+  }
+  function chooseFlag() {
+    if (!mayShow()) return lock();
+    picking = pickerContext();
+    upload.value = '';
+    try {
+      upload.click();
+    } catch {
+      picking = null;
+      status.textContent = t('flagRead');
+    }
+  }
+  upload.onchange = upload.oncancel = event => {
+    if (!picking && view?.role === 'R5') picking = pickerContext();
+    if (!picking) return;
+    picking.file = event.type === 'change' ? upload.files?.[0] : null;
+    picking.returned = true;
+    upload.value = '';
+    if (!document.hidden) void finishPicker();
+  };
+  async function finishPicker() {
+    const choice = picking;
+    if (!choice || choice.processing) return;
+    choice.processing = true;
+    if (choice.check) await choice.check;
+    else if (!view) await load('board');
+    if (picking !== choice) return;
+    picking = null;
+    if (!mayShow() || choice.session !== identity || view.role !== 'R5' || choice.room !== view.room) return lock();
+    if (!choice.file) return;
+    const id = ticket;
+    status.textContent = t('flagPreparing');
+    busy = true;
+    dialog.setAttribute('aria-busy', 'true');
+    let data;
+    try {
+      data = await prepareFlag(choice.file);
+    } catch (error) {
+      if (id === ticket) {
+        const reason = ['flagType', 'flagSize', 'flagDecode'].includes(error.message) ? error.message : 'flagRead';
+        status.textContent = t(reason);
+      }
+    } finally {
+      if (id === ticket) {
+        busy = false;
+        dialog.removeAttribute('aria-busy');
+      }
+    }
+    if (id !== ticket || !dialog.open) return;
+    if (!mayShow()) return lock();
+    if (data) await load('board', 'flag', { room: choice.room, file: data });
+    else void checkAccess(true);
+  }
   new MutationObserver(locale).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   locale();
-  async function rpc(action, data = {}) {
+  async function rpc(action, data = {}, timeout = 10000) {
     const initData = tg()?.initData;
     if (!initData || window.AOZ_HUB_GUEST_SESSION === true) throw new Error('telegram');
     const response = await fetch(api, {
@@ -147,18 +332,22 @@ function start() {
       cache: 'no-store',
       redirect: 'error',
       body: JSON.stringify({ initData, action, data }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(timeout),
     });
     if (!response.ok) {
       if (response.status === 503) {
         const failure = await response.json().catch(() => null);
         if (failure?.error === 'pilot_control_missing') throw Error('controlMissing');
       }
+      if (action === 'flag' && response.status === 400) {
+        const failure = await response.json().catch(() => null);
+        throw Error(['flagType', 'flagSize', 'flagDecode'].includes(failure?.error) ? failure.error : 'flagDecode');
+      }
       const key = ({
         401: 'telegram',
         403: action === 'redeem' ? 'invalid' : 'denied',
         409: 'check',
-        400: action === 'flag' ? 'image' : action === 'redeem' ? 'invalid' : 'check',
+        400: action === 'redeem' ? 'invalid' : 'check',
       })[response.status];
       throw Error(key || 'failed');
     }
@@ -168,7 +357,10 @@ function start() {
   }
   async function load(next, action, data = {}, detail = '') {
     if (busy) return;
-    const id = ++ticket, active = () => dialog.open && id === ticket;
+    if (view && !mayShow()) return lock();
+    const session = tg()?.initData;
+    const id = ++ticket, active = () => dialog.open && id === ticket && !document.hidden;
+    checking = false;
     busy = true;
     dialog.setAttribute('aria-busy', 'true');
     status.textContent = '';
@@ -178,17 +370,16 @@ function start() {
       if (action) {
         const output = await rpc(action, data);
         if (!active()) return;
-        if (output.data?.pending) {
-          view = null;
-          render();
-          status.textContent = t('wait');
-          return;
-        }
+        if (session !== tg()?.initData) return lock();
+        if (output.data?.pending) return lock('wait');
         if (output.code) issued = { code: output.code, expires: output.data.expires };
       }
       const fresh = await rpc('open');
       if (!active()) return;
+      if (session !== tg()?.initData) return lock();
+      identity = session;
       view = fresh.data;
+      authorized();
       tab = next;
       expanded = detail;
       render();
@@ -201,14 +392,27 @@ function start() {
     } catch (error) {
       if (!active()) return;
       const key = error.message;
-      if (!action || ['denied', 'telegram', 'failed', 'controlMissing'].includes(key) || !Object.hasOwn(words[lang()], key)) {
-        view = null;
-        issued = null;
-        render();
+      if (key === 'denied' || key === 'telegram') return lock(action && key === 'telegram' ? 'telegram' : '');
+      if (action === 'flag' && view && !['flagType', 'flagDecode', 'flagSize', 'controlMissing'].includes(key)) {
+        // A failed response can also mean the write succeeded but its reply was lost.
+        // Re-read only through the authenticated endpoint. Never delete on failure.
+        try {
+          const fresh = await rpc('open', {}, 4000);
+          if (!active()) return;
+          if (session !== tg()?.initData || fresh.data.room !== view.room) return lock();
+          view = fresh.data;
+          authorized();
+          render();
+          status.textContent = t('flagUpload');
+        } catch {
+          if (active()) lock('flagUpload');
+        }
+        return;
       }
-      status.textContent = key === 'denied' || (!action && key === 'telegram')
-        ? ''
-        : (Object.hasOwn(words[lang()], key) ? t(key) : t('failed'));
+      if (!action || ['failed', 'controlMissing'].includes(key) || !Object.hasOwn(words[lang()], key)) {
+        return lock(key === 'controlMissing' ? key : 'failed');
+      }
+      status.textContent = t(key);
     } finally {
       if (active()) {
         busy = false;
@@ -240,6 +444,7 @@ function start() {
     const f = el('form');
     f.noValidate = true;
     f.dataset.op = action;
+    f.oninput = () => { f.dataset.edited = 'true'; };
     const submit = el('button', t(caption), 'ap-primary');
     submit.type = 'submit';
     f.append(...fields, submit);
@@ -272,7 +477,7 @@ function start() {
     const b = btn(label, () => {
       if (!b.dataset.confirm) {
         b.dataset.confirm = '1';
-        b.textContent = t('confirm') + ' · ' + label;
+        b.textContent = action === 'approve' ? t('confirm') : t('confirm') + ' · ' + label;
         return;
       }
       void load(tab, action, data, detail);
@@ -336,7 +541,7 @@ function start() {
     }
     if (view.room) {
       for (const name of ['board', 'events', 'members']) {
-        const b = btn(t(name), () => load(name), '', name);
+        const b = btn(t(name), () => switchTab(name), '', name);
         b.dataset.tab = name;
         if (name === tab) b.setAttribute('aria-current', 'page');
         nav.append(b);
@@ -356,7 +561,12 @@ function start() {
       img.alt = '';
       img.src = 'data:image/png;base64,' + r.flag;
       flag.append(img);
-    } else flag.textContent = Array.from(r.tag || r.title).slice(0, 2).join('').toUpperCase();
+    } else {
+      const tag = r.tag || Array.from(r.title).slice(0, 2).join('').toUpperCase();
+      const label = el('bdi', tag);
+      label.className = Array.from(tag).length > 4 ? 'ap-long-tag' : '';
+      flag.append(label);
+    }
     const title = el('h2', r.title + (r.tag ? ' [' + r.tag + ']' : ''));
     title.dir = 'auto';
     body.append(box('ap-identity', flag, box('ap-id', title, box('ap-badge', icon('lock'), t('pilot')))));
@@ -378,7 +588,7 @@ function start() {
       if (needsReply(e)) panel.append(el('p', t('again'), 'ap-warn'));
     } else panel.append(el('p', t('empty')));
     panel.append(
-      btn(t(e ? 'respond' : 'new_event'), () => load('events', null, {}, e ? '' : 'new_event'), 'ap-primary'),
+      btn(t(e ? 'respond' : 'new_event'), () => switchTab('events', e ? '' : 'new_event'), 'ap-primary'),
     );
     body.append(panel);
     for (const [key, sym] of [['pinned', 'pinned'], ['tasks', 'tasks']]) {
@@ -398,39 +608,9 @@ function start() {
       ),
     ));
     if (r.role === 'R5') {
-      const upload = el('input');
-      upload.type = 'file';
-      upload.accept = 'image/png,image/jpeg,image/webp';
-      upload.hidden = true;
-      const pick = box(
-        'ap-file',
-        btn(t('edit') + ' · ' + t('flag'), () => {
-          picking = true;
-          upload.click();
-        }),
-        upload,
-      );
-      upload.oncancel = () => {
-        picking = false;
-        void load(tab);
-      };
-      upload.onchange = async () => {
-        picking = false;
-        const file = upload.files[0], id = ticket;
-        if (!file) return;
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 262144 || !file.size) {
-          status.textContent = t('image');
-          return;
-        }
-        try {
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          let raw = '';
-          for (const n of bytes) raw += String.fromCharCode(n);
-          if (id === ticket) await load(tab, 'flag', { ...roomArgs(), file: btoa(raw) });
-        } catch {
-          if (id === ticket) status.textContent = t('image');
-        }
-      };
+      // The native input stays attached while Android hides and resumes the WebView.
+      if (!upload.isConnected) dialog.append(upload);
+      const pick = box('ap-file', btn(t('edit') + ' · ' + t('flag'), chooseFlag));
       const edit = fold(
         t('profile'),
         form('profile', profileFields(r), roomArgs(), 'save'),
@@ -558,7 +738,13 @@ function start() {
     const list = room.invites, op = rank === 'R5' ? 'issue_leader' : 'issue_officer';
     const detail = rank === 'R5' ? 'admin' : 'invites';
     const holder = box('ap-invites');
-    if (rank === 'R4' || (!room.assigned && !list.some((p) => ['pending', 'issued'].includes(p.status)))) {
+    if (rank === 'R5') {
+      if (!room.assigned && !list.some(p => ['pending', 'issued'].includes(p.status))) {
+        const issue = btn(t(op), () => load(tab, op, { room: room.id }, detail), 'ap-primary', 'add');
+        issue.dataset.invite = rank;
+        holder.append(el('p', t('leaderCode')), issue);
+      }
+    } else {
       const reveal = btn(
         t(op),
         () => {
@@ -599,10 +785,10 @@ function start() {
         el('b', i.rank + ' · ' + t(i.status)),
         el(
           'p',
-          [i.label, i.claimant || i.recipient, t('expires') + ' ' + date(i.expires)].filter(Boolean).join(' · '),
+          [i.label, rank === 'R4' && (i.claimant || i.recipient), t('expires') + ' ' + date(i.expires)].filter(Boolean).join(' · '),
         ),
       );
-      if (i.status === 'pending') row.append(confirmation(t('approve'), 'approve', args, detail, 'ap-primary'));
+      if (rank === 'R4' && i.status === 'pending') row.append(confirmation(t('approve'), 'approve', args, detail, 'ap-primary'));
       if (['issued', 'pending'].includes(i.status)) {
         row.append(confirmation(t('withdraw'), 'withdraw', args, detail));
       }

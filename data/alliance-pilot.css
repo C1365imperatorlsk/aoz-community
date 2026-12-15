@@ -548,3 +548,22 @@
 #aozAlliancePilotDialog .ap-event {
   scroll-margin-block-start: 16px;
 }
+#aozAlliancePilotDialog .ap-flag bdi {
+  display: block;
+  max-width: 100%;
+  padding: 3px;
+  text-align: center;
+  font-size: clamp(15px, 5vw, 21px);
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+#aozAlliancePilotDialog .ap-flag bdi.ap-long-tag {
+  font-size: 12px;
+}
+#aozAlliancePilotDialog .ap-flag {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+#aozAlliancePilotDialog .ap-invites > p {
+  margin-bottom: 10px;
+}
