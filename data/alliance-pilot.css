@@ -1,11 +1,550 @@
-#aozAlliancePilotEntry{width:100%;margin:0 0 10px;min-height:48px;padding:11px 14px;text-align:start;border:1px solid #456579;border-radius:13px;background:#172b3d;color:#baf0ff;font:700 16px system-ui}
-#aozAlliancePilotDialog{box-sizing:border-box;max-width:min(540px,calc(100vw - 22px));width:100%;max-height:88vh;overflow:auto;overscroll-behavior:contain;border:1px solid #476579;border-radius:17px;padding:16px;background:#111f30;color:#e7edf5;font:16px/1.45 system-ui;margin:auto}
-#aozAlliancePilotDialog::backdrop{background:#060d19cc}
-#aozAlliancePilotDialog .aop-head{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #344a5d;padding-bottom:8px;margin-bottom:12px}
-#aozAlliancePilotDialog h2{margin:0;font-size:20px}#aozAlliancePilotDialog h3{margin:5px 0;font-size:17px}#aozAlliancePilotDialog p{color:#c7d4e4;margin:8px 0;overflow-wrap:anywhere}
-#aozAlliancePilotDialog button,#aozAlliancePilotDialog a.aop-link{display:inline-block;width:auto;margin:6px 0;min-height:44px;padding:8px 12px;border-radius:9px;background:#70d1ee;color:#0a1821;border:1px solid transparent;text-decoration:none;font:700 14px system-ui;cursor:pointer}
-#aozAlliancePilotDialog .aop-small{background:#22384a;border-color:#456276;color:#d7eaf8;margin-inline-end:6px}
-#aozAlliancePilotDialog .aop-card{border:1px solid #455d73;border-radius:12px;background:#172639;padding:10px 12px;margin:10px 0}
-#aozAlliancePilotDialog label{display:block;color:#d4e4f1}#aozAlliancePilotDialog input{box-sizing:border-box;width:100%;min-height:44px;background:#0b1521;color:#d8e7f2;border:1px solid #536b7f;border-radius:8px;display:block;padding:8px;margin-bottom:8px;font:inherit}
-#aozAlliancePilotDialog .aop-status{color:#f5d08b}
-#aozAlliancePilotDialog :focus-visible,#aozAlliancePilotEntry:focus-visible{outline:2px solid #8edff7;outline-offset:2px}
+#aozAlliancePilotEntry {
+  width: 100%;
+  margin: 0 0 10px;
+  min-height: 48px;
+  padding: 11px 14px;
+  text-align: start;
+  border: 1px solid #586373;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #1f3346, #162536);
+  color: #ffe09e;
+  font: 700 16px system-ui;
+}
+#aozAlliancePilotDialog {
+  --gold: #ffda8a;
+  --dim: #b2c4d4;
+  --stroke: #415261;
+  --mint: #65ead1;
+  box-sizing: border-box;
+  width: min(100%, 510px);
+  max-width: none;
+  height: min(100dvh, 910px);
+  max-height: 100%;
+  margin: auto;
+  padding: 0;
+  border: 1px solid #526375;
+  border-radius: 15px;
+  color: #eff4fa;
+  background:
+    radial-gradient(ellipse at 60% 0, #22364a66, transparent 52%),
+    #0d1621;
+  font: 15px/1.42 system-ui, sans-serif;
+  overscroll-behavior: contain;
+  text-align: start;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color-scheme: dark;
+}
+#aozAlliancePilotDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#aozAlliancePilotDialog::backdrop {
+  background: #050c15ef;
+}
+#aozAlliancePilotDialog *, #aozAlliancePilotDialog *::before {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#aozAlliancePilotDialog [hidden] {
+  display: none !important;
+}
+#aozAlliancePilotDialog svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#aozAlliancePilotDialog .ap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  border-bottom: 1px solid #536272;
+  background: linear-gradient(#1c2936, #121c28);
+  padding: calc(4px + env(safe-area-inset-top)) 7px 4px;
+  flex: none;
+}
+#aozAlliancePilotDialog .ap-header span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  font: 700 clamp(11px, 3.2vw, 14px) system-ui;
+  letter-spacing: 1.6px;
+  color: #d9e5ef;
+  text-align: center;
+  direction: ltr;
+}
+#aozAlliancePilotDialog .ap-header span:before, #aozAlliancePilotDialog .ap-header span:after {
+  content: '';
+  height: 6px;
+  flex: 1;
+  margin-inline: 4px;
+  max-width: 34px;
+  border-bottom: 1px solid #d1aa60;
+  border-inline-end: 1px solid #d1aa60;
+  transform: skew(-42deg);
+}
+#aozAlliancePilotDialog .ap-header span:after {
+  transform: scaleX(-1) skew(-42deg);
+}
+#aozAlliancePilotDialog .ap-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px clamp(12px, 4vw, 21px) 26px;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: #456077 transparent;
+}
+#aozAlliancePilotDialog .ap-body > * + *, #aozAlliancePilotDialog .ap-event > * + * {
+  margin-block-start: 13px;
+}
+#aozAlliancePilotDialog p {
+  white-space: pre-line;
+  color: var(--dim);
+  margin: 6px 0 0;
+}
+#aozAlliancePilotDialog h2, #aozAlliancePilotDialog h3 {
+  margin: 0;
+  line-height: 1.22;
+  color: #f5f7fb;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+#aozAlliancePilotDialog h2 {
+  font-size: clamp(22px, 6.5vw, 29px);
+}
+#aozAlliancePilotDialog h3 {
+  font-size: 19px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#aozAlliancePilotDialog h3 svg {
+  color: var(--gold);
+}
+#aozAlliancePilotDialog .ap-body > h3 {
+  font-size: 25px;
+  margin-bottom: 18px;
+}
+#aozAlliancePilotDialog .ap-body > h3 svg {
+  width: 28px;
+  height: 28px;
+  color: var(--dim);
+}
+#aozAlliancePilotDialog button, #aozAlliancePilotDialog a, #aozAlliancePilotDialog summary {
+  cursor: pointer;
+  min-height: 44px;
+  border: 1px solid #52677c;
+  border-radius: 10px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  white-space: normal;
+  width: auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  color: #edf3fb;
+  background: linear-gradient(155deg, #324354, #1b2838);
+  font: 680 14px/1.25 system-ui;
+  text-decoration: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#aozAlliancePilotDialog[aria-busy='true'] .ap-body, #aozAlliancePilotDialog[aria-busy='true'] nav {
+  pointer-events: none;
+}
+#aozAlliancePilotDialog button:active {
+  filter: brightness(1.18);
+}
+#aozAlliancePilotDialog .ap-icon {
+  width: 44px;
+  background: none;
+  color: #c4d1de;
+  border: 0;
+}
+#aozAlliancePilotDialog .ap-primary {
+  width: 100%;
+  border: 1px solid #ffe09a;
+  color: #231806;
+  font-weight: 790;
+  font-size: 16px;
+  min-height: 49px;
+  background: linear-gradient(#ffdf97, #eebb62 55%, #cc8d39);
+  box-shadow: inset 0 1px #fff6ce80, 0 4px 10px #040a143d;
+}
+#aozAlliancePilotDialog .ap-danger {
+  background: #37252a;
+  color: #ffb0a7;
+  border-color: #78454b;
+}
+#aozAlliancePilotDialog button[data-confirm] {
+  border-color: var(--gold);
+}
+#aozAlliancePilotDialog .ap-card, #aozAlliancePilotDialog .ap-squad {
+  position: relative;
+  padding: 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: linear-gradient(130deg, #223243, #172433 72%);
+  box-shadow: inset 0 1px #d4ebff0d, 0 6px 12px #060a111a;
+}
+#aozAlliancePilotDialog .ap-identity {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin: 5px 0 24px;
+}
+#aozAlliancePilotDialog .ap-flag {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30%;
+  aspect-ratio: 1.38;
+  position: relative;
+  background: linear-gradient(135deg, #304a66, #142232);
+  border: 1px solid #496077;
+  border-radius: 6px 4px 8px 4px;
+  color: var(--gold);
+  font-size: 24px;
+  font-weight: 800;
+  overflow: hidden;
+}
+#aozAlliancePilotDialog .ap-flag img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+}
+#aozAlliancePilotDialog .ap-flag:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #0005, transparent 12%, #fff2 34%, #0003 70%, #fff1);
+}
+#aozAlliancePilotDialog .ap-badge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  border: 1px solid #967543;
+  color: var(--gold);
+  background: #342d22;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#aozAlliancePilotDialog .ap-badge svg {
+  width: 15px;
+  height: 15px;
+}
+#aozAlliancePilotDialog .ap-next {
+  background:
+    radial-gradient(ellipse at top right, #2f475b88, transparent 72%),
+    linear-gradient(135deg, #233547, #14202e);
+  border-color: #5c7081;
+  padding: 19px 17px;
+}
+#aozAlliancePilotDialog .ap-next h3 {
+  font-size: 15px;
+  color: #d1dfeb;
+  margin-bottom: 13px;
+}
+#aozAlliancePilotDialog .ap-when {
+  font-size: clamp(21px, 6vw, 26px);
+  display: block;
+  margin-top: 4px;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+#aozAlliancePilotDialog .ap-count {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--mint);
+  font-weight: 700;
+  margin-top: 17px;
+}
+#aozAlliancePilotDialog progress {
+  width: 100%;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #384a5d;
+  height: 9px;
+  display: block;
+  margin-top: 9px;
+}
+#aozAlliancePilotDialog progress::-webkit-progress-bar {
+  background: #384a5d;
+}
+#aozAlliancePilotDialog progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #36bca7, #70efd2);
+  border-radius: 8px;
+}
+#aozAlliancePilotDialog .ap-next .ap-primary {
+  margin-top: 18px;
+}
+#aozAlliancePilotDialog .ap-note h3, #aozAlliancePilotDialog .ap-help h3 {
+  font-size: 15px;
+  color: var(--dim);
+}
+#aozAlliancePilotDialog .ap-note p {
+  font-size: 17px;
+  font-weight: 650;
+  color: #f7fafc;
+  margin-inline-start: 32px;
+}
+#aozAlliancePilotDialog small {
+  font-size: 13px;
+  line-height: 1.35;
+  display: block;
+  color: var(--dim);
+  margin-top: 6px;
+}
+#aozAlliancePilotDialog .ap-status:not(:empty) {
+  background: #322b22;
+  color: var(--gold);
+  padding: 12px;
+  max-height: 24dvh;
+  overflow: auto;
+}
+#aozAlliancePilotDialog .ap-guest {
+  padding: clamp(25px, 10vh, 94px) 3% 20px;
+  text-align: center;
+}
+#aozAlliancePilotDialog .ap-lock {
+  display: grid;
+  place-items: center;
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  margin: 0 auto 24px;
+  border: 1px solid #bd935a;
+  background: linear-gradient(145deg, #423726, #211f21);
+  box-shadow: 0 0 42px #ad864722;
+  color: var(--gold);
+}
+#aozAlliancePilotDialog .ap-lock svg {
+  width: 40px;
+  height: 40px;
+}
+#aozAlliancePilotDialog .ap-kicker {
+  font-weight: 650;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+#aozAlliancePilotDialog .ap-guest p {
+  margin: 12px 0 32px;
+}
+#aozAlliancePilotDialog details {
+  border-radius: 10px;
+  border: 1px solid #3a4c60;
+  background: #122131;
+}
+#aozAlliancePilotDialog summary {
+  border: 0;
+  background: none;
+  text-align: start;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 15px;
+  color: #d7e7f8;
+  min-height: 48px;
+}
+#aozAlliancePilotDialog summary:after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  margin-inline: 4px;
+  border: solid var(--gold);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+#aozAlliancePilotDialog details[open] {
+  padding: 0 10px 12px;
+}
+#aozAlliancePilotDialog details[open] > summary {
+  padding-inline: 1px;
+}
+#aozAlliancePilotDialog details[open] > summary:after {
+  transform: rotate(-135deg);
+}
+#aozAlliancePilotDialog details > * + * {
+  margin-top: 10px;
+}
+#aozAlliancePilotDialog form, #aozAlliancePilotDialog .ap-issue {
+  display: grid;
+  gap: 12px;
+  text-align: start;
+}
+#aozAlliancePilotDialog label {
+  display: block;
+  font-weight: 600;
+  color: #d2deeb;
+}
+#aozAlliancePilotDialog input, #aozAlliancePilotDialog textarea {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid #506478;
+  background: #0a1420;
+  color: #eff5ff;
+  padding: 10px;
+  font: 16px system-ui;
+  margin-top: 6px;
+  border-radius: 8px;
+  max-width: 100%;
+}
+#aozAlliancePilotDialog textarea {
+  resize: vertical;
+  min-height: 84px;
+}
+#aozAlliancePilotDialog input[type='file'] {
+  font-size: 13px;
+}
+#aozAlliancePilotDialog .ap-code code {
+  display: block;
+  background: #0c1720;
+  font: 600 16px monospace;
+  user-select: all;
+  margin-top: 10px;
+  padding: 10px;
+}
+#aozAlliancePilotDialog .ap-ticket {
+  padding-block: 10px;
+  border-top: 1px solid #344557;
+}
+#aozAlliancePilotDialog .ap-ticket button,
+#aozAlliancePilotDialog .ap-code button,
+#aozAlliancePilotDialog .ap-card > .ap-danger {
+  margin: 8px 6px 0 0;
+}
+#aozAlliancePilotDialog .ap-answers, #aozAlliancePilotDialog .ap-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#aozAlliancePilotDialog .ap-answers button, #aozAlliancePilotDialog .ap-pick button {
+  font-size: 13px;
+  flex-direction: column;
+  padding: 8px 4px;
+}
+#aozAlliancePilotDialog [aria-pressed='true'] {
+  background: linear-gradient(#216b63, #124141);
+  border-color: #60e8cc;
+  color: #bdfff2;
+}
+#aozAlliancePilotDialog .ap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+#aozAlliancePilotDialog .ap-row bdi {
+  font-weight: 650;
+}
+#aozAlliancePilotDialog .ap-row span {
+  font-size: 14px;
+  color: var(--dim);
+}
+#aozAlliancePilotDialog .ap-row .ap-yes {
+  color: var(--mint);
+}
+#aozAlliancePilotDialog .ap-row .ap-no {
+  color: #ffa9a9;
+}
+#aozAlliancePilotDialog .ap-row .ap-maybe, #aozAlliancePilotDialog .ap-warn {
+  color: var(--gold);
+}
+#aozAlliancePilotDialog .ap-memo h3 {
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+#aozAlliancePilotDialog .ap-event-title p {
+  margin-inline-start: 32px;
+}
+#aozAlliancePilotDialog .ap-event + .ap-event {
+  border-top: 2px solid #435463;
+  padding-top: 18px;
+  margin-top: 22px;
+}
+#aozAlliancePilotDialog .ap-invites > details, #aozAlliancePilotDialog .ap-guest details {
+  margin-top: 12px;
+}
+#aozAlliancePilotDialog nav:not(:empty) {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+  background: linear-gradient(#192736, #101a26);
+  border-top: 1px solid #506173;
+  box-shadow: 0 -6px 15px #080f1740;
+}
+#aozAlliancePilotDialog nav button {
+  flex-direction: column;
+  background: none;
+  padding: 8px 3px;
+  font-size: 13px;
+  color: #beccdc;
+  border-color: transparent;
+}
+#aozAlliancePilotDialog nav button[aria-current] {
+  color: var(--gold);
+  border-color: #9b7942;
+  background: linear-gradient(#463c2d, #292524);
+}
+#aozAlliancePilotDialog nav svg {
+  width: 23px;
+  height: 23px;
+}
+#aozAlliancePilotDialog :focus-visible, #aozAlliancePilotEntry:focus-visible {
+  outline: 2px solid var(--gold, #ffe099);
+  outline-offset: 2px;
+}
+@media (max-width: 510px) {
+  #aozAlliancePilotDialog {
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (max-width: 350px) {
+  #aozAlliancePilotDialog .ap-card, #aozAlliancePilotDialog .ap-squad {
+    padding: 12px;
+  }
+  #aozAlliancePilotDialog .ap-identity {
+    gap: 12px;
+  }
+  #aozAlliancePilotDialog .ap-header span {
+    letter-spacing: 1px;
+  }
+  #aozAlliancePilotDialog .ap-note p {
+    margin-inline-start: 0;
+  }
+}
+
+#aozAlliancePilotDialog .ap-body:focus {
+  outline: none;
+}
+#aozAlliancePilotDialog .ap-file, #aozAlliancePilotDialog .ap-invites {
+  margin-top: 12px;
+}
+#aozAlliancePilotDialog .ap-card .ap-row > .ap-danger {
+  font-size: 13px;
+  padding: 8px;
+}
+#aozAlliancePilotDialog .ap-event {
+  scroll-margin-block-start: 16px;
+}

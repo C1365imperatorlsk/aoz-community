@@ -31,12 +31,17 @@
   location.replace(route.href);
 })();
 
-/* Load the independent owner-only alliance pilot on the app root. */
+/* The authenticated Hub renders index.html in its own same-origin frame. */
 (() => {
-  if(window.top!==window||!['/aoz-community/','/aoz-community/index.html'].includes(location.pathname))return;
+  if(!['/aoz-community/','/aoz-community/index.html'].includes(location.pathname))return;
+  if(window.top!==window){
+    try{
+      if(window.parent.location.origin!==location.origin||window.parent.AOZ_HUB_SYNC_TELEGRAM!==true)return;
+    }catch{return;}
+  }
   const parent=document.currentScript;
   if(!parent?.src)return;
-  const s=document.createElement('script');s.src=new URL('./alliance-pilot.js?v=ka-2',parent.src).href;
+  const s=document.createElement('script');s.type='module';s.src=new URL('./alliance-pilot.js?v=3',parent.src).href;
   const ready=()=>document.head.append(s);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 })();

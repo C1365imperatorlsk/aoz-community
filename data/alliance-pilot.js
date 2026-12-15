@@ -1,222 +1,676 @@
-(() => {
-'use strict';
-const api='https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-alliance-pilot';
-const admin='https://t.me/MikhailXOne', bot='https://t.me/AOZV3CommunityBot';
-const dict={
- ru:['Кабинет альянса','Доступ закрыт','Запросите доступ у администратора.','Запросить доступ','Закрыть'],
- en:['Alliance room','Access is closed','Request access from the administrator.','Request access','Close'],
- es:['Sala de la alianza','Acceso cerrado','Solicita acceso al administrador.','Solicitar acceso','Cerrar'],
- vi:['Phòng liên minh','Chưa có quyền truy cập','Hãy xin quyền truy cập từ quản trị viên.','Yêu cầu quyền truy cập','Đóng'],
- ar:['غرفة التحالف','الوصول مغلق','اطلب الوصول من المسؤول.','طلب الوصول','إغلاق'],
- 'zh-hant':['聯盟房間','存取尚未開放','請向管理員申請權限。','申請權限','關閉'],
- 'zh-hans':['联盟房间','访问暂未开放','请向管理员申请权限。','申请权限','关闭'],
- hr:['Soba saveza','Pristup je zatvoren','Zatražite pristup od administratora.','Zatraži pristup','Zatvori'],
- it:['Stanza dell’alleanza','Accesso chiuso','Chiedi l’accesso all’amministratore.','Chiedi l’accesso','Chiudi'],
- pt:['Sala da aliança','Acesso fechado','Solicite acesso ao administrador.','Solicitar acesso','Fechar'],
- de:['Allianzraum','Zugang geschlossen','Bitte den Administrator um Zugang.','Zugang anfragen','Schließen'],
- nl:['Alliantieruimte','Toegang gesloten','Vraag toegang aan bij de beheerder.','Toegang aanvragen','Sluiten'],
- fr:['Salle de l’alliance','Accès fermé','Demandez l’accès à l’administrateur.','Demander l’accès','Fermer'],
- ja:['同盟ルーム','アクセスできません','管理者にアクセスを申請してください。','アクセスを申請','閉じる'],
- ko:['연맹 공간','접근이 제한되어 있어요','관리자에게 접근 권한을 요청하세요.','접근 권한 요청','닫기'],
- th:['ห้องพันธมิตร','ยังไม่เปิดให้เข้าถึง','ขอสิทธิ์เข้าถึงจากผู้ดูแล','ขอสิทธิ์เข้าถึง','ปิด'],
- tr:['İttifak odası','Erişim kapalı','Yöneticiden erişim isteyin.','Erişim iste','Kapat'],
- pl:['Pokój sojuszu','Dostęp jest zamknięty','Poproś administratora o dostęp.','Poproś o dostęp','Zamknij'],
- ms:['Bilik pakatan','Akses ditutup','Minta akses daripada pentadbir.','Minta akses','Tutup'],
- id:['Ruang aliansi','Akses ditutup','Minta akses kepada administrator.','Minta akses','Tutup'],
-  ka: ["ალიანსის ოთახი","წვდომა დახურულია","წვდომისთვის მიმართეთ ადმინისტრატორს.","წვდომის მოთხოვნა","დახურვა"]
+import { lockedCopy, words } from './alliance-pilot-locales.js?v=3';
+const api = 'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-alliance-pilot';
+const admin = 'https://t.me/MikhailXOne';
+const tg = () => window.Telegram?.WebApp;
+const lang = () => HubLocales.normalize(document.documentElement.lang) || 'en';
+const t = (k) => words[lang()][k];
+const paths = {
+  board: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z',
+  events: 'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2',
+  members:
+    'M7 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM1 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 5a4 4 0 0 1 0 8m1 2q5 0 5 6',
+  leader: 'M3 7l5 4 4-7 4 7 5-4-2 10H5zM6 20h12',
+  officers: 'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z',
+  pinned: 'M15 3l6 6-4 1-4 4-1 5-7-7 5-1 4-4zM8 16l-6 6',
+  tasks: 'M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1',
+  memo: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+  close: 'M6 6l12 12M18 6 6 18',
+  yes: 'M4 13l5 5L20 6',
+  no: 'M6 6l12 12M18 6 6 18',
+  maybe: 'M8 8a4 4 0 1 1 5 4q-1 0-1 3M12 19v.3',
+  add: 'M12 5v14M5 12h14',
+  edit: 'M5 15 17 3l4 4L9 19l-6 2zM14 6l4 4',
+  code: 'M9 14l6-5M8 10l-3 2a5 5 0 1 0 6 8l3-3M10 7l3-3a5 5 0 0 1 6 8l-3 2',
+  retry: 'M20 11a8 8 0 1 0-2 7M20 4v7h-7',
 };
-function lang(){
- const x=String(document.documentElement.lang??'').toLowerCase();
- if(/^zh-(hans|cn|sg)(-|$)/.test(x))return 'zh-hans';
- if(x==='zh'||x.startsWith('zh-'))return 'zh-hant';
- if(x.startsWith('pt'))return 'pt';
- const key=x.split('-')[0];return Object.hasOwn(dict,key)?key:'en';
+function icon(key) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', paths[key]);
+  svg.append(path);
+  return svg;
 }
-const ownerWords = {
- ru: {
-  saveError: "Не удалось сохранить. Открой кабинет заново и попробуй ещё раз.",
-  notices: "Личные уведомления",
-  noticeSaved: "Разрешение сохранено. В закрытом пилоте рассылки пока выключены.",
-  disableNotices: "Отключить уведомления",
-  allowHeading: "Разрешите боту писать в личку",
-  noticesOff: "Уведомления выключены. Разрешение можно дать в любой момент.",
-  noticePurpose: "Так бот сможет присылать напоминания о сборах и изменения. Кабинет доступен и без уведомлений.",
-  allowMessages: "Разрешить сообщения",
-  noticeUnsupported: "В этом клиенте Telegram запрос недоступен. Открой чат с ботом и нажми «Старт», затем вернись в кабинет.",
-  botChat: "Открыть чат с AOZ Hub",
-  noticeError: "Не удалось открыть запрос Telegram. Обнови Telegram или открой чат с ботом.",
-  later: "Не сейчас",
-  allianceName: "Название альянса",
-  pilot: "Закрытый пилот",
-  pilotHint: "Доступ открыт только тебе. После создания кабинета здесь можно проверить сборы и ответы.",
-  createRoom: "Создать кабинет",
-  event: "Событие",
-  eventStart: "Начало по времени телефона",
-  newEvent: "Новый сбор",
-  createEvent: "Создать событие",
-  empty: "Событий пока нет.",
-  yes: "Буду",
-  no: "Не буду",
-  unanswered: "Нет ответа",
-  cancelled: "Отменено",
-  cancelEvent: "Отменить событие",
-  confirmCancel: "Отменить это событие?",
-  history: "Изменения ответов",
-  late: "Поздний отказ",
- },
- ka: {
-  saveError: "შენახვა ვერ მოხერხდა. ხელახლა გახსენით ალიანსის ოთახი და კიდევ სცადეთ.",
-  notices: "პირადი შეტყობინებები",
-  noticeSaved: "ნებართვა შენახულია. დახურულ საცდელ რეჟიმში შეტყობინებების გაგზავნა ამჟამად გამორთულია.",
-  disableNotices: "შეტყობინებების გამორთვა",
-  allowHeading: "ნება მიეცით ბოტს, გამოგიგზავნოთ პირადი შეტყობინებები",
-  noticesOff: "შეტყობინებები გამორთულია. ნებართვის მიცემა ნებისმიერ დროს შეგიძლიათ.",
-  noticePurpose: "ბოტი შეძლებს შეხვედრების შეხსენებებისა და ცვლილებების გამოგზავნას. ალიანსის ოთახით შეტყობინებების გარეშეც შეგიძლიათ სარგებლობა.",
-  allowMessages: "შეტყობინებების დაშვება",
-  noticeUnsupported: "Telegram-ის ამ ვერსიაში ნებართვის მოთხოვნა მიუწვდომელია. ბოტთან ჩატში დააჭირეთ Start-ს და შემდეგ დაბრუნდით ალიანსის ოთახში.",
-  botChat: "AOZ Hub-ის ჩატის გახსნა",
-  noticeError: "Telegram-ის მოთხოვნა ვერ გაიხსნა. განაახლეთ Telegram ან გახსენით ჩატი ბოტთან.",
-  later: "ახლა არა",
-  allianceName: "ალიანსის სახელი",
-  pilot: "დახურული საცდელი რეჟიმი",
-  pilotHint: "წვდომა ამ ანგარიშს აქვს. ალიანსის ოთახის შექმნის შემდეგ აქ შეამოწმებთ შეხვედრებსა და პასუხებს.",
-  createRoom: "ალიანსის ოთახის შექმნა",
-  event: "ღონისძიება",
-  eventStart: "დაწყება ტელეფონის დროით",
-  newEvent: "ახალი შეხვედრა",
-  createEvent: "ღონისძიების შექმნა",
-  empty: "ღონისძიებები ჯერ არ არის.",
-  yes: "მოვალ",
-  no: "ვერ მოვალ",
-  unanswered: "პასუხი არ არის",
-  cancelled: "გაუქმებულია",
-  cancelEvent: "ღონისძიების გაუქმება",
-  confirmCancel: "გავაუქმოთ ეს ღონისძიება?",
-  history: "პასუხების ცვლილებები",
-  late: "დაგვიანებული უარი",
- },
-};
-const ownerCopy = () => ownerWords[lang()] || ownerWords.ru;
-const ownerLocale = () => lang()==='ka' ? 'ka-GE' : 'ru-RU';
-function make(el,txt,cls){const x=document.createElement(el);if(txt)x.textContent=txt;if(cls)x.className=cls;return x;}
-function tg(){return window.Telegram?.WebApp;}
-function button(label,fn,small=false){const b=make('button',label,small?'aop-small':undefined);b.type='button';b.addEventListener('click',fn);return b;}
-function link(label,url){const a=make('a',label,'aop-link');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
- a.addEventListener('click',e=>{try{const app=tg();if(typeof app?.openTelegramLink==='function'){app.openTelegramLink(url);e.preventDefault()}}catch{}});return a;}
-function start(){
- const home=document.querySelector('#hubHome'),hero=home?.querySelector('.hubhero');
- if(!hero||document.querySelector('#aozAlliancePilotEntry'))return;
- const entry=button(dict[lang()][0]+'  ›',open);entry.id='aozAlliancePilotEntry';entry.setAttribute('aria-haspopup','dialog');hero.after(entry);
- const css=make('link');css.rel='stylesheet';css.href=new URL('alliance-pilot.css',document.currentScript?.src??new URL('data/alliance-pilot.js',location.href)).href;document.head.append(css);
- const dlg=make('dialog');dlg.id='aozAlliancePilotDialog';dlg.setAttribute('aria-labelledby','aopTitle');
- const h=make('h2');h.id='aopTitle';
- const close=button('',closeDialog,true);
- const header=make('div',null,'aop-head');header.append(h,close);
- const body=make('div');body.setAttribute('aria-live','polite');dlg.append(header,body);document.body.append(dlg);
- let ticket=0,busy=false,view=null;
- function text(){const l=lang();return dict[l];}
- function langView(){
-  const l=lang();const labels=text();entry.textContent=labels[0]+'  ›';h.textContent=labels[0];close.textContent=labels[4];
-  dlg.lang=l;dlg.dir=l==='ar'?'rtl':'ltr';
-  if(!view&&dlg.open)locked();
- }
- function locked(){
-  const [,title,hint,cta]=text();body.replaceChildren(make('h3',title),make('p',hint),link(cta,admin));
- }
- function closeDialog(){ticket++;view=null;busy=false;if(typeof dlg.close==='function')dlg.close();else dlg.removeAttribute('open');}
- dlg.addEventListener('close',()=>{ticket++;view=null;busy=false;});
- dlg.addEventListener('click',e=>{if(e.target===dlg){const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeDialog();}});
- new MutationObserver(langView).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});langView();
- if(tg()?.initDataUnsafe?.start_param==='alliance_pilot'||new URL(location.href).searchParams.get('tgWebAppStartParam')==='alliance_pilot')void open();
- async function rpc(action,data={}){
-  const initData=tg()?.initData;
-  if(!initData||window.AOZ_HUB_GUEST_SESSION===true)return null;
-  const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({initData,action,data}),signal:AbortSignal.timeout(8000)});
-  if(!res.ok)return null;
-  const v=await res.json();return v?.ok===true?v:null;
- }
- async function open(){
-  const id=++ticket;view=null;langView();locked();
-  if(!dlg.open){ if(typeof dlg.showModal==='function')dlg.showModal();else dlg.setAttribute('open',''); }
-  try{const reply=await rpc('open');if(ticket!==id||!dlg.open||!reply)return;view=reply.data;owner();}catch{}
- }
- async function run(action,data,error){
-  if(busy)return;
-  const id=ticket;
-  busy=true;
-  try{
-   const res=await rpc(action,data);
-   if(ticket!==id||!dlg.open)return;
-   if(!res)throw new Error('failed');
-   const fresh=await rpc('open');
-   if(ticket!==id||!dlg.open)return;
-   if(!fresh)throw new Error('failed');
-   view=fresh.data;owner();
-  }catch{if(ticket===id&&dlg.open)error.textContent=ownerCopy().saveError;}
-  finally{if(ticket===id)busy=false;}
- }
- function field(label,name,kind,max=0){
-  const wrap=make('label',label),i=make('input');i.name=name;i.type=kind;i.required=true;if(max)i.maxLength=max;wrap.append(i);return[wrap,i];
- }
- function submit(label){const v=make('button',label);v.type='submit';return v;}
- function consent(){
-  const card=make('div',null,'aop-card');
-  card.setAttribute('aria-label',ownerCopy().notices);
-  const status=make('p',null,'aop-status');status.role='status';
-  const off=view.notices===false;
-  if(view.notices===true){
-   card.append(make('h3',ownerCopy().notices),make('p',ownerCopy().noticeSaved),button(ownerCopy().disableNotices,()=>run('notice',{room:view.room,enabled:false},status),true));
-  }else{
-   card.append(make('h3',ownerCopy().allowHeading),make('p',off?ownerCopy().noticesOff:ownerCopy().noticePurpose));
-   card.append(button(ownerCopy().allowMessages,()=>{
-    if(busy)return;
-    const sdk=tg(),id=ticket;
-    if(typeof sdk?.requestWriteAccess!=='function'){
-      status.textContent=ownerCopy().noticeUnsupported;
-      if(!card.querySelector('a'))card.append(link(ownerCopy().botChat,bot));
-      return;
+function el(name, text, cls) {
+  const n = document.createElement(name);
+  if (text !== undefined && text !== null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function box(cls, ...kids) {
+  const n = el('div', null, cls);
+  n.append(...kids);
+  return n;
+}
+function line(label, symbol) {
+  const n = el('h3', label);
+  if (symbol) n.prepend(icon(symbol));
+  return n;
+}
+function btn(label, fn, cls = '', symbol) {
+  const n = el('button', label, cls);
+  n.type = 'button';
+  if (symbol) n.prepend(icon(symbol));
+  n.addEventListener('click', fn);
+  return n;
+}
+function fold(label, ...kids) {
+  const n = el('details');
+  n.append(el('summary', label), ...kids);
+  return n;
+}
+function date(iso) {
+  const at = new Date(iso);
+  return at.toLocaleString(HubLocales.languageTag(lang()), {
+    year: at.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+function local(iso) {
+  const d = new Date(iso);
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+function start() {
+  const hero = document.querySelector('#hubHome .hubhero');
+  if (!hero || document.querySelector('#aozAlliancePilotEntry')) return;
+  const css = el('link');
+  css.rel = 'stylesheet';
+  css.href = new URL('./alliance-pilot.css?v=2', import.meta.url);
+  document.head.append(css);
+  const entry = btn('', open);
+  entry.id = 'aozAlliancePilotEntry';
+  entry.setAttribute('aria-haspopup', 'dialog');
+  hero.after(entry);
+  const dialog = el('dialog');
+  dialog.id = 'aozAlliancePilotDialog';
+  const close = btn('', () => dialog.close(), 'ap-icon', 'close');
+  const refresh = btn('', () => load(tab), 'ap-icon', 'retry');
+  const header = box('ap-header', refresh, el('span', 'AOZ COMMUNITY HUB'), close);
+  const body = box('ap-body'), nav = el('nav'), status = el('div', null, 'ap-status');
+  body.tabIndex = -1;
+  body.autofocus = true;
+  status.role = 'status';
+  dialog.append(header, body, status, nav);
+  document.body.append(dialog);
+  let tab = 'board', view = null, ticket = 0, busy = false, issued = null, expanded = '', picking = false;
+  function locale() {
+    const [label, , , , exit] = lockedCopy[lang()];
+    entry.textContent = label + '  ›';
+    close.setAttribute('aria-label', exit);
+    refresh.setAttribute('aria-label', t('retry'));
+    dialog.lang = HubLocales.languageTag(lang());
+    dialog.dir = lang() === 'ar' ? 'rtl' : 'ltr';
+    dialog.setAttribute('aria-label', label);
+    if (dialog.open) render();
+  }
+  function reset() {
+    ticket++;
+    busy = false;
+    picking = false;
+    issued = null;
+    view = null;
+    expanded = '';
+    status.textContent = '';
+    body.replaceChildren();
+    nav.replaceChildren();
+    dialog.removeAttribute('aria-busy');
+  }
+  function open() {
+    reset();
+    tab = 'board';
+    dialog.showModal();
+    render();
+    void load(tab);
+  }
+  dialog.addEventListener('close', reset);
+  document.addEventListener('visibilitychange', () => {
+    if (!dialog.open || picking) return;
+    if (document.hidden) reset();
+    else void load(tab);
+  });
+  window.addEventListener('pagehide', () => {
+    if (dialog.open) dialog.close();
+  });
+  new MutationObserver(locale).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  locale();
+  async function rpc(action, data = {}) {
+    const initData = tg()?.initData;
+    if (!initData || window.AOZ_HUB_GUEST_SESSION === true) throw new Error('telegram');
+    const response = await fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      redirect: 'error',
+      body: JSON.stringify({ initData, action, data }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      if (response.status === 503) {
+        const failure = await response.json().catch(() => null);
+        if (failure?.error === 'pilot_control_missing') throw Error('controlMissing');
+      }
+      const key = ({
+        401: 'telegram',
+        403: action === 'redeem' ? 'invalid' : 'denied',
+        409: 'check',
+        400: action === 'flag' ? 'image' : action === 'redeem' ? 'invalid' : 'check',
+      })[response.status];
+      throw Error(key || 'failed');
     }
-    try{
-     busy=true;
-     let finished=false;
-     const timeout=setTimeout(()=>{finished=true;if(ticket===id&&busy)busy=false;},30000);
-     const cb=granted=>{if(finished||ticket!==id||!dlg.open)return;finished=true;clearTimeout(timeout);busy=false;void run('notice',{room:view.room,enabled:granted===true},status);};
-     sdk.requestWriteAccess(cb);
-    }catch{busy=false;status.textContent=ownerCopy().noticeError;if(!card.querySelector('a'))card.append(link(ownerCopy().botChat,bot));}
-   }),button(ownerCopy().later,()=>run('notice',{room:view.room,enabled:false},status),true));
+    const result = await response.json();
+    if (!result.ok) throw Error('failed');
+    return result;
   }
-  card.append(status);return card;
- }
- function owner(){
-  dlg.lang=lang()==='ka'?'ka':'ru';dlg.dir='ltr';body.replaceChildren();
-  const error=make('p',null,'aop-status');error.role='status';
-  if(!view.room){
-   const form=make('form',null,'aop-card'),[l,t]=field(ownerCopy().allianceName,'title','text',80);
-   form.append(make('h3',ownerCopy().pilot),make('p',ownerCopy().pilotHint),l,submit(ownerCopy().createRoom),error);
-   form.addEventListener('submit',e=>{e.preventDefault();void run('create',{title:t.value.trim()},error);});
-   body.append(form);return;
+  async function load(next, action, data = {}, detail = '') {
+    if (busy) return;
+    const id = ++ticket, active = () => dialog.open && id === ticket;
+    busy = true;
+    dialog.setAttribute('aria-busy', 'true');
+    status.textContent = '';
+    issued = null;
+    const scroll = action && tab === next ? body.scrollTop : 0;
+    try {
+      if (action) {
+        const output = await rpc(action, data);
+        if (!active()) return;
+        if (output.data?.pending) {
+          view = null;
+          render();
+          status.textContent = t('wait');
+          return;
+        }
+        if (output.code) issued = { code: output.code, expires: output.data.expires };
+      }
+      const fresh = await rpc('open');
+      if (!active()) return;
+      view = fresh.data;
+      tab = next;
+      expanded = detail;
+      render();
+      body.scrollTop = issued || ['new_event', 'move', 'memo', 'cancel_event', 'board', 'redeem'].includes(action)
+        ? 0
+        : scroll;
+      if (action === 'memo' && view.events[0]?.id !== data.event) {
+        body.querySelector('[data-event="' + data.event + '"]')?.scrollIntoView({ block: 'start' });
+      }
+    } catch (error) {
+      if (!active()) return;
+      const key = error.message;
+      if (!action || ['denied', 'telegram', 'failed', 'controlMissing'].includes(key) || !Object.hasOwn(words[lang()], key)) {
+        view = null;
+        issued = null;
+        render();
+      }
+      status.textContent = key === 'denied' || (!action && key === 'telegram')
+        ? ''
+        : (Object.hasOwn(words[lang()], key) ? t(key) : t('failed'));
+    } finally {
+      if (active()) {
+        busy = false;
+        dialog.removeAttribute('aria-busy');
+      }
+    }
   }
-  body.append(make('h3',view.title+' · R5'),consent());
-  const f=make('form',null,'aop-card'),[l,t]=field(ownerCopy().event,'title','text',100),[dl,d]=field(ownerCopy().eventStart,'start','datetime-local');
-  f.append(make('h3',ownerCopy().newEvent),l,dl,submit(ownerCopy().createEvent),error);
-  f.addEventListener('submit',e=>{e.preventDefault();const dt=new Date(d.value);if(!Number.isFinite(dt.getTime()))return;void run('new_event',{room:view.room,title:t.value.trim(),start:dt.toISOString()},error)});
-  body.append(f);
-  if(!(view.events??[]).length){body.append(make('p',ownerCopy().empty));return;}
-  for(const event of view.events){
-   const row=make('div',null,'aop-card');const outcome=event.your_answer==='yes'?ownerCopy().yes:event.your_answer==='no'?ownerCopy().no:ownerCopy().unanswered;
-   row.append(make('h3',event.title),make('p',new Date(event.start).toLocaleString(ownerLocale())+(event.cancelled?' · '+ownerCopy().cancelled:' · '+outcome)));
-   if(!event.cancelled&&Date.parse(event.start)>Date.now()){
-    row.append(button(ownerCopy().yes,()=>run('respond',{room:view.room,event:event.id,answer:'yes',revision:event.revision},error),true),
-     button(ownerCopy().no,()=>run('respond',{room:view.room,event:event.id,answer:'no',revision:event.revision},error),true),
-     button(ownerCopy().cancelEvent,()=>{if(confirm(ownerCopy().confirmCancel))void run('cancel_event',{room:view.room,event:event.id},error)},true));
-   }
-   const list=(view.history??[]).filter(h=>h.event===event.id);
-   if(list.length){const d=make('details');d.append(make('summary',ownerCopy().history));const w={yes:ownerCopy().yes,no:ownerCopy().no};
-    for(const h of list)d.append(make('p',w[h.old]+' → '+w[h.answer]+' · '+new Date(h.at).toLocaleString(ownerLocale())+(h.late?' · '+ownerCopy().late:'')));
-    row.append(d);}
-   body.append(row);
+  function field(name, label, max, value = '', type = 'text', optional = false) {
+    const wrap = el('label', label), i = el(type === 'area' ? 'textarea' : 'input');
+    if (type !== 'area') i.type = type;
+    i.name = name;
+    i.required = !optional;
+    i.autocomplete = 'off';
+    if (max) i.maxLength = max;
+    i.value = value;
+    wrap.append(i);
+    if (name === 'recipient') {
+      i.inputMode = 'numeric';
+      i.pattern = '[1-9][0-9]{0,15}';
+    }
+    if (name === 'code') {
+      i.dir = 'ltr';
+      i.spellcheck = false;
+      i.autocapitalize = 'none';
+    }
+    return wrap;
   }
- }
+  function form(action, fields, args = {}, caption = action, detail = '', target = tab) {
+    const f = el('form');
+    f.noValidate = true;
+    f.dataset.op = action;
+    const submit = el('button', t(caption), 'ap-primary');
+    submit.type = 'submit';
+    f.append(...fields, submit);
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const data = { ...args };
+      for (const input of f.querySelectorAll('input,textarea')) {
+        const value = input.value.trim();
+        if (!input.validity.valid || (!value && input.required)) {
+          input.focus();
+          status.textContent = t('check');
+          return;
+        }
+        if (input.name === 'start') {
+          const d = new Date(value);
+          if (!Number.isFinite(d.getTime()) || d <= new Date() || local(d) !== value) {
+            status.textContent = t('check');
+            return;
+          }
+          data.start = d.toISOString();
+        } else data[input.name] = value;
+      }
+      if (action === 'redeem') f.reset();
+      void load(target, action, data, detail);
+    };
+    return f;
+  }
+  function confirmation(label, action, data, detail = '', cls = 'ap-danger') {
+    const b = btn(label, () => {
+      if (!b.dataset.confirm) {
+        b.dataset.confirm = '1';
+        b.textContent = t('confirm') + ' · ' + label;
+        return;
+      }
+      void load(tab, action, data, detail);
+    }, cls);
+    b.dataset.op = action;
+    return b;
+  }
+  function guest() {
+    const [label, title, hint, request] = lockedCopy[lang()];
+    const link = el('a', request, 'ap-primary');
+    link.href = admin;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.onclick = (e) => {
+      if (tg()?.openTelegramLink) {
+        e.preventDefault();
+        tg().openTelegramLink(admin);
+      }
+    };
+    body.append(
+      box(
+        'ap-guest',
+        box('ap-lock', icon('lock')),
+        el('div', label, 'ap-kicker'),
+        el('h2', title),
+        el('p', hint),
+        link,
+        fold(t('enter'), form('redeem', [field('code', t('code'), 24)], {}, 'enter', '', 'board')),
+      ),
+    );
+  }
+  function render() {
+    body.replaceChildren();
+    nav.replaceChildren();
+    status.textContent = '';
+    if (!view) return guest();
+    if (issued) {
+      const show = el('code', issued.code);
+      show.dir = 'ltr';
+      const copy = btn(t('copy'), async () => {
+        try {
+          await navigator.clipboard.writeText(show.textContent);
+          copy.textContent = t('copied');
+        } catch {
+          if (show.isConnected) getSelection().selectAllChildren(show);
+        }
+      });
+      body.append(
+        box(
+          'ap-card ap-code',
+          line(t('code'), 'code'),
+          show,
+          el('p', t('expires') + ' · ' + date(issued.expires)),
+          copy,
+          btn(lockedCopy[lang()][4], () => {
+            issued = null;
+            render();
+          }),
+        ),
+      );
+    }
+    if (view.room) {
+      for (const name of ['board', 'events', 'members']) {
+        const b = btn(t(name), () => load(name), '', name);
+        b.dataset.tab = name;
+        if (name === tab) b.setAttribute('aria-current', 'page');
+        nav.append(b);
+      }
+      ({ board, events, members })[tab]();
+    }
+    if (view.admin && (!view.room || tab === 'members')) management();
+  }
+  const roomArgs = () => ({ room: view.room });
+  function profileFields(r = {}) {
+    return [field('title', t('title'), 80, r.title), field('tag', t('tag'), 10, r.tag)];
+  }
+  function board() {
+    const r = view, flag = box('ap-flag');
+    if (r.flag) {
+      const img = el('img');
+      img.alt = '';
+      img.src = 'data:image/png;base64,' + r.flag;
+      flag.append(img);
+    } else flag.textContent = Array.from(r.tag || r.title).slice(0, 2).join('').toUpperCase();
+    const title = el('h2', r.title + (r.tag ? ' [' + r.tag + ']' : ''));
+    title.dir = 'auto';
+    body.append(box('ap-identity', flag, box('ap-id', title, box('ap-badge', icon('lock'), t('pilot')))));
+    const e = r.events.find(upcoming);
+    const panel = box('ap-card ap-next', line(t('next'), 'events'));
+    if (e) {
+      const count = Object.keys(e.replies).length, total = r.people.length;
+      const meter = el('progress');
+      meter.max = total;
+      meter.value = count;
+      meter.setAttribute('aria-label', t('answered'));
+      panel.append(
+        el('h2', e.title),
+        el('strong', date(e.start), 'ap-when'),
+        el('small', t('local')),
+        box('ap-count', icon('members'), t('answered') + ' · ' + count + ' / ' + total),
+        meter,
+      );
+      if (needsReply(e)) panel.append(el('p', t('again'), 'ap-warn'));
+    } else panel.append(el('p', t('empty')));
+    panel.append(
+      btn(t(e ? 'respond' : 'new_event'), () => load('events', null, {}, e ? '' : 'new_event'), 'ap-primary'),
+    );
+    body.append(panel);
+    for (const [key, sym] of [['pinned', 'pinned'], ['tasks', 'tasks']]) {
+      const text = r[key === 'pinned' ? 'pin' : 'tasks'];
+      body.append(box('ap-card ap-note', line(t(key), sym), el('p', text || t('empty'))));
+    }
+    body.append(fold(
+      t('edit') + ' · ' + t('board'),
+      form(
+        'board',
+        [
+          field('pin', t('pinned'), 360, r.pin, 'area', true),
+          field('tasks', t('tasks'), 480, r.tasks, 'area', true),
+        ],
+        roomArgs(),
+        'save',
+      ),
+    ));
+    if (r.role === 'R5') {
+      const upload = el('input');
+      upload.type = 'file';
+      upload.accept = 'image/png,image/jpeg,image/webp';
+      upload.hidden = true;
+      const pick = box(
+        'ap-file',
+        btn(t('edit') + ' · ' + t('flag'), () => {
+          picking = true;
+          upload.click();
+        }),
+        upload,
+      );
+      upload.oncancel = () => {
+        picking = false;
+        void load(tab);
+      };
+      upload.onchange = async () => {
+        picking = false;
+        const file = upload.files[0], id = ticket;
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 262144 || !file.size) {
+          status.textContent = t('image');
+          return;
+        }
+        try {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          let raw = '';
+          for (const n of bytes) raw += String.fromCharCode(n);
+          if (id === ticket) await load(tab, 'flag', { ...roomArgs(), file: btoa(raw) });
+        } catch {
+          if (id === ticket) status.textContent = t('image');
+        }
+      };
+      const edit = fold(
+        t('profile'),
+        form('profile', profileFields(r), roomArgs(), 'save'),
+        el('p', t('image')),
+        pick,
+      );
+      if (r.flag) edit.append(confirmation(t('deleteFlag'), 'flag', { ...roomArgs(), file: '' }));
+      body.append(edit);
+    }
+  }
+  function upcoming(e) {
+    return !e.cancelled && Date.parse(e.start) > Date.now();
+  }
+  function mySeat() {
+    return view.people.find((p) => p.me).seat;
+  }
+  function needsReply(e) {
+    return e.moves.length && !e.replies[mySeat()];
+  }
+  function person(p) {
+    return p.label + (p.me ? ' · ' + t('you') : '');
+  }
+  function events() {
+    const add = fold(
+      '+ ' + t('new_event'),
+      form('new_event', [
+        field('title', t('event'), 100),
+        field('start', t('start') + ' · ' + t('local'), 0, '', 'datetime-local'),
+      ], roomArgs()),
+    );
+    add.open = expanded === 'new_event';
+    body.append(line(t('events'), 'events'), add);
+    if (!view.events.length) body.append(el('p', t('empty')));
+    for (const e of view.events) {
+      const args = { ...roomArgs(), event: e.id, revision: e.revision };
+      const wrap = box('ap-event'), current = upcoming(e), me = mySeat();
+      wrap.dataset.event = e.id;
+      const card = box(
+        'ap-card ap-event-title',
+        line(e.title, 'events'),
+        el('p', date(e.start) + ' · ' + t('local')),
+      );
+      wrap.append(card);
+      if (e.cancelled) card.append(el('strong', t('cancelled'), 'ap-warn'));
+      if (current) {
+        if (needsReply(e)) card.append(el('p', t('again'), 'ap-warn'));
+        const group = box('ap-answers');
+        for (const answer of ['yes', 'no', 'maybe']) {
+          const b = btn(t(answer), () => load(tab, 'respond', { ...args, answer }), '', answer);
+          b.dataset.answer = answer;
+          b.setAttribute('aria-pressed', String(e.replies[me] === answer));
+          group.append(b);
+        }
+        wrap.append(group);
+      }
+      for (const squad of ['main', 'reserve']) {
+        const card = box('ap-squad', line(t(squad), 'members'));
+        const people = view.people.filter((p) => e.roster[p.seat] === squad);
+        for (const p of people) {
+          const reply = e.replies[p.seat] || 'unanswered';
+          card.append(box('ap-row', el('bdi', person(p)), el('span', t(reply), 'ap-' + reply)));
+        }
+        if (!people.length) card.append(el('small', t('empty')));
+        wrap.append(card);
+      }
+      const memo = box('ap-card ap-memo', line(t('memo'), 'memo'));
+      memo.append(el('b', date(e.start) + ' · ' + t(e.roster[me] || 'none')));
+      if (e.destination) memo.append(el('p', e.destination), el('p', e.instructions));
+      else memo.append(el('small', t('empty')));
+      wrap.append(memo, el('small', t('plan')));
+      if (current) {
+        const roster = fold(t('lineup'));
+        roster.open = expanded === 'lineup' + e.id;
+        for (const p of view.people) {
+          const row = box('ap-pick');
+          row.dataset.seat = p.seat;
+          roster.append(el('p', person(p) + ' · ' + t(e.replies[p.seat] || 'unanswered')), row);
+          for (const squad of ['main', 'reserve', 'none']) {
+            const b = btn(t(squad), () => load(tab, 'lineup', { ...args, seat: p.seat, squad }, 'lineup' + e.id));
+            b.dataset.squad = squad;
+            b.setAttribute('aria-pressed', String((e.roster[p.seat] || 'none') === squad));
+            row.append(b);
+          }
+        }
+        wrap.append(
+          roster,
+          fold(
+            t('briefing'),
+            form(
+              'memo',
+              [
+                field('destination', t('destination'), 120, e.destination),
+                field('instructions', t('instructions'), 480, e.instructions, 'area'),
+              ],
+              args,
+              'publish',
+            ),
+          ),
+          fold(
+            t('move'),
+            form(
+              'move',
+              [field('start', t('start') + ' · ' + t('local'), 0, local(e.start), 'datetime-local')],
+              args,
+            ),
+          ),
+          confirmation(t('cancel_event'), 'cancel_event', args),
+        );
+      }
+      if (e.moves.length || e.history.length) {
+        const hist = fold(t('history'));
+        for (const m of e.moves) hist.append(el('p', date(m.start) + ' · ' + t(m.answer || 'unanswered')));
+        for (const h of e.history) {
+          hist.append(
+            el('p', date(h.at) + ' · ' + t(h.old) + ' → ' + t(h.answer) + (h.late ? ' · ' + t('late') : '')),
+          );
+        }
+        wrap.append(hist);
+      }
+      if (current) body.append(wrap);
+      else body.append(fold(e.title + ' · ' + (e.cancelled ? t('cancelled') : date(e.start)), wrap));
+    }
+  }
+  function invitations(room, rank) {
+    const list = room.invites, op = rank === 'R5' ? 'issue_leader' : 'issue_officer';
+    const detail = rank === 'R5' ? 'admin' : 'invites';
+    const holder = box('ap-invites');
+    if (rank === 'R4' || (!room.assigned && !list.some((p) => ['pending', 'issued'].includes(p.status)))) {
+      const reveal = btn(
+        t(op),
+        () => {
+          issue.hidden = !issue.hidden;
+          reveal.setAttribute('aria-expanded', String(!issue.hidden));
+          reveal.className = issue.hidden ? 'ap-primary' : '';
+          reveal.replaceChildren(
+            icon(issue.hidden ? 'add' : 'close'),
+            issue.hidden ? t(op) : lockedCopy[lang()][4],
+          );
+          if (!issue.hidden) issue.querySelector('input').focus();
+        },
+        'ap-primary',
+        'add',
+      );
+      reveal.dataset.invite = rank;
+      reveal.setAttribute('aria-expanded', 'false');
+      const issue = box(
+        'ap-issue',
+        el('p', t('once')),
+        form(
+          op,
+          [field('recipient', t('recipient'), 16, '', 'text', true)],
+          { room: room.id || room.room },
+          op,
+          detail,
+        ),
+      );
+      issue.hidden = true;
+      holder.append(reveal, issue);
+    }
+    const all = fold(t('invites') + ' · ' + list.length);
+    all.open = expanded === detail || list.some((i) => i.status === 'pending');
+    for (const i of list) {
+      const args = { room: room.id || room.room, pass: i.id };
+      const row = box(
+        'ap-ticket',
+        el('b', i.rank + ' · ' + t(i.status)),
+        el(
+          'p',
+          [i.label, i.claimant || i.recipient, t('expires') + ' ' + date(i.expires)].filter(Boolean).join(' · '),
+        ),
+      );
+      if (i.status === 'pending') row.append(confirmation(t('approve'), 'approve', args, detail, 'ap-primary'));
+      if (['issued', 'pending'].includes(i.status)) {
+        row.append(confirmation(t('withdraw'), 'withdraw', args, detail));
+      }
+      all.append(row);
+    }
+    if (list.length) holder.append(all);
+    return holder;
+  }
+  function members() {
+    const r = view;
+    body.append(line(t('members'), 'members'));
+    for (const [rank, key] of [['R5', 'leader'], ['R4', 'officers']]) {
+      const staff = r.people.filter((p) => p.role === rank);
+      const card = box('ap-card', line(t(key) + ' · ' + rank, key));
+      if (!staff.length) card.append(el('p', t('empty')));
+      for (const p of staff) {
+        const row = box('ap-row', el('bdi', person(p)));
+        if (r.role === 'R5' && rank === 'R4') {
+          row.append(confirmation(t('remove'), 'remove', { ...roomArgs(), seat: p.seat }));
+        }
+        card.append(row);
+      }
+      body.append(card);
+    }
+    if (r.role === 'R5') {
+      body.append(invitations(r, 'R4'), box('ap-card ap-help', line(t('code'), 'code'), el('p', t('once'))));
+    }
+    const log = fold(t('log'));
+    for (const a of r.log) {
+      log.append(
+        box(
+          'ap-ticket',
+          el('bdi', a.actor + ' · ' + t(a.action)),
+          el('p', [a.subject, date(a.at)].filter(Boolean).join(' · ')),
+        ),
+      );
+    }
+    if (!r.log.length) log.append(el('p', t('empty')));
+    body.append(log);
+  }
+  function management() {
+    const panel = fold('Hub · ' + t('pilot'));
+    panel.open = !view.room || expanded === 'admin';
+    panel.append(
+      confirmation(t(view.paused ? 'reopen' : 'close_room') + ' · ' + t('pilot'), 'pause', {
+        paused: !view.paused,
+      }, 'admin'),
+    );
+    if (!view.paused) {
+      panel.append(fold('+ ' + t('create'), form('create', profileFields(), {}, 'save', 'admin')));
+      for (const room of view.admin) {
+        const card = box('ap-card', line(room.title + (room.tag ? ' [' + room.tag + ']' : '')));
+        if (!room.closed) card.append(invitations(room, 'R5'));
+        card.append(
+          confirmation(t(room.closed ? 'reopen' : 'close_room'), 'close_room', {
+            room: room.id,
+            closed: !room.closed,
+          }, 'admin'),
+        );
+        panel.append(card);
+      }
+    }
+    body.append(panel);
+  }
+  if (
+    tg()?.initDataUnsafe?.start_param === 'alliance_pilot' ||
+    new URL(location.href).searchParams.get('tgWebAppStartParam') === 'alliance_pilot'
+  ) open();
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
-})();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+else start();
