@@ -1366,14 +1366,14 @@ try{(()=>{
   const l=previewLang||lang();
   if(loaded===l)return;
   loaded=l;frame.title=names[l]||names.en;
-  frame.src=previewPage('collections/artifacts')+'?v=catalog-1&lang='+encodeURIComponent(l);
+  frame.src=previewPage('collections/artifacts')+'?v=catalog-2&lang='+encodeURIComponent(l);
  }
  let resizeObserver;const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.ceil(body.getBoundingClientRect().height)+'px'};
  frame.addEventListener('load',()=>{resizeObserver?.disconnect();const body=frame.contentDocument?.body;if(body){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(body);resize()}});
  new MutationObserver(resize).observe(root,{attributes:true,attributeFilter:['hidden']});
  let catalog;
  root.aozSearchOpen=async(id,mode,isCurrent)=>{
-  catalog??=fetch('collections/artifacts.json').then(response=>{if(!response.ok)throw Error('artifacts');return response.json()}).catch(error=>{catalog=null;throw error});
+  catalog??=fetch('collections/artifacts.json?v=catalog-2').then(response=>{if(!response.ok)throw Error('artifacts');return response.json()}).catch(error=>{catalog=null;throw error});
   const [data,extension]=await Promise.all([catalog,loadArtifactExtras()]);
   const extra=extension?.data;
   const item=mode?.type==='item'&&(data.artifacts.some(x=>x.id===id)||extra?.artifacts.some(x=>x.id===id));

@@ -67,17 +67,21 @@ test('Global search sources are independent of the original stat index',()=>{
  check(50397423,570425398,['artifact',3,0,0],1.5,59.5);
 });
 
-test('Each available new icon has a unique WebP matching the item ID',()=>{
+test('Catalog cards have distinct images linked to their item IDs',()=>{
  const files=new Set();
- for(const item of data.artifacts){
+ const items=[...common.artifacts,...data.artifacts];
+ for(const item of items){
   if(!item.image){assert.equal(item.id,570425398);continue}
-  assert.equal(item.image,item.id+'.webp');
+  assert.equal(item.image.match(/\d{9}/)?.[0],String(item.id));
+  if(data.artifacts.includes(item))assert.equal(item.image,item.id+'.webp');
   const bytes=readFileSync(new URL('../collections/art/'+item.image,import.meta.url));
   assert.equal(bytes.toString('ascii',8,12),'WEBP');
+  if(item.imageStyle==='icon')assert.equal(bytes.toString('ascii',12,16),'VP8L',item.name);
   files.add(bytes.toString('base64'));
  }
- assert.equal(files.size,data.artifacts.filter(item=>item.image).length);
- assert(files.size>=9);
+ assert.equal(files.size,items.filter(item=>item.image).length);
+ assert(files.size>=66);
+ assert(common.artifacts.filter(item=>item.imageStyle==='icon').length>=12);
 });
 
 test('Each threshold depends on the lowest member, no bonus is summed twice',()=>{

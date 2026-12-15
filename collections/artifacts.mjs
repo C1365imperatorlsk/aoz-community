@@ -4,7 +4,7 @@ import {renderPlanner} from './artifact-set-planner.mjs?v=2';
 import {renderExploration,uiText} from './artifact-exploration.mjs?v=1';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=ka-1';
-const pack=await Promise.all(['artifacts.json','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
+const pack=await Promise.all(['artifacts.json?v=catalog-2','artifact-progression.json'].map(async p=>{const r=await fetch('./'+p);if(!r.ok)throw Error(p);return r.json()}));
 const [{artifacts,sets},progress]=pack, panel=document.querySelector('#art-panel'),nav=document.querySelector('nav'),lookup=new Map(artifacts.map(x=>[x.id,x]));
 const query=new URL(location.href).searchParams;
 const packLang=location.pathname.match(/artifacts\.(de|nl|fr|ja|ko|th|tr|pl|ms|id)\.html$/)?.[1];
@@ -97,16 +97,15 @@ function artwork(item,mode){
  const className={picker:'art-picker-thumb',set:'set-icon',card:''}[mode];
  if(!item.image)return el('span',ui.unavailable,'art-unavailable');
  const img=el('img',null,className);
- img.alt='';img.src='./art/'+item.image;
+ img.alt='';img.src='./art/'+item.image+(item.imageStyle==='icon'?'?v=2':'');
  if(!extra?.rows[item.id])img.loading='lazy';
- else img.classList.add('art-icon');
- if(mode==='card'&&item.imageStyle==='scene')img.className='artifact-scene';
+ img.classList.add(item.imageStyle==='scene'?'artifact-scene':'art-icon');
  return img;
 }
 function card(a,clickable=true){
  const box=el(clickable?'button':'div',null,'artifact-card');box.dataset.item=a.id;if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('.art-picker-trigger')?.focus()}}
  box.append(artwork(a,'card'));
- if(extra?.rows[a.id])box.dataset.rarity=a.quality;
+ box.dataset.rarity=a.quality;
  box.append(el('strong',title(a)));originalName(a,box);
  box.append(el('small',t.stars+' '+nf.format(a.maxStars)+(zhHans?' 星':' ★')));return box;
 }
