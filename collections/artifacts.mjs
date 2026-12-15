@@ -24,35 +24,16 @@ const upgradeLabel={
  it:'Migliora',pt:'Melhorar',ka:'გაძლიერება',de:'Ausbauen',fr:'Améliorer',id:'Tingkatkan',ja:'星ランク強化',
  ko:'별 등급 강화',ms:'Naik taraf',nl:'Verbeteren',pl:'Ulepsz',th:'เพิ่มดาว',tr:'Yükselt'
 };
-const edition=['v1','v3','china'].includes(query.get('game')?.toLowerCase())?'china':'global';
-let extra,copy;
 const ui=uiText(lang);
 let exploration={open:false,done:'',stock:'0'};
-if(edition==='global'){
- try{extra=await loadGlobal()}catch{}
-}
+const extra=await loadGlobal().catch(()=>null);
+const copy=extra?localize(extra,lang):null;
 if(extra){
- copy=localize(extra,lang);
  for(const item of copy.items){artifacts.push(item);lookup.set(item.id,item)}
  sets.push(copy.set);
  Object.assign(progress.rows,extra.rows);
  progress.sets[copy.set.id]=extra.tiers;
-}
-const editionBar=el('div',null,'art-edition');
-for(const [game,label] of [['global','Global'],['china','China V1/V3']]){
- const button=el('button',label);button.type='button';button.dataset.game=game;
- button.setAttribute('aria-pressed',String(edition===game));
- button.onclick=()=>{
-  if(game===edition)return;
-  if(window.parent!==window){
-   try{if(window.parent.aozSelectArtifactEdition?.(game))return}catch{}
-  }
-  const url=new URL(location.href);url.searchParams.set('game',game);location.replace(url);
- };
- editionBar.append(button);
-}
-document.querySelector('header').append(editionBar);
-if(edition==='global'&&!extra){
+}else{
  const retry={
   ru:'Не удалось загрузить новые артефакты. Повторить',en:'New artifacts could not be loaded. Retry',
   es:'No se pudieron cargar los nuevos artefactos. Reintentar',vi:'Không tải được cổ vật mới. Thử lại',
@@ -66,7 +47,7 @@ if(edition==='global'&&!extra){
   id:'Artefak baru gagal dimuat. Coba lagi',ka:'ახალი არტეფაქტები ვერ ჩაიტვირთა. სცადეთ ხელახლა'
  };
  const button=el('button',retry[lang],'art-retry');
- button.type='button';button.onclick=()=>location.reload();editionBar.after(button);
+ button.type='button';button.onclick=()=>location.reload();document.querySelector('header').append(button);
 }
 document.documentElement.lang=typeof HubLocales==='undefined'?lang:HubLocales.languageTag(lang);document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=t.title+' · AOZ Hub';document.querySelector('h1').textContent=t.title;document.querySelector('header p').textContent=t.sub;
 const tabNames={5:t.legendary,4:t.epic,3:t.rare}, title=a=>a.label??locale?.artifactNames[a.id]??locale?.setNames[a.id]??((lang==='ru'&&a.ru)||a.name);
@@ -84,10 +65,10 @@ try {
   if(copy&&snapshot.stars?.length===stars.length)stars=[...snapshot.stars];
   openSets=snapshot.openSets??[];
   if(copy&&snapshot.exploration)exploration={...snapshot.exploration};
-  if(!copy&&filter==='recent')filter='';
+  if(!Object.hasOwn(tabNames,filter))filter='';
  }
 } catch {}
-window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold,edition,stars,exploration,
+window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold,stars,exploration,
  openSets:[...panel.querySelectorAll('.artset[open]')].map(x=>Number(x.dataset.set))});
 
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
@@ -242,17 +223,16 @@ function render(){
   holdInput.oninput=()=>{hold=holdInput.value;paint()};form.append(holdLabel,result);panel.append(form);paint();return;
  }
  const tools=el('div',null,'tools'),input=el('input'),sel=el('select'),groups=el('div',null,'stack');input.type='search';input.value=search;input.placeholder=t.search;input.setAttribute('aria-label',t.search);sel.setAttribute('aria-label',t.every);
- const versions=copy?[['recent','1.3.884 · '+nf.format(copy.items.length)]]:[];
  if(copy)panel.append(renderExploration({ui,nf,el,state:exploration}));
- for(const [k,v] of [['',t.every],...versions,...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
+ for(const [k,v] of [['',t.every],...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
  function paint(){
-  const q=(zhHans?normalizeSearch(search):search.toLocaleLowerCase(lang)).trim();groups.replaceChildren();
-  if(copy&&(!filter||filter==='5')&&(!q||normalizeSearch(copy.set.name+' '+copy.set.label).includes(normalizeSearch(q)))){
+  const q=normalizeSearch(search).trim();groups.replaceChildren();
+  if(copy&&(!filter||filter==='5')&&(!q||normalizeSearch(copy.set.name+' '+copy.set.label).includes(q))){
    groups.append(setLink());
   }
   for(const quality of [5,4,3]){
-   if(filter&&filter!=='recent'&&quality!==+filter)continue;
-   const list=artifacts.filter(a=>a.quality===quality&&(filter!=='recent'||extra?.rows[a.id])&&(!q||(zhHans?normalizeSearch(a.name+' '+title(a)):(a.name+' '+title(a)).toLocaleLowerCase(lang)).includes(q)));
+   if(filter&&quality!==+filter)continue;
+   const list=artifacts.filter(a=>a.quality===quality&&(!q||normalizeSearch(a.name+' '+title(a)).includes(q)));
    if(!list.length)continue;
    const section=el('section',null,'artifact-section'),grid=el('div',null,'artifact-grid');section.dataset.quality=quality;
    section.append(el('h2',tabNames[quality]+' · '+list.length),grid);for(const a of list)grid.append(card(a));groups.append(section)

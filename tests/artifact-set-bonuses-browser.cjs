@@ -9,7 +9,9 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
  const {localizedSet}=await import('../collections/artifact-set-copy.mjs');
  const data=require('../collections/artifact-progression.json');
  const extra=require('../collections/artifacts.global.json');
- const {sets}=require('../collections/artifacts.json');
+ const {sets,artifacts}=require('../collections/artifacts.json');
+ const ids=[...artifacts,...extra.artifacts].map(item=>item.id).sort((a,b)=>a-b);
+ assert.equal(new Set(ids).size,ids.length);
  assert.equal(sets.length,7);
  assert.equal(sets.reduce((n,s)=>n+s.stars.length,0),67);
  for(const s of sets){
@@ -38,7 +40,13 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
  });
  for(const [idx,lang] of languages.entries()){
   await p.setViewportSize({width:[320,390,600][idx%3],height:850});
-  await p.goto(origin+'/collections/artifacts'+(packs.has(lang)?'.'+lang:'')+'.html?lang='+encodeURIComponent(lang));
+  const legacyGame=['v1','v3','global','china'][idx%4];
+  await p.goto(origin+'/collections/artifacts'+(packs.has(lang)?'.'+lang:'')+'.html?lang='+encodeURIComponent(lang)+'&game='+legacyGame);
+  const catalog=p.locator('.artifact-card');
+  await catalog.first().waitFor();
+  assert.deepEqual(await catalog.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.item)).sort((a,b)=>a-b)),ids,lang+' unified catalog');
+  assert.equal(await p.locator('.art-edition,[data-game]').count(),0,lang);
+  assert.deepEqual(await p.locator('.tools select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','5','4','3'],lang);
   await p.locator('button[data-mode="sets"]').click();
   const cards=p.locator('.artset');
   assert.equal(await cards.count(),8);
@@ -101,7 +109,7 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
   }
  }
  await p.addInitScript(()=>localStorage.setItem('aozHubManualLang','ru'));
- await p.goto(origin);
+ await p.goto(origin+'/?game=v3');
  await p.evaluate(()=>{window.aozFinishSplash?.();hubShow('artifacts');});
  const frame=p.frameLocator('#hub-artifacts iframe');
  await frame.locator('button[data-mode="sets"]').click();

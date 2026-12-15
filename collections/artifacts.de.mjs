@@ -1,1 +1,1 @@
-import './artifacts.mjs?v=global-2';
+import './artifacts.mjs?v=catalog-1';

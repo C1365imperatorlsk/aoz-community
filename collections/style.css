@@ -42,9 +42,6 @@
 .art-set-thresholds{list-style:none;padding:0}
 .art-set-tier dd{direction:ltr;unicode-bidi:isolate}
 
-.art-edition{display:flex;gap:6px;margin:12px 0 0}
-.art-edition button{flex:1;min-width:0;border:1px solid var(--edge);border-radius:10px;padding:7px 4px;min-height:44px;color:var(--quiet);background:#0b1727;font-size:.84rem;overflow-wrap:anywhere}
-.art-edition button[aria-pressed=true]{color:var(--gold);border-color:#a88952;background:#322c24;font-weight:720}
 .art-header h1,.art-header summary,.art-header .art-effects dt,.art-picker-info strong,.art-set-requirement{overflow-wrap:anywhere}
 .art-header .artset summary{line-height:1.4;padding:6px 0}
 .art-header .artset[open] summary{color:var(--gold)}
