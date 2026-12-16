@@ -1,4 +1,5 @@
-import { lockedCopy, words } from './alliance-pilot-locales.js?v=4';
+import { cabinetSession } from './alliance-session.js?v=1';
+import { lockedCopy, words } from './alliance-pilot-locales.js?v=5';
 const api = 'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-alliance-pilot';
 const admin = 'https://t.me/MikhailXOne';
 const tg = () => window.Telegram?.WebApp;
@@ -151,127 +152,127 @@ function start() {
     dialog.lang = HubLocales.languageTag(lang());
     dialog.dir = lang() === 'ar' ? 'rtl' : 'ltr';
     dialog.setAttribute('aria-label', label);
-    if (dialog.open) render();
+    if (dialog.open && !document.hidden) {
+      if (offline) visibility();
+      else if (!view || mayShow()) render();
+    }
   }
-  // The only snapshot lives in this open dialog. A denied request, a lost
-  // identity or a missed deadline invalidates both it and in-flight responses.
-  let identity = '', watch, deadline, validUntil = 0, checking = false;
+  // Only edits made by the user survive a temporary suspension. No snapshot,
+  // invite, recipient, file or credentials are kept in this map.
+  const drafts = new Map();
+  const draftFields = new Set(['pin', 'tasks', 'title', 'tag', 'start', 'destination', 'instructions']);
+  const draftKey = (action, event) => action + ':' + (event || '');
   const upload = el('input');
   upload.type = 'file';
   upload.accept = 'image/*';
   upload.hidden = true;
-  function mayShow() {
-    return view && !document.hidden && identity && identity === tg()?.initData &&
-      !window.AOZ_HUB_GUEST_SESSION && Date.now() < validUntil;
+  let phase = 'closed', message = '', operation = 'idle', preparing = false;
+  let visit = null, offline = navigator.onLine === false;
+  const credential = () => window.AOZ_HUB_GUEST_SESSION ? '' : tg()?.initData || '';
+  const session = cabinetSession({
+    credential, change,
+    request: (payload, signal) => fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      redirect: 'error',
+      body: JSON.stringify(payload),
+      signal,
+    }),
+  });
+  const blocked = () => document.hidden || offline || !dialog.open;
+  const mayShow = () => !blocked() && session.mayShow();
+  function controls() {
+    busy = preparing || operation !== 'idle';
+    body.inert = nav.inert = busy;
+    refresh.disabled = busy || phase === 'loading';
+    if (busy) dialog.setAttribute('aria-busy', 'true');
+    else dialog.removeAttribute('aria-busy');
   }
-  function reset(keepPicker = false) {
-    clearTimeout(watch);
-    clearTimeout(deadline);
-    validUntil = 0;
-    identity = '';
-    ticket++;
-    checking = busy = false;
-    if (!keepPicker) {
-      picking = null;
-      upload.value = '';
-      upload.remove();
-    }
-    issued = view = null;
-    expanded = '';
-    status.textContent = '';
-    body.replaceChildren();
-    nav.replaceChildren();
-    dialog.removeAttribute('aria-busy');
-  }
-  function lock(reason = '') {
-    reset();
-    if (dialog.open && !document.hidden) {
-      render();
-      status.textContent = reason ? t(reason) : '';
-    }
-  }
-  function authorized() {
-    clearTimeout(watch);
-    clearTimeout(deadline);
-    validUntil = Date.now() + 8500;
-    deadline = setTimeout(() => lock('failed'), 8500);
-    watch = setTimeout(() => checkAccess(true), 4000);
-  }
-  async function checkAccess(quiet) {
-    if (!mayShow()) return lock();
-    if (checking || busy) return;
-    const id = ticket;
-    checking = true;
-    try {
-      if (quiet && view.room) {
-        const { data } = await rpc('verify', { room: view.room }, 4000);
-        if (ticket !== id) return;
-        if (!mayShow() || data.role !== view.role || data.seat !== mySeat() ||
-            data.admin !== !!view.admin) return lock();
-      } else {
-        const { data } = await rpc('open', {}, 4000);
-        if (ticket !== id) return;
-        if (!mayShow() || view.room !== data.room || view.role !== data.role ||
-            !!view.admin !== !!data.admin ||
-            (view.room && mySeat() !== data.people.find(p => p.me)?.seat)) return lock();
-        if (JSON.stringify(view) !== JSON.stringify(data)) {
-          view = data;
-          // Never erase a draft while a tab's background read is completing.
-          if (!picking && !body.querySelector('form[data-edited]')) {
-            const scroll = body.scrollTop;
-            render();
-            body.scrollTop = scroll;
-          }
-        }
+  function change(state) {
+    const { event } = state;
+    const wasVisible = !!view, hadCode = !!issued;
+    ({ phase, message, operation, view, issued } = state);
+    if (event === 'purge' || event === 'hidden') {
+      ticket++;
+      preparing = false;
+      if (event === 'purge') {
+        drafts.clear();
+        expanded = '';
+        visit = null;
+        picking = null;
+        upload.value = '';
+        upload.remove();
       }
-      authorized();
-    } catch (error) {
-      if (id === ticket) lock(['denied', 'telegram'].includes(error.message) ? '' : 'failed');
-    } finally {
-      if (id === ticket) checking = false;
+    }
+    controls();
+    if (hadCode && !issued) body.querySelector('.ap-code')?.remove();
+    if (event?.saved) {
+      drafts.delete(draftKey(event.saved, event.event));
+      if (visit) {
+        tab = visit.next;
+        expanded = visit.detail;
+      }
+    }
+    if (phase === 'closed' || blocked()) {
+      body.replaceChildren();
+      nav.replaceChildren();
+      status.textContent = '';
+      return;
+    }
+    if (event === 'snapshot' || event === 'purge' || wasVisible !== !!view || !view) {
+      const scroll = body.scrollTop;
+      render();
+      if (event === 'snapshot') {
+        body.scrollTop = issued ? 0 : (visit?.scroll ?? scroll);
+        if (visit?.memo) body.querySelector('[data-event="' + visit.memo + '"]')?.scrollIntoView({ block: 'start' });
+        visit = null;
+        if (picking?.returned) queueMicrotask(finishPicker);
+      }
+    } else {
+      status.textContent = message ? t(message) : '';
     }
   }
   function switchTab(next, detail = '') {
-    if (busy) return;
-    if (!mayShow()) return lock();
+    if (busy || !mayShow()) return;
+    session.dismissCode();
     issued = null;
     tab = next;
     expanded = detail;
     render();
     body.scrollTop = 0;
-    void checkAccess(false);
   }
   function open() {
-    reset();
     tab = 'board';
     dialog.showModal();
-    render();
-    void load(tab);
+    void session.open();
+    if (blocked()) visibility();
   }
-  dialog.addEventListener('close', () => reset());
-  document.addEventListener('visibilitychange', () => {
+  function visibility() {
     if (!dialog.open) return;
-    if (document.hidden) {
-      // Keep only the native input and picker context, never the private UI.
-      reset(!!picking);
-    } else if (picking) {
-      if (picking.returned) void finishPicker();
-      else picking.check = load('board');
-    } else void load(tab);
-  });
+    if (blocked()) {
+      session.suspend();
+      body.replaceChildren();
+      nav.replaceChildren();
+      status.textContent = '';
+      if (offline && !document.hidden) body.append(box('ap-guest', el('p', t('reconnecting'))));
+    } else if (phase === 'denied') render();
+    else void session.resume();
+  }
+  dialog.addEventListener('close', () => session.close());
+  document.addEventListener('visibilitychange', visibility);
   window.addEventListener('pagehide', () => {
-    reset();
+    session.close();
     if (dialog.open) dialog.close();
   });
-  window.addEventListener('offline', () => {
-    if (dialog.open && view) lock('failed');
-  });
-  function pickerContext() {
-    return { session: identity, room: view.room, returned: false };
-  }
+  window.addEventListener('offline', () => { offline = true; visibility(); });
+  window.addEventListener('online', () => { offline = false; visibility(); });
+  window.addEventListener('focus', visibility);
+  document.addEventListener('freeze', () => { if (dialog.open) session.suspend(); });
+  document.addEventListener('resume', visibility);
   function chooseFlag() {
-    if (!mayShow()) return lock();
-    picking = pickerContext();
+    if (busy || !mayShow()) return;
+    picking = { room: view.room, seat: mySeat(), returned: false };
     upload.value = '';
     try {
       upload.click();
@@ -281,27 +282,21 @@ function start() {
     }
   }
   upload.onchange = upload.oncancel = event => {
-    if (!picking && view?.role === 'R5') picking = pickerContext();
     if (!picking) return;
     picking.file = event.type === 'change' ? upload.files?.[0] : null;
     picking.returned = true;
     upload.value = '';
-    if (!document.hidden) void finishPicker();
+    if (!blocked()) void finishPicker();
   };
   async function finishPicker() {
     const choice = picking;
-    if (!choice || choice.processing) return;
-    choice.processing = true;
-    if (choice.check) await choice.check;
-    else if (!view) await load('board');
-    if (picking !== choice) return;
+    if (!choice || !mayShow() || busy) return;
     picking = null;
-    if (!mayShow() || choice.session !== identity || view.role !== 'R5' || choice.room !== view.room) return lock();
-    if (!choice.file) return;
+    if (!choice.file || view.role !== 'R5' || choice.room !== view.room || choice.seat !== mySeat()) return;
     const id = ticket;
     status.textContent = t('flagPreparing');
-    busy = true;
-    dialog.setAttribute('aria-busy', 'true');
+    preparing = true;
+    controls();
     let data;
     try {
       data = await prepareFlag(choice.file);
@@ -312,113 +307,26 @@ function start() {
       }
     } finally {
       if (id === ticket) {
-        busy = false;
-        dialog.removeAttribute('aria-busy');
+        preparing = false;
+        controls();
       }
     }
-    if (id !== ticket || !dialog.open) return;
-    if (!mayShow()) return lock();
-    if (data) await load('board', 'flag', { room: choice.room, file: data });
-    else void checkAccess(true);
+    if (data && id === ticket && mayShow()) load('board', 'flag', { room: choice.room, file: data });
   }
   new MutationObserver(locale).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   locale();
-  async function rpc(action, data = {}, timeout = 10000) {
-    const initData = tg()?.initData;
-    if (!initData || window.AOZ_HUB_GUEST_SESSION === true) throw new Error('telegram');
-    const response = await fetch(api, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      cache: 'no-store',
-      redirect: 'error',
-      body: JSON.stringify({ initData, action, data }),
-      signal: AbortSignal.timeout(timeout),
-    });
-    if (!response.ok) {
-      if (response.status === 503) {
-        const failure = await response.json().catch(() => null);
-        if (failure?.error === 'pilot_control_missing') throw Error('controlMissing');
-      }
-      if (action === 'flag' && response.status === 400) {
-        const failure = await response.json().catch(() => null);
-        throw Error(['flagType', 'flagSize', 'flagDecode'].includes(failure?.error) ? failure.error : 'flagDecode');
-      }
-      const key = ({
-        401: 'telegram',
-        403: action === 'redeem' ? 'invalid' : 'denied',
-        409: 'check',
-        400: action === 'redeem' ? 'invalid' : 'check',
-      })[response.status];
-      throw Error(key || 'failed');
+  function load(next, action, data = {}, detail = '') {
+    if (busy || blocked()) return;
+    if (!action) return session.refresh();
+    if (action !== 'redeem' && !mayShow()) return;
+    if (!credential()) {
+      status.textContent = t('telegram');
+      return;
     }
-    const result = await response.json();
-    if (!result.ok) throw Error('failed');
-    return result;
-  }
-  async function load(next, action, data = {}, detail = '') {
-    if (busy) return;
-    if (view && !mayShow()) return lock();
-    const session = tg()?.initData;
-    const id = ++ticket, active = () => dialog.open && id === ticket && !document.hidden;
-    checking = false;
-    busy = true;
-    dialog.setAttribute('aria-busy', 'true');
-    status.textContent = '';
-    issued = null;
-    const scroll = action && tab === next ? body.scrollTop : 0;
-    try {
-      if (action) {
-        const output = await rpc(action, data);
-        if (!active()) return;
-        if (session !== tg()?.initData) return lock();
-        if (output.data?.pending) return lock('wait');
-        if (output.code) issued = { code: output.code, expires: output.data.expires };
-      }
-      const fresh = await rpc('open');
-      if (!active()) return;
-      if (session !== tg()?.initData) return lock();
-      identity = session;
-      view = fresh.data;
-      authorized();
-      tab = next;
-      expanded = detail;
-      render();
-      body.scrollTop = issued || ['new_event', 'move', 'memo', 'cancel_event', 'board', 'redeem'].includes(action)
-        ? 0
-        : scroll;
-      if (action === 'memo' && view.events[0]?.id !== data.event) {
-        body.querySelector('[data-event="' + data.event + '"]')?.scrollIntoView({ block: 'start' });
-      }
-    } catch (error) {
-      if (!active()) return;
-      const key = error.message;
-      if (key === 'denied' || key === 'telegram') return lock(action && key === 'telegram' ? 'telegram' : '');
-      if (action === 'flag' && view && !['flagType', 'flagDecode', 'flagSize', 'controlMissing'].includes(key)) {
-        // A failed response can also mean the write succeeded but its reply was lost.
-        // Re-read only through the authenticated endpoint. Never delete on failure.
-        try {
-          const fresh = await rpc('open', {}, 4000);
-          if (!active()) return;
-          if (session !== tg()?.initData || fresh.data.room !== view.room) return lock();
-          view = fresh.data;
-          authorized();
-          render();
-          status.textContent = t('flagUpload');
-        } catch {
-          if (active()) lock('flagUpload');
-        }
-        return;
-      }
-      if (!action || ['failed', 'controlMissing'].includes(key) || !Object.hasOwn(words[lang()], key)) {
-        return lock(key === 'controlMissing' ? key : 'failed');
-      }
-      status.textContent = t(key);
-    } finally {
-      if (active()) {
-        busy = false;
-        dialog.removeAttribute('aria-busy');
-      }
-    }
+    const scroll = tab === next && !['new_event', 'move', 'memo', 'cancel_event', 'board', 'redeem'].includes(action)
+      ? body.scrollTop : 0;
+    visit = { next, detail, scroll, memo: action === 'memo' ? data.event : '' };
+    void session.write(action, data);
   }
   function field(name, label, max, value = '', type = 'text', optional = false) {
     const wrap = el('label', label), i = el(type === 'area' ? 'textarea' : 'input');
@@ -444,14 +352,41 @@ function start() {
     const f = el('form');
     f.noValidate = true;
     f.dataset.op = action;
-    f.oninput = () => { f.dataset.edited = 'true'; };
+    const key = draftKey(action, args.event);
+    f.dataset.draftKey = key;
+    const draft = drafts.get(key);
+    const revision = view?.data_revision;
     const submit = el('button', t(caption), 'ap-primary');
     submit.type = 'submit';
     f.append(...fields, submit);
+    if (draft) {
+      f.dataset.edited = 'true';
+      for (const input of f.querySelectorAll('input,textarea')) {
+        if (Object.hasOwn(draft.values, input.name)) input.value = draft.values[input.name];
+      }
+      if (draft.revision !== revision) {
+        submit.disabled = true;
+        const warning = box('ap-note', el('p', t('draftConflict')), btn(t('resumeDraft'), () => {
+          if (!mayShow() || view.data_revision !== revision) return;
+          draft.revision = revision;
+          submit.disabled = false;
+          warning.remove();
+        }));
+        f.prepend(warning);
+      }
+    }
+    f.oninput = ({ target }) => {
+      if (!draftFields.has(target.name) || !mayShow()) return;
+      const edit = drafts.get(key) || { revision, values: {} };
+      edit.values[target.name] = target.value;
+      drafts.set(key, edit);
+      f.dataset.edited = 'true';
+    };
     f.onsubmit = (e) => {
       e.preventDefault();
-      if (busy) return;
+      if (busy || submit.disabled || !f.isConnected) return;
       const data = { ...args };
+      if (['board', 'profile', 'move', 'memo', 'new_event'].includes(action)) data.expected_revision = revision;
       for (const input of f.querySelectorAll('input,textarea')) {
         const value = input.value.trim();
         if (!input.validity.valid || (!value && input.required)) {
@@ -510,15 +445,27 @@ function start() {
     );
   }
   function render() {
+    if (view && !mayShow()) return;
+    const focus = document.activeElement;
+    const formKey = focus?.form?.dataset.draftKey;
+    const keepFocus = formKey && draftFields.has(focus.name) && drafts.has(formKey);
+    const start = keepFocus && focus.selectionStart;
+    const end = keepFocus && focus.selectionEnd;
     body.replaceChildren();
     nav.replaceChildren();
-    status.textContent = '';
-    if (!view) return guest();
+    status.textContent = message ? t(message) : '';
+    if (!view) {
+      if (phase === 'denied') return guest();
+      status.textContent = '';
+      body.append(box('ap-guest', box('ap-lock', icon('lock')), el('p', t(message || 'loading'))));
+      return;
+    }
     if (issued) {
       const show = el('code', issued.code);
       show.dir = 'ltr';
       const copy = btn(t('copy'), async () => {
         try {
+          if (!mayShow() || !show.isConnected) return;
           await navigator.clipboard.writeText(show.textContent);
           copy.textContent = t('copied');
         } catch {
@@ -533,6 +480,8 @@ function start() {
           el('p', t('expires') + ' · ' + date(issued.expires)),
           copy,
           btn(lockedCopy[lang()][4], () => {
+            if (!mayShow()) return;
+            session.dismissCode();
             issued = null;
             render();
           }),
@@ -549,6 +498,15 @@ function start() {
       ({ board, events, members })[tab]();
     }
     if (view.admin && (!view.room || tab === 'members')) management();
+    for (const f of body.querySelectorAll('form[data-edited]')) {
+      const panel = f.closest('details');
+      if (panel) panel.open = true;
+      if (keepFocus && f.dataset.draftKey === formKey) {
+        const input = f.elements.namedItem(focus.name);
+        input?.focus({ preventScroll: true });
+        if (input && start !== null && end !== null) input.setSelectionRange(start, end);
+      }
+    }
   }
   const roomArgs = () => ({ room: view.room });
   function profileFields(r = {}) {
