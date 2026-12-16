@@ -1,4 +1,4 @@
-import { cabinetSession } from './alliance-session.js?v=1';
+import { cabinetSession } from './alliance-session.js?v=2';
 import { lockedCopy, words } from './alliance-pilot-locales.js?v=5';
 const api = 'https://uumrupvxvlwwofsydgqd.supabase.co/functions/v1/aoz-alliance-pilot';
 const admin = 'https://t.me/MikhailXOne';
@@ -167,7 +167,7 @@ function start() {
   upload.accept = 'image/*';
   upload.hidden = true;
   let phase = 'closed', message = '', operation = 'idle', preparing = false;
-  let visit = null, offline = navigator.onLine === false;
+  let visit = null, offline = navigator.onLine === false, inactive = tg()?.isActive === false;
   const credential = () => window.AOZ_HUB_GUEST_SESSION ? '' : tg()?.initData || '';
   const session = cabinetSession({
     credential, change,
@@ -180,12 +180,13 @@ function start() {
       signal,
     }),
   });
-  const blocked = () => document.hidden || offline || !dialog.open;
+  const blocked = () => document.hidden || offline || inactive || !dialog.open;
   const mayShow = () => !blocked() && session.mayShow();
   function controls() {
     busy = preparing || operation !== 'idle';
     body.inert = nav.inert = busy;
-    refresh.disabled = busy || phase === 'loading';
+    // An uncertain save can only be checked; it must never be sent again.
+    refresh.disabled = preparing || operation === 'pending' || phase === 'loading';
     if (busy) dialog.setAttribute('aria-busy', 'true');
     else dialog.removeAttribute('aria-busy');
   }
@@ -241,6 +242,7 @@ function start() {
     expanded = detail;
     render();
     body.scrollTop = 0;
+    session.refresh();
   }
   function open() {
     tab = 'board';
@@ -255,7 +257,7 @@ function start() {
       body.replaceChildren();
       nav.replaceChildren();
       status.textContent = '';
-      if (offline && !document.hidden) body.append(box('ap-guest', el('p', t('reconnecting'))));
+      if (offline && !document.hidden) body.append(box('ap-guest', el('p', t('failed'))));
     } else if (phase === 'denied') render();
     else void session.resume();
   }
@@ -267,9 +269,12 @@ function start() {
   });
   window.addEventListener('offline', () => { offline = true; visibility(); });
   window.addEventListener('online', () => { offline = false; visibility(); });
+  window.addEventListener('blur', () => { if (dialog.open) session.suspend(); });
   window.addEventListener('focus', visibility);
   document.addEventListener('freeze', () => { if (dialog.open) session.suspend(); });
   document.addEventListener('resume', visibility);
+  tg()?.onEvent?.('deactivated', () => { inactive = true; visibility(); });
+  tg()?.onEvent?.('activated', () => { inactive = false; visibility(); });
   function chooseFlag() {
     if (busy || !mayShow()) return;
     picking = { room: view.room, seat: mySeat(), returned: false };
@@ -316,8 +321,9 @@ function start() {
   new MutationObserver(locale).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   locale();
   function load(next, action, data = {}, detail = '') {
-    if (busy || blocked()) return;
+    if (preparing || blocked()) return;
     if (!action) return session.refresh();
+    if (busy) return;
     if (action !== 'redeem' && !mayShow()) return;
     if (!credential()) {
       status.textContent = t('telegram');

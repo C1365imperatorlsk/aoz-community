@@ -1,6 +1,6 @@
-// Access to the DOM and authorization of operations are separate. A lease is
-// only permission to display the last snapshot. Every write goes to the server.
-const PERIOD = 4000, LEASE = 8500, READ_TIMEOUT = 12000;
+// A snapshot stays local until an explicit refresh, suspension or session end.
+// Every server operation still authorizes the current user independently.
+const READ_TIMEOUT = 12000;
 const terminal = new Set([401, 403, 404]);
 const isInvite = action => action === 'issue_officer' || action === 'issue_leader';
 const isObject = x => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -13,49 +13,44 @@ async function fingerprint(input) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   return new Uint8Array(digest).join('.');
 }
-function membership(data, full, room) {
+function membership(data) {
   if (!isObject(data) || typeof data.access_version !== 'string' || !data.access_version ||
       !Number.isSafeInteger(data.data_revision) || data.data_revision < 0) return null;
-  if (full) {
-    if (data.admin != null && (!Array.isArray(data.admin) || typeof data.paused !== 'boolean' ||
-        data.admin.some(r => !r?.id || !Array.isArray(r.invites)))) return null;
-    room = data.room || null;
-  } else if (typeof data.admin !== 'boolean' || typeof data.paused !== 'boolean') return null;
+  if (data.admin != null && (!Array.isArray(data.admin) || typeof data.paused !== 'boolean' ||
+      data.admin.some(r => !r?.id || !Array.isArray(r.invites)))) return null;
+  const room = data.room || null;
   if (!room && (!data.admin || data.role || data.seat)) return null;
   let seat = data.seat;
   if (room) {
     if (typeof room !== 'string' || !['R4', 'R5'].includes(data.role) || data.paused) return null;
-    if (full) {
-      if (!Array.isArray(data.people) || !Array.isArray(data.events) || !Array.isArray(data.invites) ||
-          !Array.isArray(data.log) || typeof data.title !== 'string' ||
-          data.people.some(p => !p?.seat || !['R4', 'R5'].includes(p.role)) ||
-          data.events.some(e => !e?.id || !isObject(e.replies) || !isObject(e.roster) ||
-            !Array.isArray(e.moves) || !Array.isArray(e.history))) return null;
-      const me = data.people.filter(p => p.me);
-      if (me.length !== 1 || me[0].role !== data.role) return null;
-      seat = me[0].seat;
-    }
+    if (!Array.isArray(data.people) || !Array.isArray(data.events) || !Array.isArray(data.invites) ||
+        !Array.isArray(data.log) || typeof data.title !== 'string' ||
+        data.people.some(p => !p?.seat || !['R4', 'R5'].includes(p.role)) ||
+        data.events.some(e => !e?.id || !isObject(e.replies) || !isObject(e.roster) ||
+          !Array.isArray(e.moves) || !Array.isArray(e.history))) return null;
+    const me = data.people.filter(p => p.me);
+    if (me.length !== 1 || me[0].role !== data.role) return null;
+    seat = me[0].seat;
     if (!seat || typeof seat !== 'string') return null;
   }
   return { room, role: data.role || null, seat: seat || null, admin: !!data.admin, version: data.access_version };
 }
 
 export function cabinetSession({ request, credential, change, clearProbe = () => {},
-  now = () => performance.now(), later = setTimeout, cancel = clearTimeout, random = Math.random,
+  now = () => performance.now(), later = setTimeout, cancel = clearTimeout,
   identify = fingerprint }) {
   let phase = 'closed', message = '', view = null, grant = null, identity = '', tag = '';
-  let generation = 0, suspended = false, lease = 0, sessionEnd = Infinity;
-  let next, expiry, retryAt = 0, failures = 0, full = false, due = 0, syncing = false;
-  let reading = null, readingFull = false, writing = null, pending = null, notice = '', issued = null;
+  let generation = 0, suspended = false, starting = false, sessionEnd = Infinity;
+  let next, expiry, retryAt = 0, due = Infinity, syncing = false;
+  let reading = null, writing = null, pending = null, notice = '', issued = null;
   const active = () => !suspended && phase !== 'closed' && phase !== 'denied';
-  const operation = () => writing ? 'pending' : pending ? 'uncertain' : syncing ? 'pending' : 'idle';
+  const operation = () => writing || reading || starting ? 'pending' : pending || syncing ? 'uncertain' : 'idle';
   function tell(event = '') {
     change({ phase, message, view, operation: operation(), event, issued });
   }
   function abortRead() {
     const current = reading;
     reading = null;
-    readingFull = false;
     current?.abort();
   }
   function invalidate() {
@@ -65,9 +60,10 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     abortRead();
     writing?.abort();
     writing = null;
+    starting = false;
     identity = '';
     view = issued = null;
-    lease = 0;
+    due = Infinity;
     clearProbe();
   }
   function end(reason = '', closed = false) {
@@ -78,16 +74,13 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     grant = pending = null;
     tag = notice = '';
     sessionEnd = Infinity;
-    full = syncing = false;
-    failures = 0;
+    syncing = false;
     tell('purge');
   }
   function hide() {
     if (!active()) return;
     if (issued) notice = 'lostCode';
     view = issued = null;
-    lease = 0;
-    full = true;
     phase = 'reconnecting';
     message = pending ? 'checkingSave' : 'reconnecting';
     tell('hidden');
@@ -102,30 +95,28 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
       end('expiredSession');
       return false;
     }
-    if (view && now() >= lease) hide();
     return true;
   }
   // Also notice account switches without relying on a Telegram-specific event.
   function guard() {
     cancel(expiry);
     if (!current()) return;
-    const until = view ? lease : sessionEnd;
-    expiry = later(guard, Math.max(1, Math.min(500, until - now())));
+    // This guard is entirely local: it never refreshes data or calls the API.
+    expiry = later(guard, Math.max(1, Math.min(500, sessionEnd - now())));
   }
   function arm(at = due) {
     cancel(next);
-    if (!active() || reading || !identity) return;
+    if (!active() || reading || starting || !identity || !Number.isFinite(at)) return;
     due = at;
-    const wait = Math.max(due, retryAt) - now();
-    next = later(poll, Math.max(0, Math.min(2147483647, wait)));
+    next = later(readState, Math.max(0, Math.min(2147483647, due - now())));
   }
-  function reconnect(error, failedWrite) {
-    const delay = Math.min(15000, 1000 * 2 ** Math.min(failures++, 4));
+  function reconnect(error) {
     retryAt = Math.max(retryAt, now() + (error.retry || 0));
-    due = now() + Math.min(15000, delay + Math.floor(random() * 200));
-    if (error.reason === 'controlMissing') hide();
-    if (!view) phase = 'reconnecting';
-    message = pending && (!writing || failedWrite) ? 'checkingSave' : error.reason || 'reconnecting';
+    // A failed request waits for refresh or a lifecycle event. In particular,
+    // neither a network outage nor Retry-After starts an idle retry loop.
+    due = Infinity;
+    hide();
+    message = error.reason || (pending ? 'unknownSave' : 'failed');
     tell();
   }
   async function send(action, data, controller, operation_id) {
@@ -189,7 +180,7 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
       tell({ saved: previous.action, event: previous.event });
     }
     // Disable actions until an authoritative snapshot replaces the pre-write UI.
-    syncing = full = true;
+    syncing = true;
     due = now();
     message = notice;
   }
@@ -203,28 +194,26 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
       message = error.reason || (action === 'redeem' ? 'invalid' : 'check');
       if (action === 'redeem') return end(message);
       if (error.status === 409) {
-        full = syncing = true;
+        syncing = true;
         notice = message;
         due = now();
       }
       tell();
       return;
     }
-    reconnect(error, !!action);
+    reconnect(error);
   }
-  async function poll() {
+  async function readState() {
     if (reading || !current()) return;
-    if (now() < retryAt) return arm();
-    // Verify independently while a form is busy. A change to our own grant
-    // is serialized with the new open in the write's finally block.
-    if (writing && (!view || changesGrant())) return;
-    const action = writing ? 'verify' : pending ? 'operation_status' : full || !view ? 'open' : 'verify';
-    const data = action === 'operation_status' ? { operation_id: pending.id } :
-      action === 'verify' && grant.room ? { room: grant.room } : {};
+    due = Infinity;
+    if (now() < retryAt) return reconnect({});
+    if (writing || starting) return;
+    const action = pending ? 'operation_status' : 'open';
+    const data = pending ? { operation_id: pending.id } : {};
     const controller = reading = new AbortController();
     const sent = now();
-    readingFull = action === 'open';
-    if (readingFull) full = false;
+    message = pending ? 'checkingSave' : notice;
+    tell();
     try {
       const result = await send(action, data, controller);
       if (reading !== controller || !cap(sent, result)) return;
@@ -237,55 +226,36 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
         }
         return settle(result, true);
       }
-      const snapshot = action === 'open';
-      const binding = membership(result.data, snapshot, grant?.room);
+      const binding = membership(result.data);
       if (!binding) throw Error();
-      const until = Math.min(sent + LEASE, sessionEnd);
-      if (now() >= until) throw Error();
       if (grant && JSON.stringify(binding) !== JSON.stringify(grant)) return end('deniedAccess');
-      if (!snapshot && !view) {
-        full = true;
-        due = now();
-        return;
-      }
       grant = binding;
-      lease = until;
       phase = 'authorized';
-      if (snapshot) {
-        view = result.data;
-        if (issued) {
-          const matches = pass => pass.id === issued.id && pass.status === 'issued';
-          if (!view.invites?.some(matches) && !view.admin?.some(r => r.invites.some(matches))) issued = null;
-        }
-        syncing = full = false;
-        message = notice;
-        notice = '';
-      } else {
-        if (view.data_revision !== result.data.data_revision || !!view.paused !== !!result.data.paused) full = true;
-        if (message === 'reconnecting') message = '';
+      view = result.data;
+      if (issued) {
+        const matches = pass => pass.id === issued.id && pass.status === 'issued';
+        if (!view.invites?.some(matches) && !view.admin?.some(r => r.invites.some(matches))) issued = null;
       }
-      failures = 0;
-      due = full && !writing ? now() : sent + PERIOD;
+      syncing = false;
+      message = notice;
+      notice = '';
       guard();
-      tell(snapshot ? 'snapshot' : '');
+      tell('snapshot');
     } catch (error) {
       if (reading !== controller || !current()) return;
-      if (action === 'open') full = true;
       fail(error);
     } finally {
       if (reading === controller) {
         reading = null;
-        readingFull = false;
+        tell();
         arm();
       }
     }
   }
-  const changesGrant = () => pending?.action === 'pause' ||
-    (pending?.action === 'close_room' && pending.own) || pending?.action === 'redeem';
   async function write(action, data) {
-    if (writing || pending || syncing) return;
+    if (writing || pending || syncing || reading || starting) return;
     if (now() < retryAt) {
-      message = 'reconnecting';
+      message = 'failed';
       tell();
       return;
     }
@@ -299,10 +269,10 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     pending = { id, action, event: data.event, own, checks: 0 };
     issued = null;
     message = notice = '';
-    if (changesGrant() || full || readingFull) {
-      cancel(next);
-      abortRead();
-    }
+    // The write replaces any queued refresh; its result decides whether a
+    // fresh snapshot or an explicit operation-status check is needed next.
+    cancel(next);
+    due = Infinity;
     tell();
     const sent = now();
     try {
@@ -330,6 +300,7 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     const id = generation;
     identity = credential();
     if (!identity) return end();
+    starting = true;
     phase = 'loading';
     message = pending ? 'checkingSave' : 'loading';
     tell();
@@ -337,6 +308,7 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     let digest;
     try { digest = await identify(identity); }
     catch { if (id === generation) end('failed'); return false; }
+    finally { if (id === generation) starting = false; }
     if (id !== generation || !current()) return false;
     if (tag && tag !== digest) return end();
     tag = digest;
@@ -345,7 +317,6 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
   async function open() {
     end('', true);
     if (await begin() && current()) {
-      full = true;
       arm(now());
     }
   }
@@ -365,14 +336,12 @@ export function cabinetSession({ request, credential, change, clearProbe = () =>
     }
     suspended = false;
     if (await begin() && current()) {
-      full = true;
       arm(now());
     }
   }
   function refresh() {
     if (phase === 'denied') return open();
-    if (!current() || writing || pending || reading || !tag) return;
-    full = true;
+    if (!current() || writing || reading || starting || !tag) return;
     arm(now());
   }
   return {
