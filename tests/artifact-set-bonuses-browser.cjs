@@ -39,7 +39,7 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
    return route.fulfill({path:f});
  });
  for(const [idx,lang] of languages.entries()){
-  await p.setViewportSize({width:[320,390,600][idx%3],height:850});
+  await p.setViewportSize({width:[320,390,412][idx%3],height:850});
   const legacyGame=['v1','v3','global','china'][idx%4];
   await p.goto(origin+'/collections/artifacts'+(packs.has(lang)?'.'+lang:'')+'.html?lang='+encodeURIComponent(lang)+'&game='+legacyGame);
   const catalog=p.locator('.artifact-card');
@@ -47,10 +47,15 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
   assert.deepEqual(await catalog.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.item)).sort((a,b)=>a-b)),ids,lang+' unified catalog');
   assert.equal(await p.locator('.art-edition,[data-game]').count(),0,lang);
   assert.deepEqual(await p.locator('.tools select option').evaluateAll(nodes=>nodes.map(n=>n.value)),['','5','4','3'],lang);
+  const marked=p.locator('.artifact-card:has(.art-availability)');
+  assert.deepEqual(await marked.evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.item)).sort()),[570425413,570425414,570425415,570425416,570425417]);
+  assert.equal(await marked.locator('.art-translation').count(),lang==='en'?0:5);
+  assert.equal(await marked.locator('.art-unavailable').count(),5);
+  if(lang==='ru')assert.deepEqual(await marked.locator('.art-availability').allInnerTexts(),Array(5).fill('Доступность в игре не подтверждена'));
   await p.locator('button[data-mode="sets"]').click();
   const cards=p.locator('.artset');
-  assert.equal(await cards.count(),8);
-  assert.equal(await cards.last().getAttribute('data-set'),'101711880');
+  assert.equal(await cards.count(),9);
+  assert.equal(await cards.last().getAttribute('data-set'),'101711882');
   for(const [i,s] of sets.entries()){
    const card=cards.nth(i);
    await card.locator(':scope > summary').click();
@@ -78,9 +83,29 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
    if(i!==1)await card.locator(':scope > summary').click();
   }
-  const fatal=cards.last();
+  const winter=cards.last();
+  await winter.locator('summary').click();
+  assert.equal(await winter.locator('.set-member .art-availability:visible').count(),5);
+  assert(await winter.locator('summary .art-availability').isVisible());
+  const bonus=winter.locator('.set-active');
+  assert.equal(await bonus.textContent(),'');
+  for(const inp of await winter.locator('.set-member input').all())await inp.fill('0');
+  const format=value=>p.evaluate(([l,v])=>new Intl.NumberFormat(l).format(v),[lang,value]);
+  assert.equal(await bonus.locator('dd').innerText(),'+'+await format(500));
+  for(const inp of await winter.locator('.set-member input').all())await inp.fill('18');
+  assert.equal(await bonus.locator('dd').innerText(),'+'+await format(3200));
+  assert.equal(await winter.locator('.art-set-tier.reached').count(),19);
+  if(lang==='ru'){
+   assert.equal(await bonus.locator('dt').innerText(),'Лимит войск в межсерверной битве');
+   assert.equal(await winter.locator('[data-effect="50462871"] h4').innerText(),'Лимит войск в межсерверной битве');
+  }
+  await winter.locator('.set-member input').first().fill('');
+  assert.equal(await bonus.textContent(),'');
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' winter');
+  await winter.locator('summary').click();
+  const fatal=cards.nth(7);
   await fatal.locator('summary').click();
-  assert.ok((await fatal.locator('summary').textContent()).includes(extra.translations[lang][10]));
+  assert.ok((await fatal.locator('summary').textContent()).includes(extra.translations[lang][15]));
   const inputs=fatal.locator('.set-member input');
   for(const [i,n] of [4,6,3,4].entries())await inputs.nth(i).fill(String(n));
   assert.equal(await fatal.locator('.art-set-tier.next').count(),2);
@@ -119,6 +144,6 @@ const languages=['ru','en','es','vi','ar','zh','zh-hans','hr','it','pt','ka',...
   assert.equal(await card.locator(`[data-effect="${id}"] [data-stars="10"] dd`).innerText(),'×12');
  }
  assert.deepEqual(errors,[]);
- console.log('Eight sets, 75 thresholds, per-item planner, Russian values, item navigation and no overflow on 21 locales');
+ console.log('Nine sets, 94 thresholds, per-item planner, Russian values, item navigation and no overflow on 21 locales');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

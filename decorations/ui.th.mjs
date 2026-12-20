@@ -1,15 +1,15 @@
 import {labels} from './locales.mjs?v=locale-3';
 import {decorationsZhHans,decorationLanguage} from './zh-hans.mjs';
 import {calculate} from './calc.mjs';
-const data=await fetch('./decorations.json').then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
+const data=await fetch('./decorations.json?v=3070').then(r=>{if(!r.ok)throw Error(r.status);return r.json()});
 const preview=await fetch('./pack.th.json').then(r=>{if(!r.ok)throw Error('preview pack');return r.json()});
 const lang='th',localeTag=lang,localized=preview,T=preview.ui;
 document.documentElement.lang=localeTag;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.title=T.title+' · AOZ Hub';document.querySelector('h1').textContent=T.title;document.querySelector('header p').textContent=T.sub;
 const $=s=>document.querySelector(s), nf=new Intl.NumberFormat(localeTag,{maximumFractionDigits:2}), fmt=n=>nf.format(n), scope=$('#scope'),tabs=$('#tabs');
 const levelNumber=(label,level)=>label+' '+fmt(level);
-const names={city:T.city,guardian:T.guardian,march:T.march,avatarFrame:T.frame,chatBubble:T.bubble,avatar:T.avatar,domain:T.domain,nameplate:T.plate,cityComponentFixed:T.comp,cityComponentUpgrade:T.compUp};
-const name=x=>localized?.itemNames[x.id]||(lang==='ru'?x.name||x.en:x.en||x.name);
-const type=x=>x.type.startsWith('cityComponent')?T.comp:['avatarFrame','chatBubble','avatar','nameplate'].includes(x.type)?T.appearance:names[x.type];
+const names={accessory:data.accessoryNames[lang],city:T.city,guardian:T.guardian,march:T.march,avatarFrame:T.frame,chatBubble:T.bubble,avatar:T.avatar,domain:T.domain,nameplate:T.plate,cityComponentFixed:T.comp,cityComponentUpgrade:T.compUp};
+const name=x=>x.names?.[lang]||localized?.itemNames[x.id]||(lang==='ru'?x.name||x.en:x.en||x.name);
+const type=x=>x.type.startsWith('cityComponent')?T.comp:['avatarFrame','chatBubble','avatar','nameplate','accessory'].includes(x.type)?T.appearance:names[x.type];
 const items=new Map(data.items.map(x=>[x.id,x]));const types=[T.all,T.city,T.guardian,T.march,T.appearance,T.comp,T.domain];
 let active='learn', selected=69074949;
 const E=(tag,t,c)=>{const el=document.createElement(tag);if(t!=null)el.textContent=t;if(c)el.className=c;return el};
@@ -19,7 +19,7 @@ const matches=(x,q)=>norm([name(x),x.name,x.en,names[x.type]].filter(Boolean).jo
 const list=()=>[...items.values()].sort((a,b)=>name(a).localeCompare(name(b),localeTag));
 function open(id){if(!items.has(id))return;selected=id;active='learn';render()}
 function row(item,choose,selection=false){
- const b=B(null,choose);b.className='row';
+ const b=B(null,choose);b.className='row';b.dataset.item=item.id;
  const icon=E(item.image?'img':'span',item.image?null:'◇','tile');
  if(item.image){icon.src='./art/'+item.image;icon.alt='';icon.loading='lazy'}
  const title=E('span');title.append(E('strong',name(item)),E('small',item.levels?names[item.type]+' · '+(item.levels.length>1?levelNumber(T.level,item.levels.length):T.activation):T.item));
@@ -52,11 +52,11 @@ function lesson(){
   let plan;try{plan=calculate(item,vals[0],vals[1],vals[2])}catch{result.append(E('p',T.error+' (0–'+max+')'));return}
   steps(vals[0]===0?T.titleCost:T.titleUpgrade,result);
   if(plan.cost.length)for(const c of plan.cost){
-   result.append(E('p',localized?.materialNames[c.name]||(lang==='ru'?c.name:(item.parent?T.pieces:item.type==='city'||item.type==='guardian'?T.fragments:T.item))));const dl=E('dl',null,'money');dl.append(E('dt',T.total),E('dd',fmt(c.total)),E('dt',T.left),E('dd',fmt(c.left)));result.append(dl);
+   result.append(E('p',item.names?(item.fragment?T.fragments:T.item):localized?.materialNames[c.name]||(lang==='ru'?c.name:(item.parent?T.pieces:item.type==='city'||item.type==='guardian'?T.fragments:T.item))));const dl=E('dl',null,'money');dl.append(E('dt',T.total),E('dd',fmt(c.total)),E('dt',T.left),E('dd',fmt(c.left)));result.append(dl);
   }else result.append(E('p',T.noCost));
   const target=item.levels[vals[1]-1];if(target&&(target.effects.length||target.unlocked.length)){
    steps(T.bonuses+' '+fmt(target.level),result);
-   const d=E('dl',null,'money');for(const o of [...target.effects,...target.unlocked])d.append(E('dt',(localized?.effectNames[o.name]||(lang==='ru'?o.name:effectEn[o.name]||T.bonuses))+(o.since?' · '+T.since+' '+o.since:'')),E('dd',fmt(o.value)+o.unit));result.append(d);
+   const d=E('dl',null,'money');for(const o of [...target.effects,...target.unlocked])d.append(E('dt',(data.effectLabels[o.id]?.[lang]||localized?.effectNames[o.name]||(lang==='ru'?o.name:effectEn[o.name]||T.bonuses))+(o.since?' · '+T.since+' '+o.since:'')),E('dd',fmt(o.value)+o.unit));result.append(d);
   }
   if(plan.steps.length){const d=E('details'),ol=E('ol');d.append(E('summary',T.steps));for(const r of plan.steps)ol.append(E('li',levelNumber(T.step,r.level)+' · '+(r.materials.map(m=>fmt(m.qty)).join(' + ')||T.free)));d.append(ol);result.append(d)}
  }

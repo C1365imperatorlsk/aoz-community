@@ -23,7 +23,7 @@ const game = vm.runInContext(`({
   planeAttributes, planeAttributeIds, officerSource, officerAuditData, officerExtraStats,
   officerEquipmentData, officerEquipmentNames, officerEquipmentSkillNames, officerEquipmentWords,
   officerLearnableData, officerLearnableEffects1724,
-  officerLocalizedNames, officerAuditLabel, islandSource, islandRussianNames, islandExtraNames,
+  officerLocalizedNames, officerAuditLabel, islandSource, islandAdditionalNames, islandRussianNames, islandExtraNames,
   islandSetNames, IslandCore, TechnologyCore, technologyData, technologyEffectNames, techEffectAliases, techEffectName, techWords,
   AOZCommanderData
 })`, context);
@@ -344,7 +344,7 @@ for (const [group, variants] of extraGroups) {
   }
 }
 
-const islandLabel = (id, lang) => hubTranslations[lang]?.tables.islandNames['n'+id] ||
+const islandLabel = (id, lang) => game.islandAdditionalNames[id]?.[lang] || hubTranslations[lang]?.tables.islandNames['n'+id] ||
   (lang === 'ru' ? game.islandRussianNames[id] : lang === 'en' ?
     island.names['n'+id]?.replace(/\\'/g,"'") : game.islandExtraNames[lang]?.[id]);
 for (const item of island.deco) {
@@ -394,10 +394,10 @@ const decorationIds = {
   'Лимит отправляемых биозомби':50462851
 };
 for (const item of decorations.items) {
-  const names = byLanguage(lang => decorationPacks[lang]?.itemNames[item.id] ||
+  const names = byLanguage(lang => item.names?.[lang] || decorationPacks[lang]?.itemNames[item.id] ||
     (lang === 'zh-hans' ? decorationHans[item.id] : lang === 'ru' ? item.name : lang === 'en' ? item.en : ''));
   const steps = item.levels.map(row => [['level',row.level], [...row.effects,...row.unlocked].flatMap(effect => {
-    const id = decorationIds[effect.name];
+    const id = effect.id ?? decorationIds[effect.name];
     return id && effect.unit === (stats[id].unit === 'percent' ? '%' : '') ?
       [[id,stats[id].unit === 'percent' ? Math.round(effect.value*10) : effect.value]] : [];
   })]);

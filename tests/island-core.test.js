@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');const D=require('../data/island-source');const C=require('../data/island-core');let checks=0;
 const ok=(a,b)=>{assert.deepEqual(a,b);checks++};const totals=(a,b)=>Object.fromEntries([...new Set([...Object.keys(a),...Object.keys(b)])].map(k=>[k,(a[k]||0)+(b[k]||0)]));
-ok(D.deco.length,88);ok(Object.keys(D.dock).length,4);ok(D.deco.filter(x=>x.type==='sea').length,8);ok(D.deco.filter(x=>x.type==='land').length,76);ok(D.deco.filter(x=>x.type==='decor').length,4);
+ok(D.deco.length,89);ok(Object.keys(D.dock).length,4);ok(D.deco.filter(x=>x.type==='sea').length,9);ok(D.deco.filter(x=>x.type==='land').length,76);ok(D.deco.filter(x=>x.type==='decor').length,4);
 for(const rows of Object.values(D.dock)){for(let i=-1;i<rows.length;i++){ok(C.dock(rows,i,i).cost,{});for(let j=i+1;j<rows.length;j++){let v=C.dock(rows,i,j);ok(v.cost,totals(C.dock(rows,i,j-1).cost,C.dock(rows,j-1,j).cost));ok(v.after.power,rows[j].p);ok(v.after.luxury,rows[j].l)}}}
 ok(Object.values(D.dock).reduce((s,r)=>s+C.dock(r,-1,r.length-1).cost[67240371],0),33450);
 for(const item of D.deco){if(item.type==='land'){for(let i=0;i<item.rows.length;i++)for(let j=i;j<item.rows.length;j++){const v=C.land(item,i,j);ok(v.copies,item.rows.slice(i,j).reduce((s,r)=>s+r.c,0));ok(v.after.power,item.rows[j].p);}}if(item.type==='sea'){for(let i=-1;i<item.rows.length;i++)for(let j=i+1;j<item.rows.length;j++){const v=C.sea(item,i,j);ok(v.cost,totals(C.sea(item,i,j-1).cost,C.sea(item,j-1,j).cost));ok(v.after.power,item.rows[j].p)}}}
@@ -21,3 +21,13 @@ console.log(JSON.stringify({finalChecks:checks,errors:0}));
 function canonicalIsland(x){return Array.isArray(x)?x.map(canonicalIsland):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonicalIsland(x[k])])):x}
 for(const [id,expected] of [[402653284,1578142057],[402653285,2100612126]]){const rows=D.deco.find(x=>x.id===id).rows;let h=2166136261;for(const ch of JSON.stringify(canonicalIsland(rows)))h=Math.imul(h^ch.charCodeAt(0),16777619)>>>0;ok(h,expected)}
 console.log(JSON.stringify({finalChecks:checks,errors:0}));
+
+const winterStar=D.deco.find(x=>x.id===402653286);
+ok(winterStar.rows.length,65);
+const fullStar=C.sea(winterStar,-1,64);
+ok(fullStar.cost,{'67698903':9815});
+ok(fullStar.after.power,249670);
+ok(fullStar.after.luxury,9515);
+ok(winterStar.rows[64].e,[50397255,487]);
+ok(winterStar.rows[64].e1,[50397427,807]);
+ok(winterStar.rows[64].e2,[50397337,153]);

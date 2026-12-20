@@ -28,8 +28,8 @@ for(const [l,word] of Object.entries(fragmentArtWords))words[l].fragmentArt=word
 function install(root,language,localeState){
 const N=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el};
 const button=(cls,txt,fn)=>{const b=N('button',cls,txt);b.type='button';b.onclick=fn;return b};
-const L=()=>Object.hasOwn(words,language())?language():'en',T=()=>globalThis.aozPreviewTables?.islandWords||words[L()],name=id=>globalThis.aozPreviewTables?.islandNames['n'+id]||(L()==='ru'?islandRussianNames[id]:['en','ka'].includes(L())?(D.names['n'+id]||'').replace(/\\'/g,"'"):islandExtraNames[L()][id]),setName=id=>(islandSetNames[L()]||islandSetNames.en)[id-1];
-const fmt=v=>new Intl.NumberFormat(L()==='zh'?'zh-TW':L(),{maximumFractionDigits:2}).format(v),val=(id,v)=>fmt(C.effectNumber(id,v))+(C.isPercent(id)?'%':''),level=n=>n<0?T().not:String(n+1);
+const L=()=>Object.hasOwn(words,language())?language():'en',T=()=>globalThis.aozPreviewTables?.islandWords||words[L()],name=id=>islandAdditionalNames[id]?.[language()]||globalThis.aozPreviewTables?.islandNames['n'+id]||(L()==='ru'?islandRussianNames[id]:['en','ka'].includes(L())?(D.names['n'+id]||'').replace(/\\'/g,"'"):islandExtraNames[L()][id]),setName=id=>(islandSetNames[L()]||islandSetNames.en)[id-1];
+const fmt=v=>new Intl.NumberFormat(L()==='zh'?'zh-TW':language()||'en',{maximumFractionDigits:2}).format(v),val=(id,v)=>fmt(C.effectNumber(id,v))+(C.isPercent(id)?'%':''),level=n=>n<0?T().not:String(n+1);
 const storage='aozIslandPreviewV1';let view='home',selected=null,filter='all',query='',sort='default',saved={};const lists={land:{filter:'all',query:'',sort:'default',scroll:0},sea:{filter:'all',query:'',sort:'default',scroll:0}};try{const raw=JSON.parse((typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).getItem(storage)||'{}');if(raw&&typeof raw==='object'&&!Array.isArray(raw))saved=raw}catch{}const save=()=>{try{(typeof HubPreferenceStorage==='undefined'?localStorage:HubPreferenceStorage).setItem(storage,JSON.stringify(saved))}catch{}};
 if(localeState&&['home','port','portplan','land','sea','sets','detail','set'].includes(localeState.view)){
  view=localeState.view;selected=localeState.selected;
@@ -72,7 +72,7 @@ function refresh(){r[1]=Math.max(r[0],r[1]);a.value=String(r[0]);b.value=String(
 if(isDock){const req=C.dockRequirements(D,selected,r[1]);const unlocks=v.steps.filter(s=>s.unlock);if(Object.keys(req).length||unlocks.length){const p=block(result,t.requires);for(const [id,n] of Object.entries(req))line(p,name(id),t.level+' '+level(n));for(const step of unlocks)line(p,t.level+' '+level(step.index),t.unlocks+': '+name(step.unlock))}if(r[1]>=9)result.append(N('p','is-small',t.electro))}
 if(v.steps.length){const det=N('details','is-steps');det.append(N('summary','',t.steps));for(const step of v.steps){const n=step.index??step.to,c=step.cost?Object.entries(step.cost).map(([k,v])=>name(k)+': '+fmt(v)).join(' · '):t.copies+': '+fmt(step.copies);line(det,level(n-1)+' → '+level(n),c||t.noCost)}result.append(det)}}
 a=choose(fields,t.from,min,max,r[0],v=>{r[0]=v;refresh()});b=choose(fields,t.to,min,max,r[1],v=>{r[1]=Math.max(r[0],v);refresh()});refresh();return}}
-root.aozSearchEntries=()=>[...dockIds,...catalog.map(x=>x.id)].map(id=>({id,title:name(id),aliases:[islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')})).filter(x=>x.title);
+root.aozSearchEntries=()=>[...dockIds,...catalog.map(x=>x.id)].map(id=>({id,title:name(id),aliases:[islandAdditionalNames[id]?.ru||islandRussianNames[id],D.names['n'+id]].filter(Boolean).join(' ')})).filter(x=>x.title);
 // Supply special abilities independently of each item's ordinary catalog hit.
 const specialEffects=()=>[...dockIds,...catalog.map(x=>x.id)].flatMap(owner=>{
  const effects=effectIds.get(owner)||[...new Set((D.dock[owner]||[]).flatMap(r=>['e','e1','e2'].flatMap(k=>(r[k]||[]).filter((_,i)=>i%2===0))))];

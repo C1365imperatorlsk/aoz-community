@@ -1,6 +1,6 @@
 import {renderSetBonuses} from './artifact-set-bonuses.mjs?v=4';
-import {loadGlobal,localize} from './artifact-global.mjs?v=2';
-import {renderPlanner} from './artifact-set-planner.mjs?v=2';
+import {loadGlobal,localize,winterNotice} from './artifact-global.mjs?v=3070.1';
+import {renderPlanner} from './artifact-set-planner.mjs?v=3070.1';
 import {renderExploration,uiText} from './artifact-exploration.mjs?v=1';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=ka-1';
@@ -30,9 +30,9 @@ const extra=await loadGlobal().catch(()=>null);
 const copy=extra?localize(extra,lang):null;
 if(extra){
  for(const item of copy.items){artifacts.push(item);lookup.set(item.id,item)}
- sets.push(copy.set);
+ sets.push(...copy.sets);
  Object.assign(progress.rows,extra.rows);
- progress.sets[copy.set.id]=extra.tiers;
+ for(const set of copy.sets)progress.sets[set.id]=set.tiers;
 }else{
  const retry={
   ru:'Не удалось загрузить новые артефакты. Повторить',en:'New artifacts could not be loaded. Retry',
@@ -54,7 +54,9 @@ const tabNames={5:t.legendary,4:t.epic,3:t.rare}, title=a=>a.label??locale?.arti
 const stageLabel=(rows,i)=>zhHans?formatStage(rows,i).replace('★',' 星'):formatStage(rows,i);
 const normalizeSearch=s=>s.normalize('NFKC').toLocaleLowerCase(lang).replaceAll('ё','е');
 let view='all', search='', filter='', selected=570425388, from=-1,to=1,hold='';
-let stars=copy?.set.items.map(()=>0),openSets=[];
+const stars={};
+for(const set of copy?.sets??[])stars[set.id]=set.items.map(()=>set.stars[0]===0?null:0);
+let openSets=[];
 const directId=Number(query.get('artifact')),directSet=Number(query.get('set'));
 if(lookup.has(directId)){selected=directId;view='upgrade'}
 else if(sets.some(s=>s.id===directSet)){view='sets';openSets=[directSet]}
@@ -62,7 +64,10 @@ try {
  const snapshot=window.parent.aozLocaleStateFor?.('artifacts');
  if(snapshot&&['all','sets','upgrade'].includes(snapshot.view)&&lookup.has(snapshot.selected)){
   ({view,search,filter,selected,from,to,hold}=snapshot);
-  if(copy&&snapshot.stars?.length===stars.length)stars=[...snapshot.stars];
+  for(const set of copy?.sets??[]){
+   const saved=Array.isArray(snapshot.stars)&&set.id===101711880?snapshot.stars:snapshot.stars?.[set.id];
+   if(Array.isArray(saved)&&saved.length===set.items.length)stars[set.id]=saved.slice();
+  }
   openSets=snapshot.openSets??[];
   if(copy&&snapshot.exploration)exploration={...snapshot.exploration};
   if(!Object.hasOwn(tabNames,filter))filter='';
@@ -73,21 +78,31 @@ window.aozLocaleSnapshot=()=>({view,search,filter,selected,from,to,hold,stars,ex
 
 function el(t,v,c){const n=document.createElement(t);if(v!==null&&v!==undefined)n.textContent=v;if(c)n.className=c;return n}
 function resetPlan(id){selected=id;from=-1;to=1;hold=''}
-function originalName(item,box){
- if(!item.label||item.label===item.name)return;
- const name=el('bdi',item.name,'art-original');name.lang='en';box.append(name);
+function itemNotes(item,box,showOriginal=true){
+ const note=extra&&winterNotice(extra,item.id,lang);
+ const translated=item.label&&item.label!==item.name;
+ if(!note&&(!showOriginal||!translated))return;
+ const info=note?el('span',null,'art-note'):box;
+ if(note?.translation)info.append(el('span',note.translation,'art-translation'));
+ if(showOriginal&&translated){
+  const name=el('bdi',item.name,'art-original');name.lang='en';info.append(name);
+ }
+ if(note){
+  info.append(el('span',note.availability,'art-availability'));
+  box.append(info);
+ }
 }
-function setLink(){
+function setLink(set){
  const link=el('button',null,'art-set-link');link.type='button';
  const name=el('span');
- const range=nf.format(copy.set.stars[0])+' ★ → '+nf.format(copy.set.stars.at(-1))+' ★';
+ const range=nf.format(set.stars[0])+' ★ → '+nf.format(set.stars.at(-1))+' ★';
  const meta=el('small',t.sets+' · ');meta.append(el('bdi',range));
- name.append(meta,el('strong',copy.set.label));
- originalName(copy.set,name);
+ name.append(meta,el('strong',set.label));
+ itemNotes(set,name);
  const arrow=el('span',lang==='ar'?'‹':'›');arrow.ariaHidden='true';
  link.append(name,arrow);
  link.onclick=()=>{
-  openSets=[copy.set.id];view='sets';render();
+  openSets=[set.id];view='sets';render();
   const summary=panel.querySelector('.artset[open] summary');
   summary.focus({preventScroll:true});summary.scrollIntoView({block:'start'});
  };
@@ -106,7 +121,7 @@ function card(a,clickable=true){
  const box=el(clickable?'button':'div',null,'artifact-card');box.dataset.item=a.id;if(clickable){box.type='button';box.onclick=()=>{resetPlan(a.id);view='upgrade';render();panel.querySelector('.art-picker-trigger')?.focus()}}
  box.append(artwork(a,'card'));
  box.dataset.rarity=a.quality;
- box.append(el('strong',title(a)));originalName(a,box);
+ box.append(el('strong',title(a)));itemNotes(a,box);
  box.append(el('small',t.stars+' '+nf.format(a.maxStars)+(zhHans?' 星':' ★')));return box;
 }
 function effectRows(raw){
@@ -143,14 +158,16 @@ function artifactPicker(a){
  }
  function row(item){
   const info=el('span',null,'art-picker-info');
-  info.append(el('strong',title(item)));originalName(item,info);
+  info.append(el('strong',title(item)));itemNotes(item,info);
   info.append(el('small',tabNames[item.quality]+' · '+t.stars+' '+nf.format(item.maxStars)+(zhHans?' 星':' ★'),'art-picker-meta'));
   return info;
  }
  scope.dataset.artPicker='true';
  caption.id='art-picker-label';body.id='art-picker-results';body.hidden=true;
  trigger.type='button';trigger.setAttribute('aria-expanded','false');
- trigger.setAttribute('aria-controls',body.id);trigger.setAttribute('aria-label',t.choose+': '+title(a));
+ trigger.setAttribute('aria-controls',body.id);
+ const note=extra&&winterNotice(extra,a.id,lang);
+ trigger.setAttribute('aria-label',[t.choose+': '+title(a),note?.translation,note?.availability].filter(Boolean).join('. '));
  const caret=el('span','⌄','art-picker-caret');caret.ariaHidden='true';
  option(trigger,a,caret);
  searchBox.type='search';searchBox.autocomplete='off';searchBox.enterKeyHint='search';searchBox.placeholder=t.search;searchBox.setAttribute('aria-label',t.search);
@@ -189,13 +206,15 @@ function render(){
   for(const s of sets){
    const box=el('details',null,'artset'),grid=el('div',null,'artifact-grid');
    for(const id of s.items)grid.append(card(lookup.get(id)));
-   box.append(el('summary',title(s)+' · '+s.items.length));
+   const summary=el('summary',title(s)+' · '+s.items.length);
+   if(extra&&winterNotice(extra,s.id,lang))itemNotes(s,summary);
+   box.append(summary);
    box.dataset.set=s.id;
    box.open=openSets.includes(s.id);
    box.ontoggle=()=>{openSets=[...panel.querySelectorAll('.artset[open]')].map(x=>Number(x.dataset.set))};
-   const custom=s.id===copy?.set.id,starMark=zhHans?'星':'★';
-   const bonuses=renderSetBonuses(s.id,progress.sets[s.id]??[],{el,lang,nf,starMark,customGroups:custom?copy.groups:null});
-   if(custom)box.append(renderPlanner(s,bonuses,{el,nf,t,copy,title,lookup,stars,starMark,artwork,ui,tiers:extra.tiers}));
+   const custom=!!s.groups,starMark=zhHans?'星':'★';
+   const bonuses=renderSetBonuses(s.id,progress.sets[s.id]??[],{el,lang,nf,starMark,customGroups:s.groups});
+   if(custom)box.append(renderPlanner(s,bonuses,{el,nf,t,copy,title,lookup,stars:stars[s.id],starMark,artwork,ui,itemNotes}));
    if(bonuses)box.append(bonuses);
    box.append(grid);
    stack.append(box)
@@ -226,8 +245,9 @@ function render(){
  for(const [k,v] of [['',t.every],...Object.entries(tabNames).reverse()]){const o=el('option',v);o.value=k;sel.append(o)}sel.value=filter;
  function paint(){
   const q=normalizeSearch(search).trim();groups.replaceChildren();
-  if(copy&&(!filter||filter==='5')&&(!q||normalizeSearch(copy.set.name+' '+copy.set.label).includes(q))){
-   groups.append(setLink());
+  for(const set of copy?.sets??[]){
+   if(filter&&!set.items.some(id=>lookup.get(id).quality===Number(filter)))continue;
+   if(!q||normalizeSearch(set.name+' '+set.label).includes(q))groups.append(setLink(set));
   }
   for(const quality of [5,4,3]){
    if(filter&&quality!==+filter)continue;
