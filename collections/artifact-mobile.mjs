@@ -1,33 +1,21 @@
-// Keep navigation in the host. The standalone document uses its own viewport.
+// Current frames scroll their own document. A cached Hub may still expand
+// the frame to fit its contents, in which case the host owns the scroll.
 const frame=window.frameElement;
-const scroller=frame?window.parent:window;
-const root=document.documentElement;
+const hostScroll=frame&&!frame.aozArtifactViewport;
+const scroller=hostScroll?window.parent:window;
 export const offset=()=>scroller.scrollY;
 export function scrollToY(y){
- frame?.aozArtifactReady?.();
+ if(hostScroll)frame.aozArtifactReady?.();
  scroller.scrollTo({top:y,behavior:'instant'});
 }
 export function reveal(element){
- const top=element.getBoundingClientRect().top+(frame?.getBoundingClientRect().top||0);
+ const top=element.getBoundingClientRect().top+(hostScroll?frame.getBoundingClientRect().top:0);
  scrollToY(offset()+top-document.querySelector('.art-bar').offsetHeight-8);
 }
 export function mountBar(bar){
  if(!frame)return;
- frame.aozArtifactReady?.();
- // Host frames grow with the document. Only translate this frame's toolbar.
- const pin=()=>{
-  if(!frame.isConnected||!frame.getClientRects().length)return;
-  const y=Math.max(0,Math.min(-frame.getBoundingClientRect().top,frame.clientHeight-bar.offsetHeight));
-  bar.style.transform=y?'translateY('+y+'px)':'';
- };
- scroller.addEventListener('scroll',pin,{passive:true});
- const observer=new ResizeObserver(pin);
- observer.observe(frame);
- window.addEventListener('pagehide',()=>{
-  scroller.removeEventListener('scroll',pin);observer.disconnect();
- },{once:true});
- root.classList.add('embedded');
- pin();
+ if(hostScroll)frame.aozArtifactReady?.();
+ else frame.aozArtifactViewport(bar);
 }
 export function exit(){
  if(frame?.aozArtifactBack)frame.aozArtifactBack();

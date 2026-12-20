@@ -31,10 +31,6 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
  }
  const before=()=>p.evaluate(()=>window.scrollY);
  const frameTick=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
- const waitForMotion=async start=>{
-  await p.waitForFunction(y=>window.scrollY>y,start);
-  if(process.env.AOZ_REVEAL_SMOOTH)await p.waitForTimeout(500);
- };
  const firstVisible=async (block,visibleHeight)=>{
   const box=await block.boundingBox(),footer=await nav.boundingBox();
   assert(box&&box.y>=0&&box.y+Math.min(box.height,visibleHeight)<=footer.y-3,`Opened content still obscured: ${JSON.stringify({box,footer})}`);
@@ -70,12 +66,22 @@ const base='https://aoz.test',root=path.resolve(__dirname,'..');
  const f=p.frameLocator('#hub-artifacts iframe');
  await f.locator('button[data-mode="sets"]').tap();
  const set=f.locator('.artset').nth(2), sum=set.locator(':scope > summary');
- await align(sum,foot-43);
- const artifactStart=await before();
+ // Artifacts scrolls within its frame, above the Hub navigation.
+ const bar=f.locator('.art-bar');
+ const hostStart=await before(),toolbar=await bar.boundingBox();
+ const artifactStart=await sum.evaluate((el,y)=>{
+  const view=el.ownerDocument.defaultView;
+  view.scrollBy({top:Math.ceil(el.getBoundingClientRect().top-y),behavior:'instant'});
+  return view.scrollY;
+ },foot-43);
  await tapWithoutScrolling(sum);
- await waitForMotion(artifactStart);
+ await p.waitForFunction(y=>document.querySelector('#hub-artifacts iframe').contentWindow.scrollY>y,artifactStart);
+ if(process.env.AOZ_REVEAL_SMOOTH)await p.waitForTimeout(500);
  assert.equal(await set.getAttribute('open'),'');
- assert(await before()>artifactStart,'Opening an artifact set should reveal its description in the parent viewport');
+ assert.equal(await before(),hostStart,'Opening a set must not move the Hub');
+ assert.equal((await bar.boundingBox()).y,toolbar.y,'Toolbar must stay pinned');
+ assert(await bar.evaluate(el=>getComputedStyle(el).position==='sticky'&&getComputedStyle(el).transform==='none'));
+ assert((await sum.boundingBox()).y>=toolbar.y+toolbar.height,'Set must remain below the pinned toolbar');
  await firstVisible(set.locator('.art-set-description'),28);
  assert.equal(await set.locator('[data-effect="50462950"] [data-stars="10"] dd').innerText(),'×12');
 

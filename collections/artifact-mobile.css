@@ -7,7 +7,8 @@ body{font-family:var(--face)}
 [hidden]{display:none!important}
 .art-header{padding:0 var(--g) 32px;min-height:300px;overflow-anchor:none}
 .art-bar{position:sticky;top:0;background:var(--bg);z-index:6}
-.embedded .art-bar{position:relative}
+.art-footer{display:grid;gap:10px;margin-top:18px;font:12px/1.5 var(--face);text-align:center;color:var(--quiet);overflow-wrap:anywhere}
+.art-footer button{font:inherit;color:var(--aqua);padding:4px 7px;text-decoration:underline;max-width:100%;overflow-wrap:anywhere}
 button,summary,input{touch-action:manipulation;-webkit-tap-highlight-color:var(--none);min-width:0;font-variant-numeric:tabular-nums}
 button,summary{min-height:44px}
 button{color:inherit;cursor:pointer;background:var(--none);border:0;border-radius:12px;padding:0}

@@ -5,13 +5,13 @@ import {renderExploration,uiText} from './artifact-exploration.mjs?v=1';
 import {plan,formatStage} from './artifacts-core.mjs';
 import {words,ruEffects,loadZhHans} from './artifacts-locales.mjs?v=ka-1';
 import {mobileText,itemEffects} from './artifact-labels.mjs?v=3070.2';
-import {icon,mountBar,offset,scrollToY,reveal,exit,normalize,matches,rank} from './artifact-mobile.mjs?v=3070.2';
+import {icon,mountBar,offset,scrollToY,reveal,exit,normalize,matches,rank} from './artifact-mobile.mjs?v=3070.3';
 const panel=document.querySelector('#art-panel'),nav=document.querySelector('nav');
 let bar=document.querySelector('.art-bar');
 // A WebView may retain the previous document while refetching just its module.
 if(!bar){
  const sheet=document.createElement('link');
- sheet.rel='stylesheet';sheet.href='./artifact-mobile.css?v=3070.2';
+ sheet.rel='stylesheet';sheet.href='./artifact-mobile.css?v=3070.3';
  document.head.append(sheet);
  const header=document.querySelector('.art-header > header');
  header.replaceChildren(header.querySelector('h1'));
@@ -153,7 +153,6 @@ function show(next,id){
   const y=view==='all'||view==='sets'?positions[view]||0:0;
   const active=panel.querySelector('[data-item="'+lastCard+'"]')||nav.querySelector('[aria-pressed=true]');
   active?.focus({preventScroll:true});
-  // Resize the frame first so a long catalogue can scroll past the old detail height.
   scrollToY(y);
  }
 }
