@@ -1,1 +1,1 @@
-import './artifacts.mjs?v=3070.1';
+import './artifacts.mjs?v=3070.2';

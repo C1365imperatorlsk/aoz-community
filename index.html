@@ -1361,12 +1361,29 @@ try{(()=>{
  hubIcons.artifacts='<path d="M8 3h8l1 5 3 4v6l-3 3H7l-3-3v-6l3-4zM7 8h10"/>';
  const root=document.createElement('div');root.className='hubscreen';root.id='hub-artifacts';root.hidden=true;$('hubBuild').before(root);hubScreens.artifacts=root.id;
  const frame=document.createElement('iframe');frame.title=names[lang()]||names.en;frame.setAttribute('sandbox','allow-same-origin allow-scripts');frame.style.cssText='border:0;width:100%;height:620px;display:block;border-radius:14px';root.append(frame);
+ // Only the artifact frame owns this compact header. Keep the host search focusable
+ // for the existing Find button and restore the regular shell on every other route.
+ const compact=document.createElement('style');
+ compact.textContent=`
+ .at-enabled main:has(> #hub-artifacts.mobile:not([hidden])){padding-inline:0;padding-top:env(safe-area-inset-top,0px)}
+ .at-enabled main:has(> #hub-artifacts.mobile:not([hidden])) > :is(header,#hubHistoryBack){display:none}
+ .at-enabled main:has(> #hub-artifacts.mobile:not([hidden])) > .at-search:not(:focus-within):not(:has(.at-results:not([hidden]))){height:0;margin-block:0;overflow:clip}
+ #hub-artifacts.mobile iframe{border-radius:0!important}
+ `;
+ document.head.append(compact);
+ const active=()=>!root.hidden&&hubActive==='artifacts';
+ frame.aozArtifactReady=()=>{root.classList.add('mobile');resize();syncHubBack()};
+ frame.aozArtifactBack=()=>{if(active()&&!goBackInHub())hubShow('tools')};
+ hubBackLayers.push({
+  active:()=>active()&&!document.querySelector('.at-results:not([hidden])')&&!!frame.contentWindow?.aozArtifactCanBack?.(),
+  close:()=>frame.contentWindow?.aozArtifactBack?.()
+ });
  let loaded='';
  function mount(){
   const l=previewLang||lang();
   if(loaded===l)return;
   loaded=l;frame.title=names[l]||names.en;
-  frame.src=previewPage('collections/artifacts')+'?v=3070.1&lang='+encodeURIComponent(l);
+  frame.src=previewPage('collections/artifacts')+'?v=3070.2&lang='+encodeURIComponent(l);
  }
  let resizeObserver;const resize=()=>{const body=frame.contentDocument?.body;if(body&&!root.hidden)frame.style.height=Math.ceil(body.getBoundingClientRect().height)+'px'};
  frame.addEventListener('load',()=>{resizeObserver?.disconnect();const body=frame.contentDocument?.body;if(body){resizeObserver=new ResizeObserver(resize);resizeObserver.observe(body);resize()}});
@@ -1381,6 +1398,7 @@ try{(()=>{
   if((!item&&!set)||!isCurrent())return false;
   const run=()=>{
    if(!isCurrent())return true;
+   if(frame.contentWindow?.aozArtifactOpen)return frame.contentWindow.aozArtifactOpen(id,item?'item':'set');
    const doc=frame.contentDocument, nav=doc?.querySelector('nav button[data-mode="'+(item?'upgrade':'sets')+'"]');
    if(!nav||typeof nav.onclick!=='function')return false;
    if(nav.getAttribute('aria-pressed')!=='true')nav.click();

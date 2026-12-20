@@ -1,7 +1,7 @@
 import {nextBonus} from './artifact-global.mjs?v=3070.1';
 
 // The lowest whole star count determines the next threshold.
-export function renderPlanner(set,bonuses,{el,nf,t,copy,title,lookup,stars,starMark,artwork,ui,itemNotes}){
+export function renderPlanner(set,bonuses,{el,nf,t,copy,title,lookup,stars,starMark,artwork,ui,itemNotes,mobile}){
  // A zero-star threshold requires every item to be owned. Empty is distinct from zero.
  const zeroTier=set.stars[0]===0;
  const empty=zeroTier?null:0;
@@ -10,10 +10,10 @@ export function renderPlanner(set,bonuses,{el,nf,t,copy,title,lookup,stars,starM
  status.setAttribute('role','status');
  const active=el('div',null,'set-active');
  active.setAttribute('aria-live','polite');
- const now=el('div',t.from+' · ','set-now');
- const range=el('bdi',nf.format(0)+'–'+nf.format(set.stars.at(-1))+' '+starMark);
- range.dir='ltr';now.append(range);
- panel.append(active,status,now);
+ const now=el('div',null,'set-now');
+ const summary=el('div',null,'set-summary');
+ summary.append(active,status,now);
+ panel.append(summary);
  const outputs=[];
  function update(){
   const {next,missing,reached}=nextBonus(set,stars);
@@ -31,6 +31,11 @@ export function renderPlanner(set,bonuses,{el,nf,t,copy,title,lookup,stars,starM
    active.append(effects);
   }
   status.textContent=next===null?copy.complete:copy.next+' · '+nf.format(next)+' '+starMark;
+  const locked=stars.filter(n=>n===null).length;
+  const required=missing.reduce((n,value)=>n+value,0);
+  now.hidden=next===null||!mobile;
+  if(mobile)now.textContent=locked?t.unowned+' — '+nf.format(locked):
+   t.missing+' '+nf.format(required)+' '+starMark+'. '+mobile.count+' — '+nf.format(missing.filter(Boolean).length);
   outputs.forEach((out,i)=>{
    if(stars[i]===null){
     out.textContent='—';
