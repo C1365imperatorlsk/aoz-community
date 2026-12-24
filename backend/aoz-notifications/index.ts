@@ -1,3 +1,4 @@
+import { captureRequest } from "./promo-capture.ts";
 import { deliverPromoBatch } from "./promo-worker.ts";
 import { createTranslationProvider } from "../aoz-board-translator/providers.ts";
 // Notifications: Telegram-signed identity, opt-in, owner-only campaign controls.
@@ -43,7 +44,7 @@ Deno.serve(async(req:Request)=>{
  if(!token||!base||!service)return reply({ok:false,error:"configuration"},503);
  try{
   const raw=await req.text();if(raw.length>28000)return reply({ok:false,error:"invalid"},400);
-  const b=JSON.parse(raw);if(b.action!=="promo_worker_tick"&&req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
+  const b=JSON.parse(raw);if(!["promo_worker_tick","promo_capture_preview","promo_capture_approve"].includes(b.action)&&req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
   const rest=async(path:string,method="GET",body?:object,prefer?:string)=>{
    const h:Record<string,string>={apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"};if(prefer)h.Prefer=prefer;
    const r=await fetch(base+"/rest/v1/"+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(7000)});
@@ -54,6 +55,7 @@ Deno.serve(async(req:Request)=>{
   const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
   const serverlessEnabled=async()=>{try{return await rpc("aoz_promo_worker_enabled")===true}catch{return false}};
   const digestCapability=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
+  if(b.action==="promo_capture_preview"||b.action==="promo_capture_approve"){const result=await captureRequest(b,rpc,digestCapability);return reply(result.body,result.status);}
   if(b.action==="promo_worker_tick"){
    if(!await serverlessEnabled())return reply({ok:false,error:"disabled"},503);
    if(!uuid(b.id)||typeof b.capability!=="string"||! /^[0-9a-f]{64}$/.test(b.capability))return reply({ok:false,error:"denied"},403);
