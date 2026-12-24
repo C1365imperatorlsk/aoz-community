@@ -178,3 +178,17 @@ test('internal server proof works without a manually configured worker secret',a
    assert.equal((await (await f.run()).json()).translated,1);
   }
  });
+
+test('all 21 board locales map to supported translation provider targets, including distinct Chinese scripts',async()=>{
+ const {createTranslationProvider}=await import('../backend/aoz-board-translator/providers.ts');
+ const targets={ru:'ru',en:'en',es:'es',vi:'vi',ar:'ar',zh:'zh-Hant',hr:'hr',it:'it',pt:'pt',de:'de',nl:'nl',fr:'fr','zh-hans':'zh-Hans',ja:'ja',ko:'ko',th:'th',tr:'tr',pl:'pl',ms:'ms',id:'id',ka:'ka'};
+ for(const [lang,target] of Object.entries(targets)){
+  let called=0;const provider=createTranslationProvider(name=>azure[name],async(url,opts)=>{
+   called++;assert.equal(new URL(url).searchParams.get('to'),target);
+   const body=JSON.parse(opts.body);assert.deepEqual(body.map(x=>x.Text),['Fixture title','Fixture description']);
+   return Response.json(body.map(()=>({translations:[{to:target,text:'Synthetic translation'}]})));
+  });
+  const result=await provider({from:'en',to:lang,title:'Fixture title',description:'Fixture description'});
+  assert.equal(called,1,lang);assert.equal(result.outcome,'ready',lang);
+ }
+});

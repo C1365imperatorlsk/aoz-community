@@ -34,7 +34,7 @@ function json(value, status = 200) {
   return new Response(JSON.stringify(value), {status});
 }
 
-function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexpected Storage call'), env = {}) {
+function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexpected Storage call'), env = {}, telegramStub = null) {
   const calls = [], tasks = [], proofs = [];
   let handler;
   vm.runInNewContext(source, {
@@ -52,6 +52,7 @@ function fixture(rpc = () => json({ok:true}), storage = () => assert.fail('Unexp
       const headers = new Headers(options.headers);
       const payload = typeof options.body === 'string' ? JSON.parse(options.body) : options.body;
       calls.push({path: url.pathname, origin: url.origin, payload});
+      if(url.origin==='https://api.telegram.org'&&telegramStub){assert.equal(url.pathname,'/bot'+TOKEN+'/getChat');return telegramStub(payload);}
       assert.equal(url.origin, BASE);
       if(url.pathname==='/functions/v1/aoz-board-translator'){
         proofs.push(headers.get('x-aoz-board-internal-proof'));
@@ -170,12 +171,12 @@ test('board v0.9 uses only the verified actor and username and keeps initData ou
 test('all board locales reach the RPC as supported language codes', async () => {
   const f = fixture(() => json({ok: true, allowed: false}));
   const identity = initData(SELLER, {user: {language_code: 'en'}});
-  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it', 'pt', 'pt-BR', 'pt-PT']) {
+  for (const code of ['ru', 'en', 'es', 'vi', 'ar', 'zh-Hant', 'hr', 'it', 'pt', 'pt-BR', 'pt-PT', 'de', 'nl', 'fr', 'zh-hans', 'zh-CN', 'ja', 'ko', 'th', 'tr', 'pl', 'ms', 'id', 'ka']) {
     const response = await f.request({api: 9, action: 'access', initData: identity, lang: code});
     assert.equal(response.status, 200);
-    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code.startsWith('pt') ? 'pt' : code);
+    assert.equal(f.calls.at(-1).payload.p_input.lang, code === 'zh-Hant' ? 'zh' : code === 'zh-CN'?'zh-hans':code.startsWith('pt') ? 'pt' : code);
   }
-  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'de-DE'});
+  const unsupported = await f.request({api: 9, action: 'access', initData: identity, lang: 'xx-XX'});
   assert.equal(unsupported.status, 200);
   assert.equal(f.calls.at(-1).payload.p_input.lang, 'en');
 });
@@ -387,4 +388,35 @@ test('authorized detail queues translation without custom worker secret and sign
  assert.equal(res.body.translation.state,'pending');
  await Promise.all(f.tasks);
  assert.deepEqual(f.proofs,[createHmac('sha256',SERVICE).update('aoz-board-translator/internal/v1').digest('hex')]);
+});
+
+test('delegated confirmation uses only signed seller identity and verifies Telegram ID',async()=>{
+ const token='aaaaaaaa-0000-4000-8000-000000000001';
+ const f=fixture((input,name)=>{
+   assert.equal(name,'aoz_board_v09_delegate');assert.equal(String(input.p_actor),String(SELLER));assert.equal(input.p_username,'verified_fixture');
+   if(input.p_action==='delegate_preview')return json({ok:true,listing:{id:token}});
+   assert.equal(input.p_action,'delegate_accept');return json({ok:true,status:'pending'});
+ },undefined,{},payload=>{
+   assert.equal(payload.chat_id,SELLER);return json({ok:true,result:{id:SELLER,type:'private',username:'verified_fixture'}});
+ });
+ const raw=initData(SELLER,{user:{username:'verified_fixture'}});
+ const r=await f.request({api:9,action:'delegate_accept',initData:raw,token,accepted:true,seller_id:OWNER,username:'forged_user'});
+ assert.equal(r.body.status,'pending');assert.ok(f.calls.some(x=>x.origin==='https://api.telegram.org'));
+});
+test('contact opens only current username for immutable seller ID',async()=>{
+ const id='aaaaaaaa-0000-4000-8000-000000000001';
+ const raw=initData(SELLER);
+ for(const [returned,ok] of [[OWNER,true],[SELLER,false]]){
+   const f=fixture((input,name)=>{assert.equal(name,'aoz_board_v09_delegate');assert.equal(input.p_action,'contact_target');return json({ok:true,seller_id:String(OWNER),username:'stale_old'});},undefined,{},p=>json({ok:true,result:{id:returned,type:'private',username:'current_name'}}));
+   const r=await f.request({api:9,action:'contact',initData:raw,id});
+   assert.equal(r.body.ok,ok);if(ok)assert.equal(r.body.username,'current_name');else assert.ok(!('username' in r.body));
+ }
+});
+
+test('new self publication requires reachable signed Telegram identity before upload',async()=>{
+ const payload={api:9,action:'create',seller_mode:'self',initData:initData(SELLER,{user:{username:'verified_fixture'}}),listing:{contact:true},images:[]};
+ const f=fixture(()=>assert.fail('Unverified seller cannot reserve draft'),undefined,{},() => json({ok:true,result:{id:OWNER,type:'private',username:'someone_else'}}));
+ const response=await f.request(payload);
+ assert.equal(response.status,409);assert.equal(response.body.error,'contact_unavailable');
+ const missing=await f.request({...payload,listing:{contact:false}});assert.equal(missing.status,409);
 });

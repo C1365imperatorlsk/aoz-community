@@ -39,13 +39,13 @@ const boardBucket="aoz-board-v09-private";
 const maxRequestBytes=3_600_000;
 const maxImageBytes=500_000;
 const maxImageSide=1920;
-const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt"]);
+const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt","de","nl","fr","zh-hans","ja","ko","th","tr","pl","ms","id","ka"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","moderation_translation","contact","images","create","edit","renew","delete","close", "report","block",
  "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
- "read_notifications","blocks"
+ "read_notifications","blocks","delegate_create","delegate_preview","delegate_accept","delegate_link"
 ]);
-const uploadActions=new Set(["create","edit","renew"]);
+const uploadActions=new Set(["create","edit","renew","delegate_create"]);
 const imageObjectPath=new RegExp(`^${uuid.source.slice(1,-1)}/${uuid.source.slice(1,-1)}/[0-4]\\.jpg$`);
 const responseStatus:Record<string,number>={
  invalid:400, image:400, telegram_auth:401, forbidden:403, owner_only:403, disabled:403, blocked:403,
@@ -54,7 +54,10 @@ const responseStatus:Record<string,number>={
 
 function boardLanguage(value:unknown){
  if(typeof value!=="string")return null;
- const lang=value.toLowerCase().split(/[-_]/,1)[0];
+ const tag=value.toLowerCase().trim().replaceAll("_","-");
+ if(/^zh-(?:hans|cn|sg|my)(?:-|$)/.test(tag))return "zh-hans";
+ if(/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(tag))return "zh";
+ let lang=tag.split("-",1)[0];if(lang==="in")lang="id";
  return languageCodes.has(lang)?lang:null;
 }
 
@@ -242,6 +245,8 @@ async function uploadBoardImage(connection:BoardConnection,path:string,bytes:Uin
 }
 
 async function uploadRevision(connection:BoardConnection,call:(action:string,input:BoardObject)=>Promise<BoardObject>,action:string,request:BoardObject,input:BoardObject){
+ const listing=objectValue(input.listing);
+ if(listing&&/(^|[^a-z0-9_])@[a-z0-9_]{5,32}([^a-z0-9_]|$)|\+[0-9][0-9 ()-]{8,}[0-9]/i.test([listing.title,listing.description,listing.world].filter(v=>typeof v==="string").join(" ")))return reply({ok:false,error:"invalid"},400);
  const images=readBoardImages(request.images);
  const keepImages=request.keep_images===true||(action==="renew"&&request.keep_images===undefined&&images?.length===0);
  if(!images||keepImages&&images.length>0||request.keep_images!==undefined&&typeof request.keep_images!=="boolean")return reply({ok:false,error:"image"},400);
@@ -253,14 +258,14 @@ async function uploadRevision(connection:BoardConnection,call:(action:string,inp
  const paths=checkedPaths(staged.paths,5);
  if(status!=="uploading"){
   if(paths.length!==0)throw Error("upload_state");
-  return reply({ok:true,id,revision_id,status});
+  return reply({ok:true,id,revision_id,status,...(action==="delegate_create"&&typeof staged.token==="string"&&uuid.test(staged.token)?{token:staged.token}:{})});
  }
  if(paths.length!==images.length||paths.some((path,index)=>path!==`${id}/${revision_id}/${index}.jpg`))throw Error("upload_state");
  // A failed transfer leaves a retryable reservation; cleanup reclaims abandoned revisions.
  await Promise.all(paths.map((path,index)=>uploadBoardImage(connection,path,images[index],digests[index])));
- const completed=await call("finalize_upload",{id,revision_id});
+ const completed=await call(action==="delegate_create"?"delegate_finalize":"finalize_upload",{id,revision_id});
  if(completed.ok!==true)return boardResponse(completed);
- return reply({ok:true,id,revision_id,status:completed.status??"pending"});
+ return reply({ok:true,id,revision_id,status:completed.status??"pending",...(action==="delegate_create"&&typeof completed.token==="string"&&uuid.test(completed.token)?{token:completed.token}:{})});
 }
 
 async function signBoardImages(result:BoardObject,connection:BoardConnection,base:string){
@@ -366,6 +371,17 @@ function boardTranslationConfigured(){
  return false;
 }
 
+async function currentSellerUsername(id:string):Promise<string|null>{
+ const token=Deno.env.get("TELEGRAM_BOT_TOKEN");
+ if(!token||!Number.isSafeInteger(Number(id))||Number(id)<1)return null;
+ try{
+  const result=await fetch("https://api.telegram.org/bot"+token+"/getChat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:Number(id)}),signal:AbortSignal.timeout(6000)});
+  if(!result.ok)return null;
+  const value=objectValue(await result.json()),chat=objectValue(value?.result);
+  return value?.ok===true&&String(chat?.id)===id&&chat?.type==="private"&&typeof chat.username==="string"&&/^[A-Za-z0-9_]{5,32}$/.test(chat.username)?chat.username:null;
+ }catch{return null;}
+}
+
 async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,service:string){
  const {action,api,initData,images,...input}=request;
  if(typeof action!=="string"||!boardActions.has(action))return reply({ok:false,error:"invalid"},400);
@@ -373,8 +389,39 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  const lang=boardLanguage(input.lang)??actor.language??"en";
  input.lang=lang;
  const connection=connectBoard(base,service);
- const call=(p_action:string,p_input:BoardObject)=>connection.rpc("aoz_board_v09",{p_actor:actor.id,p_username:actor.username,p_action,p_input});
+ const call=(p_action:string,p_input:BoardObject)=>connection.rpc(p_action.startsWith("delegate_")||p_action==="contact_target"?"aoz_board_v09_delegate":"aoz_board_v09",{p_actor:actor.id,p_username:actor.username,p_action,p_input});
+ if(action==="create"&&input.seller_mode==="self"){
+  const listing=objectValue(input.listing);
+  if(listing?.contact!==true||!actor.username)return reply({ok:false,error:"contact_unavailable"},409);
+  const verified=await currentSellerUsername(actor.id);
+  if(!verified||verified.toLowerCase()!==actor.username.toLowerCase())return reply({ok:false,error:"contact_unavailable"},409);
+ }
  if(uploadActions.has(action))return uploadRevision(connection,call,action,request,input);
+ if(action==="delegate_preview"){
+  if(typeof input.token!=="string"||!uuid.test(input.token))return reply({ok:false,error:"invalid"},400);
+  const result=await call(action,input);if(result.ok!==true)return boardResponse(result);
+  const signed=await signBoardImages(result,connection,base);if(!signed.ok)return signed;
+  const imageResult=objectValue(await signed.json());
+  return reply({ok:true,listing:result.listing,urls:imageResult?.urls??[]});
+ }
+ if(action==="delegate_accept"||action==="delegate_link"){
+  if(action==="delegate_accept"&&(typeof input.token!=="string"||!uuid.test(input.token)||input.accepted!==true))return reply({ok:false,error:"invalid"},400);
+  if(action==="delegate_link"&&(typeof input.id!=="string"||!uuid.test(input.id)))return reply({ok:false,error:"invalid"},400);
+  if(action==="delegate_accept"){
+   const preview=await call("delegate_preview",{token:input.token,lang});if(preview.ok!==true)return boardResponse(preview);
+   const verified=await currentSellerUsername(actor.id);if(!verified||verified.toLowerCase()!==actor.username?.toLowerCase())return reply({ok:false,error:"contact_unavailable"},409);
+  }
+  return boardResponse(await call(action,input));
+ }
+ if(action==="contact"){
+  if(typeof input.id!=="string"||!uuid.test(input.id))return reply({ok:false,error:"invalid"},400);
+  const target=await call("contact_target",input);
+  if(target.ok!==true)return boardResponse(target);
+  if(typeof target.seller_id!=="string"||!/^\d{1,16}$/.test(target.seller_id))return reply({ok:false,error:"contact_unavailable"},409);
+  // Resolve by immutable ID, never open a stale/reassigned stored username.
+  const username=await currentSellerUsername(target.seller_id);
+  return username?reply({ok:true,username}):reply({ok:false,error:"contact_unavailable"},409);
+ }
 
  if(action==="translation_settings"){
   const access=await call("access",{lang});
@@ -399,6 +446,7 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  }
  if((action==="detail"||action==="translation")&&(typeof input.id!=="string"||!uuid.test(input.id)))return reply({ok:false,error:"invalid"},400);
  const result=await call(action==="translation"?"detail":action,input);
+ if(action==="access"&&result.ok===true)return boardResponse({...result,seller_confirmation:true});
  if(result.ok!==true)return boardResponse(result);
  if(action==="images")return signBoardImages(result,connection,base);
  if(action==="list")return boardResponse(await cachedBoardFeed(result,connection.rpc,actor.id,lang,base));

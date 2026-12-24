@@ -39,8 +39,11 @@ export async function fixture(config={}){
  await apply('aoz_board_v09_translation.sql');
  // The rules RPC depends on the current trade and localized-notice schema.
  await apply('aoz_board_v09_trade.sql');
+ await apply('aoz_board_telegram_outbox.sql');
  await apply('aoz_board_localized_rejection_reasons.sql');
  await apply('aoz_board_versioned_rules_acceptance.sql');
+ await apply('aoz_board_seller_consent.sql');
+ await apply('aoz_board_21_languages.sql');
  const storage=new Map(), requests=[];
  let receiver;
  const originalFetch=globalThis.fetch, originalDeno=globalThis.Deno;
@@ -51,6 +54,7 @@ export async function fixture(config={}){
    const request=new Request(input,init);
    const url=new URL(request.url);
    requests.push([request.method,url.origin,url.pathname]);
+   if(url.origin==='https://api.telegram.org'&&url.pathname.endsWith('/getChat')){const body=await request.json();return json({ok:true,result:{id:body.chat_id,type:'private',username:'aoz_fixture_user'}});}
    if(url.origin!==supabase)throw new Error('External request forbidden in fixture');
    if(request.headers.get('authorization')!=='Bearer '+serviceKey)throw new Error('Wrong fixture service credential');
    if(url.pathname.startsWith('/rest/v1/rpc/')){

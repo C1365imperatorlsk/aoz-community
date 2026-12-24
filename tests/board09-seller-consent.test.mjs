@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+import test from 'node:test';
+const {PGlite}=await import(process.env.AOZ_PGLITE_MODULE||'@electric-sql/pglite');
+const O=81001,A=81002,S=81003,B=81004,X=81005;
+const payload={game:'v3',category:'account_sale',world:'205',title:'Test city',description:'Synthetic draft',source_lang:'en',city_level:27,power:46000,price:43.5,currency:'USD',contact:true,payment_methods:[]};
+test('delegated listing is private, accepted atomically by authenticated seller, and remains moderated', async t=>{
+ const db=new PGlite();t.after(()=>db.close());
+ await db.exec("CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS; CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);CREATE TABLE public.aoz_notification_owner(singleton boolean PRIMARY KEY,telegram_id bigint,admin_enabled boolean);INSERT INTO public.aoz_notification_owner VALUES(true,81001,true);GRANT SELECT ON public.aoz_notification_owner TO service_role;");
+ for(const x of ['aoz_board_private_pilot','aoz_board_v09','aoz_board_v09_trade','aoz_board_localized_rejection_reasons','aoz_board_versioned_rules_acceptance','aoz_board_payment_methods_terms','aoz_board_seller_consent']){
+  await db.exec(await readFile(new URL('../backend/sql/'+x+'.sql',import.meta.url),'utf8'));
+ }
+ await db.exec('SET ROLE service_role');
+ const rpc=async(u,action,input={},name='aoz_board_v09')=>(await db.query('SELECT public.'+name+'($1::bigint,$2::text,$3::text,$4::jsonb) r',[u,'fixture_'+u,action,JSON.stringify(input)])).rows[0].r;
+ const d=(u,action,input)=>rpc(u,action,input,'aoz_board_v09_delegate');
+ const yes=async(...args)=>{const r=await rpc(...args);assert.equal(r.ok,true,JSON.stringify(r));return r};
+ await yes(O,'accept_rules',{rules_version:1});await yes(O,'set_settings',{enabled:true});for(const u of [A,S,B])await yes(O,'set_user',{telegram_id:u,role:'tester'});await yes(O,'set_category',{game:'v3',category:'account_sale',enabled:true});
+ for(const u of [A,S,B,O])await yes(u,'accept_rules',{rules_version:1});
+ const request={request_id:randomUUID(),listing:payload,image_count:0,terms_accepted:true};
+ const staged=await d(A,'delegate_create',request);assert.equal(staged.ok,true);assert.equal(staged.status,'uploading');
+ const ids={id:staged.id,revision_id:staged.revision_id};
+ // Neither old finalize nor moderation can bypass awaiting consent.
+ const bypass=await rpc(A,'finalize_upload',ids).catch(()=>({ok:false}));assert.equal(bypass.ok,false);
+ const done=await d(A,'delegate_finalize',ids);assert.equal(done.status,'awaiting_seller');assert.match(done.token,/^[a-f0-9-]{36}$/);
+ assert.equal((await rpc(B,'detail',{id:staged.id})).ok,false);
+ assert.equal((await rpc(O,'moderate',{...ids,decision:'approve'})).ok,false);
+ assert.equal((await rpc(A,'edit',{id:staged.id,request_id:randomUUID(),listing:payload,image_count:0,terms_accepted:true}).catch(()=>({ok:false}))).ok,false);
+ assert.equal((await d(X,'delegate_preview',{token:done.token})).ok,false);
+ assert.equal((await d(A,'delegate_accept',{token:done.token,accepted:true})).ok,false);
+ assert.equal((await d(S,'delegate_preview',{token:done.token})).listing.title,payload.title);
+ assert.equal((await d(S,'delegate_accept',{token:done.token,accepted:false})).ok,false);
+ const accepted=await d(S,'delegate_accept',{token:done.token,accepted:true,seller_id:B,username:'fake_other'});assert.equal(accepted.status,'pending');
+ assert.equal((await d(B,'delegate_accept',{token:done.token,accepted:true})).ok,false);
+ assert.equal((await rpc(A,'edit',{id:staged.id,request_id:randomUUID(),listing:payload,image_count:0,terms_accepted:true})).ok,false);
+ assert.equal((await rpc(B,'contact',{id:staged.id})).ok,false);
+ await yes(O,'moderate',{...ids,decision:'approve'});
+ const contact=await d(B,'contact_target',{id:staged.id});assert.equal(contact.seller_id,String(S));
+ assert.equal((await rpc(B,'contact',{id:staged.id})).username,'fixture_'+S);
+ await yes(S,'close',{id:staged.id});assert.equal((await d(B,'contact_target',{id:staged.id})).ok,false);
+ const extra=await d(A,'delegate_create',{...request,request_id:randomUUID(),image_count:1,image_digests:['a'.repeat(64)]});
+ const invite=await d(A,'delegate_finalize',{id:extra.id,revision_id:extra.revision_id});
+ const preview=await d(S,'delegate_preview',{token:invite.token});assert.equal(preview.paths.length,1);
+ await db.query("UPDATE board09.seller_invites SET expires_at=now()-interval '1 minute' WHERE token=$1",[invite.token]);
+ assert.equal((await d(S,'delegate_preview',{token:invite.token})).ok,false);
+ const cleaned=(await db.query("SELECT public.aoz_board_v09_cleanup('claim','{}') r")).rows[0].r;
+ assert.equal(cleaned.ok,true);
+ assert.equal((await db.query('SELECT state FROM board09.listings WHERE id=$1',[extra.id])).rows[0].state,'deleted');
+ assert.equal((await db.query('SELECT cardinality(image_paths) AS n FROM board09.revisions WHERE id=$1',[extra.revision_id])).rows[0].n,0);
+ await db.exec('RESET ROLE;SET ROLE anon');
+ await assert.rejects(()=>db.query("SELECT public.aoz_board_v09_delegate($1,'whatever','delegate_accept','{}')",[S]),/permission denied/);
+});

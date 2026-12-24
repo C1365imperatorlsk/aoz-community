@@ -1,7 +1,7 @@
 const azureEndpoint = "https://api.cognitive.microsofttranslator.com/translate";
 const geminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/models/";
 const languageCodes = {
-  ru: "ru", en: "en", es: "es", vi: "vi", ar: "ar", zh: "zh-Hant", hr: "hr", it: "it", pt: "pt",
+  ru: "ru", en: "en", es: "es", vi: "vi", ar: "ar", zh: "zh-Hant", hr: "hr", it: "it", pt: "pt", de: "de", nl: "nl", fr: "fr", "zh-hans": "zh-Hans", ja: "ja", ko: "ko", th: "th", tr: "tr", pl: "pl", ms: "ms", id: "id", ka: "ka",
 } as const;
 
 type Language = keyof typeof languageCodes;

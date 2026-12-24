@@ -97,7 +97,7 @@ async function test(name,run){
       await board.locator('.b9-card').first().waitFor();
       assert.equal(await board.locator('h2').textContent(),t(lang,'title'));
       assert.equal(await board.getAttribute('dir'),lang==='ar'?'rtl':'ltr');
-      assert.equal(await board.getAttribute('lang'),lang==='zh'?'zh-Hant':lang==='pt'?'pt-BR':lang);
+      assert.equal(await board.getAttribute('lang'),lang==='zh'?'zh-Hant':lang==='zh-hans'?'zh-Hans':lang==='pt'?'pt-BR':lang);
       for(const width of [320,360,375,390,412,430,480,600]){
         await page.setViewportSize({width,height:844});
         const layout=await board.evaluate(root=>({viewport:document.documentElement.clientWidth,page:document.documentElement.scrollWidth,board:root.scrollWidth,visible:root.clientWidth}));
@@ -195,7 +195,15 @@ async function test(name,run){
       await page.getByText('Translated blue city fixture',{exact:true}).waitFor();
       await click(page,'viewOriginal');await page.getByText(listed.title,{exact:true}).waitFor();
       await click(page,'contact');await click(page,'confirm');await page.waitForFunction(()=>window.fixtureLinks.length>0);assert.deepEqual(await page.evaluate(()=>window.fixtureLinks),['https://t.me/fixture_seller']);
-      await click(page,'share');await page.waitForFunction(()=>window.fixtureCopied.length>0);assert.deepEqual(await page.evaluate(()=>window.fixtureCopied),['https://t.me/example_qa_bot?startapp=board_'+fixtureId]);
+      await click(page,'share');await page.waitForFunction(()=>window.fixtureLinks.length===2);
+      const shared=new URL(await page.evaluate(()=>window.fixtureLinks.at(-1)));
+      assert.equal(shared.origin+shared.pathname,'https://t.me/share/url');
+      assert.equal(shared.searchParams.get('url'),'https://t.me/example_qa_bot?startapp=board_'+fixtureId);
+      const sharedText=shared.searchParams.get('text');
+      assert.match(sharedText,/Synthetic blue city/);assert.match(sharedText,/World or server: 12/);
+      assert.match(sharedText,/City level: 31/);assert.match(sharedText,/Price:/);assert.match(sharedText,/AOZ Community Hub/);
+      assert.doesNotMatch(sharedText,/fixture_seller|An independent fixture listing/);
+      assert.deepEqual(await page.evaluate(()=>window.fixtureCopied),[]);
       await click(page,'report');await page.locator('#b9-report-reason').selectOption('scam');await page.locator('#b9-report-note').fill('A test report.');
       await click(page,'report');await page.getByText(t('en','reportSent'),{exact:true}).waitFor();
       assert.ok(packets.some(p=>p.action==='report'&&p.reason==='scam'));

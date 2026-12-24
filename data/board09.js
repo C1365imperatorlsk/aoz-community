@@ -34,6 +34,48 @@ window.AOZBoard09 = (() => {
     }
   }
 
+  function sharedLink(launchUrl, id) {
+    const launch = targetUrl(launchUrl);
+    if (!launch || launch.origin !== 'https://t.me' || !safeId(id)) return '';
+    launch.searchParams.set('startapp', 'board_' + id);
+    return launch.href;
+  }
+
+  // Only moderated public fields are exported. Suppress explicit contact-like
+  // strings even if they occur in free-form title/world text; no seller lookup.
+  function shareField(value, limit) {
+    if (typeof value !== 'string') return '';
+    const compact = value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (/@|(?:https?:|tg:|www\.|t\.me\/|telegram\.me\/|wa\.me\/)|\+?\p{Nd}(?:[\s().-]*\p{Nd}){6,}/iu.test(compact)) return '';
+    return compact.slice(0, limit);
+  }
+
+  function buildListingShare(listing, launchUrl, lang, locales) {
+    if (!listing || listing.status !== 'published') return null;
+    const url = sharedLink(launchUrl, listing.id);
+    if (!url) return null;
+    const label = key => locales.t(lang, key);
+    const number = new Intl.NumberFormat(locales.bcp47(lang));
+    const title = shareField(listing.title, 100) ||
+      (tradeCategories.includes(listing.category) ? label('category_' + listing.category) : label('board'));
+    const world = shareField(listing.world, 32);
+    const rows = [title];
+    if (world) rows.push(label('world') + ': ' + world);
+    const level = listing.city_level == null ? NaN : Number(listing.city_level);
+    if (Number.isInteger(level) && level > 0 && level <= 99) rows.push(label('cityLevel') + ': ' + number.format(level));
+    const price = listing.price == null || listing.price === '' ? NaN : Number(listing.price);
+    if (Number.isFinite(price) && price >= 0 && currencies.includes(listing.currency)) {
+      const money = ['USDT','USDC'].includes(listing.currency)
+        ? new Intl.NumberFormat(locales.bcp47(lang), {maximumFractionDigits: 2}).format(price) + ' ' + listing.currency
+        : new Intl.NumberFormat(locales.bcp47(lang), {style: 'currency', currency: listing.currency, currencyDisplay: 'code'}).format(price);
+      rows.push(label('price') + ': ' + money);
+    }
+    rows.push('', label('detail') + ': AOZ Community Hub');
+    const text = rows.join('\n');
+    return { url, text, shareUrl: 'https://t.me/share/url?' + new URLSearchParams({ url, text }), copyText: text + '\n' + url };
+  }
+
   function install({ root, config, language, uiLanguage=language, telegram, prepareImage, onAvailable, onBackState, onDecline }) {
     const endpoint = targetUrl(config.endpoint);
     const locales = window.AOZBoard09Locales;
@@ -55,7 +97,8 @@ window.AOZBoard09 = (() => {
       return locales.has(uiLanguage(), key) ? strings(key) : slug;
     };
 
-    let role = '';
+    let role = '', sellerConfirmation=false;
+    let invite=null, sellerDraft=null;
     let categories = [];
     let tab = 'feed';
     let view = 'collection';
@@ -539,26 +582,21 @@ window.AOZBoard09 = (() => {
       }
     }
 
-    function sharedLink(id) {
-      if (!launchUrl || launchUrl.origin !== 'https://t.me' || !safeId(id)) return '';
-      const url = new URL(launchUrl);
-      url.searchParams.set('startapp', 'board_' + id);
-      return url.href;
-    }
-
     async function shareListing(id) {
-      const url = sharedLink(id);
-      if (!url) { setMessage('copyFailed', true); return; }
+      const current = detail;
+      if (view !== 'detail' || !current || current.id !== id || current.loading) return;
+      const share = buildListingShare(current.listing, launchUrl, uiLanguage(), locales);
+      if (!share) { setMessage('copyFailed', true); return; }
+      if (telegramLink(share.shareUrl)) return;
       try {
-        await navigator.clipboard.writeText(url);
-        setMessage('shareCopied');
+        await navigator.clipboard.writeText(share.copyText);
+        if (detail === current && view === 'detail') setMessage('shareCopied');
       } catch {
-        const share = 'https://t.me/share/url?' + new URLSearchParams({ url });
-        if (!telegramLink(share)) {
-          detail.shareUrl = url;
-          setMessage('copyFailed', true);
-          render();
-        }
+        if (detail !== current || view !== 'detail') return;
+        current.shareUrl = share.url;
+        current.shareText = share.text;
+        setMessage('copyFailed', true);
+        render();
       }
     }
 
@@ -595,13 +633,60 @@ window.AOZBoard09 = (() => {
         if (unconfirmed !== pending || busy) return;
         dismissConfirmation();
         pending.callback();
-      }, { className: pending.key === 'confirmRenew' || pending.key === 'marketContactWarning' ? 'b9-primary' : 'b9-danger', disabled: busy });
+      }, { className: pending.key === 'confirmRenew' || pending.key === 'marketContactWarning' || pending.key === 'sellerApprovalQuestion' ? 'b9-primary' : 'b9-danger', disabled: busy });
       dialog.append(prompt, actions(cancel, confirm));
       dialog.addEventListener('cancel', event => { event.preventDefault(); dismissConfirmation(); });
       dialog.addEventListener('click', event => { if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dismissConfirmation();} });
       root.append(dialog);
       try { dialog.showModal(); } catch { dialog.setAttribute('open','');dialog.classList.add('b9-confirm-fallback');const shell=root.querySelector('.b9-shell');if(shell)shell.inert=true; }
       cancel.focus({preventScroll:true});
+    }
+
+    function invitationUrl(token) {
+      if(!launchUrl||launchUrl.origin!=='https://t.me'||!safeId(token))return '';
+      const url=new URL(launchUrl);url.searchParams.set('startapp','board_seller_'+token);return url.href;
+    }
+    async function shareInvitation(){
+      const url=invitationUrl(invite?.token);if(!url)return;
+      const share='https://t.me/share/url?'+new URLSearchParams({url,text:strings('sellerInviteShare')});
+      if(telegramLink(share))return;
+      try{await navigator.clipboard.writeText(url);setMessage('shareCopied');}
+      catch{setMessage('copyFailed',true);}
+    }
+    async function retrieveInvite(id){
+      const result=await api('delegate_link',{id});
+      if(!result.ok||!safeId(result.token)){errorMessage(result.error||'state');return;}
+      invite={token:result.token};navigate('invite');
+    }
+    function inviteView(){
+      const url=invitationUrl(invite?.token),link=node('a','b9-link',url);link.href=url;link.rel='noopener noreferrer';
+      return panel('sellerInviteTitle',empty('sellerInviteHelp'),link,actions(button('sellerInviteSend',shareInvitation,{primary:true}),button('mine',()=>switchTab('mine'))));
+    }
+    async function openSellerPreview(token){
+      if(!sellerConfirmation||!safeId(token)){setMessage('error_not_found',true);return;}
+      sellerDraft={token,loading:true};navigate('seller');
+      const previous=sellerDraft,step=sequence,res=await api('delegate_preview',{token});
+      if(sellerDraft!==previous||view!=='seller'||step!==sequence)return;
+      if(!res.ok){sellerDraft.loading=false;errorMessage(res.error);render();return;}
+      sellerDraft={token,listing:res.listing,photos:first(res.urls).map(safePhoto).filter(Boolean).slice(0,imageLimit)};
+      render();
+    }
+    async function acceptSellerDraft(){
+      if(busy||!sellerDraft?.listing||!validUsername(telegram()?.initDataUnsafe?.user?.username))return;
+      const current=sellerDraft;busy=true;render();
+      const result=await api('delegate_accept',{token:current.token,accepted:true});busy=false;
+      if(sellerDraft!==current||view!=='seller')return;
+      if(!result.ok){errorMessage(result.error);render();return;}
+      sellerDraft=null;clearCollections();await switchTab('mine');setMessage('submitted');
+    }
+    function sellerView(){
+      if(!sellerDraft?.listing)return panel('sellerReview',empty(sellerDraft?.loading?'loading':'error_not_found'));
+      const item=sellerDraft.listing,u=telegram()?.initDataUnsafe?.user?.username;
+      const card=panel('sellerReview',empty('sellerReviewHelp'),listingHeader(item,item.title),listingMetadata(item),node('p','b9-description',item.description));
+      if(sellerDraft.photos?.length){const photos=node('div','b9-photos');sellerDraft.photos.forEach((url,i)=>{const img=node('img');img.src=url;img.alt='';img.referrerPolicy='no-referrer';const b=button('showPhotos',()=>showImage(i,sellerDraft.photos,item.title));b.replaceChildren(img);photos.append(b);});card.append(photos);}
+      card.append(validUsername(u)?empty('contactPublicName',{username:'@'+u}):empty('sellerContactRequired'));
+      card.append(actions(button('sellerApprove',()=>confirmAction('sellerApprovalQuestion',acceptSellerDraft),{primary:true,disabled:busy||!validUsername(u)}),button('cancel',()=>switchTab('feed'),{disabled:busy})));
+      return card;
     }
 
     function detailView() {
@@ -632,6 +717,7 @@ window.AOZBoard09 = (() => {
         if (reason) card.append(node('strong', 'b9-description', strings('reason') + ': ' + localizedReason(reason)));
       }
       const footer = actions(
+        item.own && sellerConfirmation && item.status==='awaiting_seller' && button('sellerInviteSend',()=>retrieveInvite(item.id),{primary:true}),
         item.own && ['published', 'pending', 'rejected'].includes(item.status) && button('edit', () => startForm(item), { disabled: busy }),
         item.own && ['published', 'closed', 'expired', 'hidden'].includes(item.status) &&
           button('renew', () => confirmAction('confirmRenew', () => renewListing(item)), { disabled: busy }),
@@ -644,7 +730,7 @@ window.AOZBoard09 = (() => {
           reportDraft = { id: item.id, reason: '', note: '' };
           navigate('report');
         }),
-        item.status === 'published' && !!sharedLink(item.id) && button('share', () => shareListing(item.id)),
+        item.status === 'published' && !detail.loading && !!sharedLink(launchUrl, item.id) && button('share', () => shareListing(item.id)),
       );
       if (detail.contactUrl) {
         const link = node('a', 'b9-link', strings('contact'));
@@ -654,6 +740,11 @@ window.AOZBoard09 = (() => {
         footer.append(link);
       }
       if (detail.shareUrl) {
+        if (detail.shareText) {
+          const summary = node('p', 'b9-description', detail.shareText);
+          summary.dir = 'auto';
+          card.append(summary);
+        }
         const link = node('a', 'b9-link', detail.shareUrl);
         link.href = detail.shareUrl;
         link.rel = 'noopener noreferrer';
@@ -672,6 +763,7 @@ window.AOZBoard09 = (() => {
       const source = listing?.draft || listing || {};
       draft = {
         id: listing?.id || null,
+        mode:'self',
         values: {
           game: source.game || '', category: source.category || '', world: source.world || '', title: source.title || '',
           description: source.description || '', price: source.price ?? '', currency: source.currency || '',
@@ -932,14 +1024,22 @@ window.AOZBoard09 = (() => {
         grid.append(label);
         if(name==='currency')grid.append(paymentPicker());
       }
+      if(sellerConfirmation&&!draft.id){
+        grid.append(panel('sellerMode',actions(
+          button('sellerSelf',()=>{draft.mode='self';draft.request=null;render();},{pressed:draft.mode==='self',disabled:busy}),
+          button('sellerDelegate',()=>{draft.mode='delegate';draft.request=null;render();},{pressed:draft.mode==='delegate',disabled:busy})),
+          empty(draft.mode==='delegate'?'sellerDelegateHelp':'sellerSelfHelp')));
+      }
       const verifiedUsername = telegram()?.initDataUnsafe?.user?.username;
       const contact = field('contactConsent', 'b9-listing-contact', { type: 'checkbox', wide: true });
       contact.label.classList.add('b9-checkbox');
       contact.control.checked = draft.values.contact;
       contact.control.disabled = busy;
       contact.control.addEventListener('change', () => { draft.values.contact = contact.control.checked; draft.request = null; });
-      grid.append(contact.label);
-      if (validUsername(verifiedUsername)) grid.append(empty('contactPublicName', { username: '@' + verifiedUsername }));
+      if(draft.mode!=='delegate'){
+        grid.append(contact.label);
+        if (validUsername(verifiedUsername)) grid.append(empty('contactPublicName', { username: '@' + verifiedUsername }));
+      }
       const submit = button(draft.id ? 'save' : 'submit', () => {}, { primary: true, disabled: busy });
       submit.type = 'submit';
       form.addEventListener('submit', event => {
@@ -1005,11 +1105,12 @@ window.AOZBoard09 = (() => {
         setMessage('error_invalid', true);
         return;
       }
-      const action = current.id ? 'edit' : 'create';
+      const action = current.id ? 'edit' : sellerConfirmation&&current.mode==='delegate'?'delegate_create':'create';
+      if(sellerConfirmation&&!current.id&&current.mode==='self'&&(!current.values.contact||!validUsername(telegram()?.initDataUnsafe?.user?.username))){setMessage('sellerContactRequired',true);return;}
       const payload = {
         ...values, payment_methods:current.paymentMethods, price: values.price === '' ? null : Number(values.price), currency: values.price && values.currency || null,
         city_level: values.trade_subject==='account'&&values.city_level!==''?Number(values.city_level):null,
-        power: values.trade_subject==='account'&&values.power!==''?Number(values.power):null, contact: current.values.contact,
+        power: values.trade_subject==='account'&&values.power!==''?Number(values.power):null, contact: action==='delegate_create'?false:current.values.contact,
         resource_type: values.trade_subject==='rss'?values.resource_type:null,
         resource_amount: values.trade_subject==='rss'?Number(values.resource_amount):null,
       };
@@ -1038,6 +1139,7 @@ window.AOZBoard09 = (() => {
         current.request ||= requests();
         clearCollections();
         result=await api(action,{id:current.id||undefined,listing:payload,terms_accepted:true,request_id:current.request,
+          ...(sellerConfirmation&&action==='create'?{seller_mode:'self'}:{}),
           keep_images:current.keepImages,images:current.images||[]});
         if(draft!==current||step!==sequence)return;
         if(!result.ok){
@@ -1058,6 +1160,7 @@ window.AOZBoard09 = (() => {
       clearCollections();
       if(result?.ok){
         discardDraft();
+        if(action==='delegate_create'&&safeId(result.token)){invite={token:result.token};tab='mine';navigate('invite');return;}
         await switchTab('mine');
         setMessage('submitted');
         render();
@@ -1447,6 +1550,7 @@ window.AOZBoard09 = (() => {
         navigate('detail');
         return true;
       }
+      if(view==='seller'||view==='invite'){sellerDraft=null;invite=null;switchTab('mine');return true;}
       if (view === 'detail' || view === 'moderation') {
         detail = null;
         if (!collection) switchTab(tab);
@@ -1479,6 +1583,8 @@ window.AOZBoard09 = (() => {
       if(view==='collection' && tab==='feed') shell.append(marketRules());
       switch (view) {
         case 'detail': shell.append(detailView()); break;
+        case 'invite': shell.append(inviteView()); break;
+        case 'seller': shell.append(sellerView()); break;
         case 'form': shell.append(listingsForm()); break;
         case 'report': shell.append(reportView()); break;
         case 'moderation': shell.append(moderationView()); break;
@@ -1503,6 +1609,7 @@ window.AOZBoard09 = (() => {
       const access = await (initialAccess || api('access'));
       if (access.api !== 9 || access.ok !== true || access.allowed !== true) return false;
       role = access.role;
+      sellerConfirmation=access.seller_confirmation===true;
       rulesVersion=access.rules_version;
       rulesAccepted=access.rules_accepted===true && rulesVersion===displayedRulesVersion;
       categories = first(access.categories);
@@ -1542,6 +1649,7 @@ window.AOZBoard09 = (() => {
     function enterAccepted(id){
       if(id==='admin'&&canModerate(role)){adminTab='moderation';switchTab('admin');}
       else if(id==='mine')switchTab('mine');
+      else if(typeof id==='string'&&id.startsWith('seller_')&&safeId(id.slice(7)))openSellerPreview(id.slice(7));
       else if(safeId(id))openDetail(id);
       else if(view==='collection')switchTab(tab);
       else render();
@@ -1566,7 +1674,7 @@ window.AOZBoard09 = (() => {
           clearCollections(); collection=null; detail=null; unconfirmed=null; rulesAccepted=false;errorMessage(access.error);render();return;
         }
         if(role!==access.role){clearCollections(); collection=null; detail=null; unconfirmed=null; view='collection'; tab='feed';}
-        role=access.role;rulesVersion=access.rules_version;
+        role=access.role;sellerConfirmation=access.seller_confirmation===true;rulesVersion=access.rules_version;
         rulesAccepted=access.rules_accepted===true&&rulesVersion===displayedRulesVersion;
         categories=first(access.categories);
         if(rulesAccepted){pendingEntry=null;enterAccepted(id);}
@@ -1593,5 +1701,5 @@ window.AOZBoard09 = (() => {
     return { init, open, back, relabel, canBack: () => Boolean(!rulesAccepted || gallery?.open || unconfirmed || view !== 'collection') };
   }
 
-  return { install };
+  return { install, buildListingShare };
 })();
