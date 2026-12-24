@@ -1,3 +1,4 @@
+import { deliverPromoBatch } from "./promo-worker.ts";
 import { createTranslationProvider } from "../aoz-board-translator/providers.ts";
 // Notifications: Telegram-signed identity, opt-in, owner-only campaign controls.
 const origin="https://c1365imperatorlsk.github.io";
@@ -37,12 +38,12 @@ const optoutLabels:Record<string,string> = {ru:"Отписаться",en:"Unsubs
 function template(language:string,category:string,code:string){const m=msg[language]||msg.en;return {text:m[0]+"\n\n"+m[1]+" "+categories[category]+"\n\n"+code+"\n\n"+m[2],reply_markup:{inline_keyboard:[[{text:m[3],copy_text:{text:code}}],[{text:openHub[language]||openHub.en,url:"https://t.me/AOZV3CommunityBot?startapp"}],[{text:optoutLabels[language]||optoutLabels.en,url:"https://t.me/AOZV3CommunityBot?startapp=unsub_"+category}]]}}}
 Deno.serve(async(req:Request)=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
- if(req.method!=="POST"||req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
+ if(req.method!=="POST")return reply({ok:false,error:"forbidden"},403);
  const token=Deno.env.get("TELEGRAM_BOT_TOKEN"),base=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!token||!base||!service)return reply({ok:false,error:"configuration"},503);
  try{
   const raw=await req.text();if(raw.length>28000)return reply({ok:false,error:"invalid"},400);
-  const b=JSON.parse(raw);const id=await identity(b.initData,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
+  const b=JSON.parse(raw);if(b.action!=="promo_worker_tick"&&req.headers.get("origin")!==origin)return reply({ok:false,error:"forbidden"},403);
   const rest=async(path:string,method="GET",body?:object,prefer?:string)=>{
    const h:Record<string,string>={apikey:service,Authorization:"Bearer "+service,"Content-Type":"application/json"};if(prefer)h.Prefer=prefer;
    const r=await fetch(base+"/rest/v1/"+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(7000)});
@@ -50,6 +51,23 @@ Deno.serve(async(req:Request)=>{
    const payload=await r.text();return payload.trim()?JSON.parse(payload):null
   };
   const rpc=(name:string,args={})=>rest("rpc/"+name,"POST",args);
+  const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+  const serverlessEnabled=async()=>{try{return await rpc("aoz_promo_worker_enabled")===true}catch{return false}};
+  const digestCapability=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
+  if(b.action==="promo_worker_tick"){
+   if(!await serverlessEnabled())return reply({ok:false,error:"disabled"},503);
+   if(!uuid(b.id)||typeof b.capability!=="string"||! /^[0-9a-f]{64}$/.test(b.capability))return reply({ok:false,error:"denied"},403);
+   const key=await digestCapability(b.capability);
+   const job=await rpc("aoz_promo_worker_claim",{p_id:b.id,p_key_hash:key});
+   if(job.error)return job.error==="disabled"?reply({ok:false,error:"disabled"},503):reply({ok:false,error:"denied"},403);
+   if(job.state!=="claimed")return reply({ok:true,state:job.state,delay:job.delay||1});
+   const result=await deliverPromoBatch({category:job.category,recipientIds:job.recipients,
+    read:async target=>(await rest("aoz_subscribers?telegram_id=eq."+target+"&select=language,v3,v1,global_codes,blocked_at,consent_at"))[0]||null,
+    send:async(target,language)=>{const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:target,...template(language,job.category,job.code)}),signal:AbortSignal.timeout(6000)});return {httpOk:response.ok,body:await response.json()};}});
+   const done=await rpc("aoz_promo_worker_finish",{p_id:b.id,p_key_hash:key,p_lease:job.lease,p_results:result.rows,p_wait:result.wait});
+   return done.error?reply({ok:false,error:"lease"},409):reply({ok:true,state:done.state,delay:done.delay,pending:done.pending});
+  }
+  const id=await identity(b.initData,token);if(!id)return reply({ok:false,error:"telegram_auth"},401);
   const read=async(target=id)=>(await rest("aoz_subscribers?telegram_id=eq."+target+"&select=language,v3,v1,global_codes,news,blocked_at,consent_at"))[0]||null;
   // Administrative access is a separate flag; delivery test results never grant or revoke it.
   const access=await rpc("aoz_admin_access",{p_actor:id});
@@ -291,9 +309,32 @@ Deno.serve(async(req:Request)=>{
    }
    return reply({ok:false,error:"invalid"},400);
   }
+  if(b.action==="promo_background_probe"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(b.confirm!==true)return reply({ok:false,error:"invalid"},400);
+   const probe=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,"0")).join("");
+   const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:"@HUBCommunityDeskbot",text:"/aoz_probe "+probe}),signal:AbortSignal.timeout(6000)});
+   const j=await r.json();return r.ok&&j.ok===true?reply({ok:true,probe:probe.slice(0,8)}):reply({ok:false,error:"wake_failed"},502);
+  }
   if(!promo)return reply({ok:false,error:"owner_only"},403);
   const counts=()=>rpc("aoz_notify_counts"),history=()=>rpc("aoz_notify_history");
-  if(b.action==="admin")return reply({ok:true,counts:await counts(),history:await history()});
+  if(b.action==="admin")return reply({ok:true,counts:await counts(),history:await history(),workerEnabled:await serverlessEnabled()});
+  if(b.action==="promo_background_start"){
+   if(!await serverlessEnabled())return reply({ok:false,error:"disabled"},503);
+   if(b.confirm!==true||!uuid(b.id))return reply({ok:false,error:"invalid"},400);
+   const capability=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
+   const key=await digestCapability(capability);
+   const result=await rpc("aoz_promo_background_start",{p_actor:id,p_id:b.id,p_key_hash:key});
+   if(result.error)return reply({ok:false,error:result.error},409);
+   try{
+    // Private bot-to-bot wake only. Never expose this capability to the client or logs.
+    const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:"@HUBCommunityDeskbot",text:"/aoz_worker "+b.id+" "+capability}),signal:AbortSignal.timeout(6000)});
+    const answer=await response.json();
+    if(response.ok&&answer.ok===true)return reply({ok:true,background:true,history:await history()});
+    if(answer.ok===false){const released=await rpc("aoz_promo_background_release",{p_actor:id,p_id:b.id,p_key_hash:key});return reply({ok:false,error:released?"wake_failed":"wake_uncertain",fallback:released===true},502);}
+   }catch{/* Delivery of the wake itself may be unknown. Do not start another sender here. */}
+   return reply({ok:false,error:"wake_uncertain"},502);
+  }
   if(b.action==="preview"||b.action==="queue"){
    const category=b.category,code=b.code;
    if(!Object.hasOwn(categories,category)||typeof code!=="string"||! /^[A-Za-z0-9_-]{1,64}$/.test(code))return reply({ok:false,error:"invalid_code"},400);

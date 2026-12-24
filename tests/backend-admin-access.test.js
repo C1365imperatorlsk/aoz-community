@@ -67,6 +67,7 @@ function world(owner) {
     assert.equal(init.headers?.apikey, SERVICE);
     const u = new URL(url), table = u.pathname.replace('/rest/v1/', ''), method = init.method || 'GET', params = u.searchParams;
     const json = (x, status = 200) => new Response(x === null ? null : JSON.stringify(x), {status});
+    if (table === 'rpc/aoz_promo_worker_enabled') return json(false);
     if (table === 'rpc/aoz_admin_access') {
       if (db.owner.some(row => !Object.hasOwn(row, 'admin_enabled'))) return json({message: 'column does not exist'}, 400);
       const {p_actor} = JSON.parse(init.body);
