@@ -57,6 +57,21 @@ Deno.serve(async(req:Request)=>{
   const validId=(x:unknown)=>typeof x==="string"&&/^[1-9][0-9]{0,15}$/.test(x)&&Number.isSafeInteger(Number(x));
   const digest=async(x:string)=>hex(await crypto.subtle.digest("SHA-256",enc.encode(x)));
   if(b.action==="admin_access")return reply({ok:true,owner,promo});
+  if(b.action==="promo_report"||b.action==="promo_profile"){
+   if(!owner)return reply({ok:false,error:"owner_only"},403);
+   if(typeof b.id!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(b.id))return reply({ok:false,error:"invalid"},400);
+   const profile=b.action==="promo_profile";
+   if((b.after!=null&&!validId(b.after))||(profile&&(!validId(b.target)||b.confirm!==true)))return reply({ok:false,error:"invalid"},400);
+   const result=await rpc("aoz_notify_report",{p_actor:id,p_id:b.id,p_after:profile?0:(b.after||0),p_target:profile?b.target:null});
+   if(result.error)return reply({ok:false,error:result.error},result.error==="not_found"?404:403);
+   if(!profile)return reply({ok:true,...result});
+   if(!result.rows?.some((r:{id:string})=>r.id===b.target))return reply({ok:false,error:"not_found"},404);
+   // A requested private profile shortcut goes only to the signed owner, never the recipient.
+   const tr=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:id,text:"AOZ Community Hub · "+b.target,reply_markup:{inline_keyboard:[[{text:"Открыть профиль / Open profile",url:"tg://user?id="+b.target}]]}}),signal:AbortSignal.timeout(6000)});
+   const tj=await tr.json();
+   return tr.ok&&tj.ok===true?reply({ok:true}):reply({ok:false,error:"profile_unavailable"},502);
+  }
+
   if(["feedback_list","feedback_status","feedback_reply"].includes(b.action)){
    if(!owner)return reply({ok:false,error:"owner_only"},403);
    const uuid=(x:unknown)=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -291,17 +306,21 @@ Deno.serve(async(req:Request)=>{
    const job=await rpc("aoz_admin_batch_audited",{p_actor:id,p_id:b.id});if(job.error)return reply({ok:false,error:job.error},409);
    try{
     for(const target of job.recipients){
-     let state="uncertain";
+     let state="uncertain",error_code:number|null=null,error_description:string|null=null;
      try{
       const u=await read(target);
-      if(!u||!u.consent_at||u.blocked_at||!u[fields[job.category]])state="skipped";
+      if(!u||!u.consent_at||u.blocked_at||!u[fields[job.category]]){state="skipped";error_description="Subscription unavailable or disabled";}
       else{
        const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:target,...template(u.language,job.category,job.code)}),signal:AbortSignal.timeout(6000)});
        const j=await r.json();state=r.ok&&j.ok===true?"sent":j.ok===false?"failed":"uncertain";
+       if(state==="failed"){
+        error_code=Number.isInteger(j.error_code)&&j.error_code>=100&&j.error_code<=599?j.error_code:null;
+        error_description=typeof j.description==="string"?j.description.replace(/[\x00-\x1f\x7f]/g," ").replace(/https?:\/\/\S+/gi,"[link]").slice(0,256):null;
+       }
        if(j.error_code===403){await rest("aoz_subscribers?telegram_id=eq."+target,"PATCH",{blocked_at:new Date().toISOString()},"return=minimal")}
       }
-     }catch{console.warn("aoz_notify_delivery_uncertain")}
-     await rest("aoz_deliveries?campaign_id=eq."+b.id+"&telegram_id=eq."+target+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString()},"return=minimal");
+     }catch{if(state==="uncertain")error_description="Network or server error; delivery not confirmed";console.warn("aoz_notify_delivery_uncertain")}
+     await rest("aoz_deliveries?campaign_id=eq."+b.id+"&telegram_id=eq."+target+"&status=eq.sending","PATCH",{status:state,updated_at:new Date().toISOString(),error_code,error_description},"return=minimal");
      await new Promise(r=>setTimeout(r,250));
     }
    }finally{await rpc("aoz_admin_finish_audited",{p_actor:id,p_id:b.id,p_lease:job.lease})}
