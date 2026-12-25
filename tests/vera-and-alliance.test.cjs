@@ -55,3 +55,25 @@ test('All supported languages cover the update and the embedded dictionaries',()
     assert.equal(t.officerEquipmentNames[48],copy[id].drone);
   }
 });
+test('Update search links use each active language and address the exact section',()=>{
+  const embedded=JSON.parse(read('index.html').match(/<script\b[^>]*id="localPreviewCopy"[^>]*>([\s\S]*?)<\/script>/)[1]);
+  for(const id of locales){
+    Object.assign(context,{document:{getElementById:()=>({value:id})},lang:()=>id,aozPreviewTables:embedded[id]?.tables});
+    const rows=vm.runInContext('HubUpdate.searchEntries(s=>s)',context);
+    const m=copy[id];
+    for(const key of ['scales','origin','starlight','sumer','night','daily','fragment','choose','starveil','nightstar']){
+      const row=rows.find(r=>r.option.updateTarget===key);
+      assert.ok(row?.title.includes(m[key]),id+' '+key);
+      assert.equal(row.k,['fragment','choose','starveil','nightstar'].includes(key)?'officer':'allianceDecor');
+    }
+    assert.equal(new Set(rows.map(r=>r.option.updateTarget).filter(k=>/^goal[0-7]$/.test(k))).size,8);
+    assert.ok(rows.find(r=>r.option.updateTarget==='flag').extra.includes(m.flagRule));
+    for(const name of [m.rewards,m.gold,m.stone]){
+      const ref=rows.find(r=>r.title===name&&r.k==='updateNews')?.option.reference;
+      assert.equal(ref.title,m.rewards);
+      assert.equal(ref.owners[1],m.gold+' · 5 × 100 · 6 × 200 · 5 × 500');
+      assert.equal(ref.owners[2],m.stone+' · × 10 · × 20');
+    }
+    assert.ok(rows.every(r=>!/(undefined|NaN)/.test(r.title+' '+r.extra)));
+  }
+});
