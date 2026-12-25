@@ -113,6 +113,9 @@ export function mount(root, options={}) {
     top.classList.add('aoz-alliance-feature');
     pane.append(top);
     if(page!=='hall')pane.append(statsFor(core));
+    if(page==='flag' && typeof HubUpdateCopy!=='undefined'){
+      pane.append(node('p','aoz-alliance-note aoz-flag-rule',HubUpdateCopy.messages[lang].flagRule));
+    }
     if(page!=='hall'){
       const req=node('dl','aoz-alliance-stats');
       textGroup(req,t.unlock,t.hall+' · '+t.level+' '+f.format(page==='institute'?4:1));

@@ -90,7 +90,9 @@ const HubUpdate = (()=>{
        const b=action(String(lv),()=>select(i));
        b.setAttribute('aria-label',m.level+' '+lv);bar.append(b);
      });
-     hero.append(bar,stats,el('p',m.rules),el('p',m.leader));select(0);
+     const policy=el('details');
+     policy.append(el('summary',m.leader),el('p',m.placement),el('p',m.membership));
+     hero.append(bar,stats,el('p',m.rules),policy);select(0);
      const donations=card(m.contribution);
      data.donations.forEach(([points,honor,times],i)=>{
        const item=el('div',null,'au-donate');
