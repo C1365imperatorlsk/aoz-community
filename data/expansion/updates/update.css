@@ -1,0 +1,30 @@
+.au-news,.au-wrap{color:#e9f4ff;overflow-wrap:anywhere;line-height:1.45;text-align:start}
+.au-news{background:linear-gradient(150deg,#1b3348,#0e1b29);border:1px solid #476784;border-radius:20px;padding:18px;box-sizing:border-box;width:min(420px,92vw);max-height:84dvh;box-shadow:0 16px 48px #0009}
+.au-news::backdrop{background:#030b14bf;backdrop-filter:blur(4px)}
+body:has(.au-news[open]){overflow:hidden}
+.au-wrap{max-width:660px;margin:12px auto}
+#hubAllianceDecor{padding:0 0 115px}
+.au-news h2,.au-wrap h2,.au-box h3{font-size:1.18rem;margin:0 0 14px}
+.au-action,.au-box h3{display:flex;align-items:center;gap:12px}
+.au-action{color:inherit;white-space:normal;font:inherit;font-weight:650;text-align:start;background:#193249;border:1px solid #3c6079;border-radius:13px;min-height:46px;padding:10px;width:100%;overflow-wrap:anywhere}
+.au-action span,.au-box h3 span{min-width:0}
+.au-news .au-action+.au-action{margin-top:10px}
+.au-news .au-action:last-child{background:transparent;justify-content:center;color:#b7def8}
+.au-action img,.au-box h3 img{width:60px;height:60px;object-fit:contain;flex:none;border-radius:10px}
+.au-action:focus-visible,.au-wrap summary:focus-visible{outline:2px solid #7bdcff;outline-offset:2px}
+.au-box,.au-wrap summary{background:#142535;border:1px solid #344e64;padding:14px;border-radius:15px;margin:10px 0}
+.au-wrap summary{cursor:pointer;color:#a9e2ff}
+.au-box p,.au-donate small{color:#b4ccdd;font-size:.91rem;margin:.7em 0}
+.au-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;align-items:baseline}
+.au-line bdi{color:#8fdefd;font-weight:650;flex-shrink:0;max-width:56%}
+.au-donate{border-bottom:1px solid #32495d;padding-bottom:10px}
+.au-bar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:8px}
+.au-bar button{justify-content:center;padding:0}
+.au-bar button[aria-pressed=true]{background:#78dafc;color:#092037}
+.au-wrap table{table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;text-align:center;font-size:.88rem;border-collapse:collapse}
+.au-wrap td,.au-wrap th{padding:6px 1px;border-bottom:1px solid #344e64}
+.au-wrap th:nth-child(2){width:12%}
+.au-wrap th:nth-child(3){width:33%}
+.au-rewards{margin:12px 0;font-size:.94rem}
+.au-rewards summary{padding:8px 3px;color:#a9e2ff;cursor:pointer}
+.au-news .au-line bdi{text-align:end}

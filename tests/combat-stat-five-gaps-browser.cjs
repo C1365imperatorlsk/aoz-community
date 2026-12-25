@@ -17,7 +17,7 @@ const langs=['ru','en','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-han
    if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
    return route.fulfill({path:file});
   });
-  await page.addInitScript(()=>{if(!localStorage.getItem('aozHubManualLang'))localStorage.setItem('aozHubManualLang','ru')});
+  await page.addInitScript(()=>{localStorage.setItem('aozHub.whatsNew.1.3.888','1');if(!localStorage.getItem('aozHubManualLang'))localStorage.setItem('aozHubManualLang','ru')});
   await page.goto(origin);
   const input=page.locator('.at-searchline input'), rows=page.locator('.at-result-item'),title=page.locator('.at-stat-summary strong');
   let checks=0;

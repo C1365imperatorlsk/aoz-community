@@ -29,6 +29,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return route.fulfill({status:404,body:''});
  return route.fulfill({path:file});});
  await page.addInitScript(()=>{
+  localStorage.setItem('aozHub.whatsNew.1.3.888','1');
   if(!localStorage.getItem('aozHubManualLang'))localStorage.setItem('aozHubManualLang','ru');
  });
  await page.goto(origin);await page.evaluate(()=>window.aozFinishSplash?.());
@@ -248,9 +249,9 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const disaster=await find('приказ бедствия',/Приказ бедствия/);await disaster.tap();
  await page.frameLocator('#hub-decorations iframe').locator('#scope .picker button[aria-current="true"]').filter({hasText:/Владыка катастроф/}).waitFor();
  const gear=await page.evaluate(()=>document.querySelector('#hubOfficer').aozEffectEntries());
- assert.equal(gear.filter(r=>r.option.mode===7).length,48);
- assert.equal(gear.filter(r=>r.option.mode==='basic').length,33);
- assert.equal(gear.filter(r=>r.option.mode===7).reduce((n,r)=>n+r.stats.length,0),158);
+ assert.equal(gear.filter(r=>r.option.mode===7).length,50);
+ assert.equal(gear.filter(r=>r.option.mode==='basic').length,34);
+ assert.equal(gear.filter(r=>r.option.mode===7).reduce((n,r)=>n+r.stats.length,0),164);
  const prev=await find('мэрия',/Мэрия/);assert(await prev.isVisible());
  for(const lang of ['en','ru','es','vi','ar','zh','hr','it','pt','de','nl','fr','zh-hans','ja','ko','th','tr','pl','ms','id']){
   await page.evaluate(lang=>localStorage.setItem('aozHubManualLang',lang),lang);
@@ -270,7 +271,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   await input.fill(localizedReport+' 5.2%');
   await statHeadline.waitFor();
   assert.equal(await statHeadline.textContent(),localizedReport,lang+' report title');
-  assert.equal(await result.count(),16,lang+' verified sources');
+  assert.equal(await result.count(),17,lang+' verified sources');
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang+' no horizontal overflow');
  }
  await page.evaluate(()=>localStorage.setItem('aozHubManualLang','ru'));

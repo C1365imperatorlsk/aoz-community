@@ -115,7 +115,18 @@ const equal = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
       const {page, context} = await open(lang, {[KEY]: valid}, {width: 1280});
       const keys = await page.evaluate(() => Object.keys(hubScreens));
       for (const key of keys) {
-        await page.evaluate(k => hubShow(k, false), key);
+        if (key === 'combatRef') {
+          // A reference only has content after a search result has been selected.
+          const search = page.locator('.at-searchline input');
+          await search.focus();
+          await page.waitForFunction(() => typeof AOZEffectSearch !== 'undefined' && typeof AOZCombatModeRows !== 'undefined');
+          const title = await page.evaluate(l => AOZEffectSearch.additional(l,{sources:true})
+            .find(x => x.k === 'combatRef' && x.modeScope && x.option.reference.title).title, lang);
+          await search.fill(title);
+          await page.locator('.at-result-item').filter({hasText:title}).first().click();
+        } else {
+          await page.evaluate(k => hubShow(k, false), key);
+        }
         const visible = await page.waitForFunction(k => { const el = document.getElementById(hubScreens[k]); return !!el && !el.hidden && (el.textContent.trim().length > 0 || !!el.querySelector('iframe')); }, key, {timeout:5000}).then(()=>true,()=>false);
         ok(visible, `screen ${key} ${lang}`); screens++;
       }

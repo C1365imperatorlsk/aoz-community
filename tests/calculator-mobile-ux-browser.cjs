@@ -11,7 +11,7 @@ const profiles = [[320, 'en'], [390, 'de'], [430, 'ar']];
 
 async function openTool(page, index) {
   await page.locator('.at-nav button').nth(1).tap();
-  await page.locator('#hubTools .at-open').nth(index).tap();
+  await page.locator('#hubTools .at-open[data-route="'+index+'"]').tap();
 }
 
 async function checkPicker(page, index, triggerSelector, panelSelector, resultSelector, choice) {
@@ -96,10 +96,11 @@ async function checkCompound(heading) {
       const page = await context.newPage();
       await page.goto(base);
       await page.locator('#aozSplash').waitFor({state: 'hidden'});
-      await checkPicker(page, 3, '.aoz-alliance-level-toggle', '.aoz-alliance-options', '.aoz-alliance-summary', 2);
-      await checkPicker(page, 4, '.ranks-choose', '.ranks-grid', '.ranks-head h3', 1);
+      await page.locator('.au-news button').last().tap();
+      await checkPicker(page, 'allianceBuildings', '.aoz-alliance-level-toggle', '.aoz-alliance-options', '.aoz-alliance-summary', 2);
+      await checkPicker(page, 'militaryRanks', '.ranks-choose', '.ranks-grid', '.ranks-head h3', 1);
 
-      await openTool(page, 8);
+      await openTool(page, 'officer');
       await checkFilter(page, '.oh-filter .oh-chip');
       const search = page.locator('.oh-search');
       assert.equal(await search.evaluate(el => parseFloat(getComputedStyle(el).fontSize)), 16);
@@ -108,16 +109,16 @@ async function checkCompound(heading) {
       await page.locator('.oh-card').tap();
       await page.locator('.oh-profile').waitFor();
 
-      await openTool(page, 10);
+      await openTool(page, 'island');
       await page.locator('.is-tile').nth(1).tap();
       await checkFilter(page, '.is-filters .is-chip');
       await page.locator('.is-card').first().tap();
       await page.locator('.is-profile').waitFor();
 
       if (lang === 'de') {
-        await openTool(page, 2);
+        await openTool(page, 'recruitment');
         await checkCompound(page.locator('.exp-recruit h1'));
-        await openTool(page, 11);
+        await openTool(page, 'tech');
         await page.locator('.tech-card').first().tap();
         await checkCompound(page.locator('.tech-profile h2'));
       }

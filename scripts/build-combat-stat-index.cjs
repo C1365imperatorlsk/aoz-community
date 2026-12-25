@@ -13,13 +13,13 @@ const context = vm.createContext({ lang: () => 'en' });
 
 for (const file of [
   'hub-locales', 'city-import-details', 'city-import-ka', 'tactical-search-index', 'plane-development', 'plane-ui',
-  'officer-planner', 'officer-equipment', 'officer-equipment-ui', 'officer-learnable', 'officer-extra-stats',
+  'officer-planner', 'officer-equipment', 'officer-equipment-ui', 'officer-learnable', 'officer-extra-stats', 'expansion/updates/copy',
   'island-source', 'island-names', 'island-locales', 'island-core',
   'technology-data', 'technology-locales', 'technology-core', 'commander-data'
 ]) vm.runInContext(read('data/' + file + '.js'), context, { filename: file });
 
 const game = vm.runInContext(`({
-  HubLocales, CityImportDetails, CityImportGeorgianCopy, aozSearchCatalog, planeDevelopmentData, planeNames, planeIds,
+  HubUpdateCopy, HubLocales, CityImportDetails, CityImportGeorgianCopy, aozSearchCatalog, planeDevelopmentData, planeNames, planeIds,
   planeAttributes, planeAttributeIds, officerSource, officerAuditData, officerExtraStats,
   officerEquipmentData, officerEquipmentNames, officerEquipmentSkillNames, officerEquipmentWords,
   officerLearnableData, officerLearnableEffects1724,
@@ -30,6 +30,7 @@ const game = vm.runInContext(`({
 
 const locales = game.HubLocales.supported;
 const hubTranslations = embedded('index.html', 'localPreviewCopy');
+for(const [id, pack] of Object.entries(hubTranslations))game.HubUpdateCopy.extend(id,pack.tables);
 const artifacts = json('collections/artifacts.json');
 const artifactProgress = json('collections/artifact-progression.json');
 const {localizedSet} = require('../collections/artifact-set-copy.mjs');

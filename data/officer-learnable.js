@@ -55,3 +55,7 @@ const officerFortifyWords={"ru":["Эквивалент в предметах о�
 if(typeof HubLocales==='object'&&HubLocales.normalize('zh-hans')==='zh-hans'){officerFortifyWords['zh-hans']=["等效经验道具","仅使用一种道具，数量向上取整。","战斗开始时，泰坦和战机获得依生命值计算的护盾，持续10秒。","前10秒内，中远程数量最多的两支部队获得依攻击计算的护盾。","提升全体部队攻击及对有护盾目标的伤害。","提升近战生命，近战部队分担其他部队、泰坦及战机受到的部分伤害。"];}
 const officerFortifyItems=[[0,500,150],[0,1000,300],[0,3000,900],[1,50,500]];
 function officerFortifyItemsView(result,cost,L,t,node,row,fmt){const w=(globalThis.aozPreviewTables?.["officerFortifyWords"]??officerFortifyWords[L])||officerFortifyWords.en,d=node('details','epBreakdown');d.append(node('summary','',w[0]));for(const [kind,xp,value] of officerFortifyItems)row(d,t[kind?3:2]+' '+fmt(xp),fmt(Math.ceil(cost/value)));d.append(node('p','epSmall',w[1]));result.append(d);}
+
+officerLearnableData.map.push([218103856,[100860011,100859994,100859995],[64,65,1,66,2,67,3,68,4,69,5,70,6,71,72,11,12,13,45,56,57,58,59,60,61,62,63]]);
+officerAuditData.basic.push([100860021,[50397430],[40]]);
+officerAmountSpells.add(100860020);

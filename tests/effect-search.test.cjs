@@ -134,7 +134,9 @@ const defense=report(enemyDefense+' 5,2%');
 assert.match(defense.rows.find(r=>r.option.id===402653270).description,/Уровень 1 · 1/);
 assert.match(defense.rows.find(r=>r.option.id===402653278).description,/Уровень 11 · 3,5/);
 assert.equal(defense.rows.filter(r=>r.k==='biolab').length,4);
-assert.equal(defense.rows.filter(r=>r.option.mode===9).length,10);
+const extraDefense=defense.rows.filter(r=>r.option.mode===9);
+assert.equal(extraDefense.length,11);
+assert.equal(extraDefense.filter(r=>r.option.id.at(-1)===218103856).length,1);
 for(const [input,id] of [
  ['Понижение атаки врага в дальнем бою 5,2%',50397428],
  ['Уменьшение защиты врага в дальнем бою 5,2%',50397438],

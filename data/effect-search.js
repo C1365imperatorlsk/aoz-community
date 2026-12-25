@@ -151,7 +151,7 @@ const AOZEffectSearch=(()=>{
  tag('84082696 84082697 84082699 84082701 84148226 84148231 100859979 100859989 101515267','buff defense');
  tag('84082700 84148232 101449734 101449739','buff damage laser');
  tag('101449730 101449738','damage laser');
- tag('101449731 100859986 100860014','missile damage');
+ tag('101449731 100859986 100860014 100860020','missile damage');
  tag('101449732','summon');
  tag('101449735','buff control');
  tag('101449736 100860007','damage control');
@@ -391,6 +391,7 @@ const AOZEffectSearch=(()=>{
   100860007:['misfire','commander','twoSeconds','troops'],
   100860013:['absorb','troops'],
   100860014:['homing'],
+  100860020:['largest','commander','troops','tenSeconds'],
   101384194:['lightning','repeats'],
   101384197:['repeats'],
   101449730:['laser'],
