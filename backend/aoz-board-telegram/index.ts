@@ -40,7 +40,20 @@ Deno.serve(async(req)=>{
    const j=claim.job;
    if(!j)break;
    let result:Record<string,unknown>;
-   try{
+   if(j.kind==="moderator_assigned"||j.kind==="moderation_pending"){
+    let connected=false;
+    try{
+     const check=await fetch("https://api.telegram.org/bot"+token+"/getChat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:Number(j.recipient)}),signal:AbortSignal.timeout(5000)});
+     const chat=await check.json();
+     connected=check.ok&&chat.ok===true&&chat.result?.type==="private"&&String(chat.result.id)===j.recipient;
+     result=connected?{}:chat.error_code===400||chat.error_code===403?{outcome:"failed",error:"bot_unavailable"}:{outcome:"retry",error:"chat_check"};
+    }catch{result={outcome:"retry",error:"chat_check"};}
+    if(connected){
+     const auth=await rpc("authorize",{id:j.id,lease:j.lease});
+     if(!auth.ok||auth.active!==true)result={outcome:"failed",error:"inactive"};
+    }
+   }else result={};
+   if(!result.outcome)try{
     const payload=buildMessage(j);
     const r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(8000)});
     result=classify(r.status,await r.json());

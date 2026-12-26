@@ -5,7 +5,7 @@ const reply=(x:object,status=200)=>new Response(JSON.stringify(x),{status,header
 const enc=new TextEncoder();
 const hex=(a:ArrayBuffer)=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,"0")).join("");
 const eq=(a:string,b:string)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
-async function hmac(key:Uint8Array,data:string){const k=await crypto.subtle.importKey("raw",key,{name:"HMAC",hash:"SHA-256"},false,["sign"]);return crypto.subtle.sign("HMAC",k,enc.encode(data))}
+async function hmac(key:Uint8Array<ArrayBuffer>,data:string){const k=await crypto.subtle.importKey("raw",key,{name:"HMAC",hash:"SHA-256"},false,["sign"]);return crypto.subtle.sign("HMAC",k,enc.encode(data))}
 async function identity(raw:unknown,token:string){
  if(typeof raw!=="string"||raw.length>12000||!raw)return null;
  const q=new URLSearchParams(raw);const seen=new Set<string>();for(const [k] of q){if(seen.has(k))return null;seen.add(k)}
@@ -42,14 +42,14 @@ const maxImageSide=1920;
 const languageCodes=new Set(["ru","en","es","vi","ar","zh","hr","it","pt","de","nl","fr","zh-hans","ja","ko","th","tr","pl","ms","id","ka"]);
 const boardActions=new Set([
  "access","list","mine","detail","translation","moderation_translation","contact","images","create","edit","renew","delete","close", "report","block",
- "moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
+ "managed","moderate","admin","set_user","categories","set_category","set_settings","resolve_report","translation_settings","notifications","accept_rules","moderation_alerts",
  "read_notifications","blocks","delegate_create","delegate_preview","delegate_accept","delegate_link"
 ]);
 const uploadActions=new Set(["create","edit","renew","delegate_create"]);
 const imageObjectPath=new RegExp(`^${uuid.source.slice(1,-1)}/${uuid.source.slice(1,-1)}/[0-4]\\.jpg$`);
 const responseStatus:Record<string,number>={
  invalid:400, image:400, telegram_auth:401, forbidden:403, owner_only:403, disabled:403, blocked:403,
- not_found:404, state:409, conflict:409, limit:409, rate:429, configuration:503, unavailable:503, server:500
+ not_found:404, processed:409, contact_unavailable:409, state:409, conflict:409, limit:409, rate:429, configuration:503, unavailable:503, server:500
 };
 
 function boardLanguage(value:unknown){
@@ -110,7 +110,7 @@ async function parseBody(req:Request){
  catch{return null;}
 }
 
-function cleanBoardJpeg(bytes:Uint8Array):Uint8Array|null{
+function cleanBoardJpeg(bytes:Uint8Array<ArrayBuffer>):Uint8Array<ArrayBuffer>|null{
  if(bytes.length<16||bytes.length>maxImageBytes||bytes[0]!==0xff||bytes[1]!==0xd8)return null;
  let offset=2,components=0,inScan=false,scanSeen=false;
  let quantization=false,huffman=false;
@@ -170,7 +170,7 @@ function cleanBoardJpeg(bytes:Uint8Array):Uint8Array|null{
  return null;
 }
 
-function withoutJpegProfiles(bytes:Uint8Array,profiles:{start:number;end:number}[]){
+function withoutJpegProfiles(bytes:Uint8Array<ArrayBuffer>,profiles:{start:number;end:number}[]){
  if(!profiles.length)return bytes;
  const clean=new Uint8Array(bytes.length-profiles.reduce((total,profile)=>total+profile.end-profile.start,0));
  let input=0,output=0;
@@ -186,7 +186,7 @@ function withoutJpegProfiles(bytes:Uint8Array,profiles:{start:number;end:number}
 function readBoardImages(value:unknown){
  if(value===undefined)return [];
  if(!Array.isArray(value)||value.length>5)return null;
- const images:Uint8Array[]=[];
+ const images:Uint8Array<ArrayBuffer>[]=[];
  for(const encoded of value){
   if(typeof encoded!=="string"||encoded.length>Math.ceil(maxImageBytes/3)*4||encoded.length%4!==0||! /^[A-Za-z0-9+/]+={0,2}$/.test(encoded))return null;
   const bytes=cleanBoardJpeg(Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)));
@@ -229,7 +229,7 @@ function checkedPaths(value:unknown,max:number){
  return value as string[];
 }
 
-async function uploadBoardImage(connection:BoardConnection,path:string,bytes:Uint8Array,digest:string){
+async function uploadBoardImage(connection:BoardConnection,path:string,bytes:Uint8Array<ArrayBuffer>,digest:string){
  const route=`object/${boardBucket}/${path}`;
  const r=await connection.storage(route,"POST",bytes,"image/jpeg",true);
  if(r.ok)return;
@@ -371,15 +371,19 @@ function boardTranslationConfigured(){
  return false;
 }
 
-async function currentSellerUsername(id:string):Promise<string|null>{
+async function privateChat(id:string):Promise<BoardObject|null>{
  const token=Deno.env.get("TELEGRAM_BOT_TOKEN");
  if(!token||!Number.isSafeInteger(Number(id))||Number(id)<1)return null;
  try{
   const result=await fetch("https://api.telegram.org/bot"+token+"/getChat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:Number(id)}),signal:AbortSignal.timeout(6000)});
   if(!result.ok)return null;
   const value=objectValue(await result.json()),chat=objectValue(value?.result);
-  return value?.ok===true&&String(chat?.id)===id&&chat?.type==="private"&&typeof chat.username==="string"&&/^[A-Za-z0-9_]{5,32}$/.test(chat.username)?chat.username:null;
+  return value?.ok===true&&String(chat?.id)===id&&chat?.type==="private"?chat:null;
  }catch{return null;}
+}
+async function currentSellerUsername(id:string):Promise<string|null>{
+ const chat=await privateChat(id);
+ return typeof chat?.username==="string"&&/^[A-Za-z0-9_]{5,32}$/.test(chat.username)?chat.username:null;
 }
 
 async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,service:string){
@@ -390,6 +394,26 @@ async function boardV09(request:BoardObject,actor:BoardIdentity,base:string,serv
  input.lang=lang;
  const connection=connectBoard(base,service);
  const call=(p_action:string,p_input:BoardObject)=>connection.rpc(p_action.startsWith("delegate_")||p_action==="contact_target"?"aoz_board_v09_delegate":"aoz_board_v09",{p_actor:actor.id,p_username:actor.username,p_action,p_input});
+ // Never accept proof fields or a seller identity from the client.
+ delete input.verified_chat;
+ delete input.verified_seller;
+ if(action==="set_user"&&input.role==="moderator"){
+  const access=await call("access",{lang});
+  if(access.role!=="owner"||access.rules_accepted!==true)return reply({ok:false,error:"forbidden"},403);
+  const target=String(input.telegram_id);
+  if(!/^[1-9][0-9]{0,15}$/.test(target)||!Number.isSafeInteger(Number(target)))return reply({ok:false,error:"invalid"},400);
+  if(!await privateChat(target))return reply({ok:false,error:"bot_unavailable"},409);
+  input.verified_chat=target;
+ }
+ if(action==="moderate"&&(input.decision==="approve"||input.decision==="restore")){
+  const capability=await call("access",{lang});
+  if(capability.review_team===true){
+   const check=await call("review_target",input);
+   if(check.ok!==true)return boardResponse(check);
+   if(typeof check.seller!=="string"||!await currentSellerUsername(check.seller))return reply({ok:false,error:"contact_unavailable"},409);
+   input.verified_seller=check.seller;
+  }
+ }
  if(action==="create"&&input.seller_mode==="self"){
   const listing=objectValue(input.listing);
   if(listing?.contact!==true||!actor.username)return reply({ok:false,error:"contact_unavailable"},409);
@@ -542,7 +566,7 @@ Deno.serve(async(req:Request)=>{
    const x=b.listing||{},title=clean(x.title,80,1),world=clean(x.world,24,1),description=clean(x.description,1500);
    const level=x.city_level,power=x.power,price=x.price;
    if(!title||!world||description===null||!["v3","v1","global"].includes(x.game_version)||!["USD","EUR","RUB","CNY"].includes(x.currency)||!Number.isInteger(level)||level<1||level>99||(power!==null&&(!Number.isSafeInteger(power)||power<0||power>999999999999))||(price!==null&&(!Number.isFinite(price)||price<0||price>9999999999.99))||!Array.isArray(b.images)||b.images.length>5)return reply({ok:false,error:"invalid"},400);
-   const images:Uint8Array[]=[];
+   const images:Uint8Array<ArrayBuffer>[]=[];
    for(const v of b.images){if(typeof v!=="string"||v.length>342000||! /^[A-Za-z0-9+/]+={0,2}$/.test(v))return reply({ok:false,error:"image"},400);
     const bytes=Uint8Array.from(atob(v),c=>c.charCodeAt(0));if(bytes.length<4||bytes.length>256000||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)return reply({ok:false,error:"image"},400);images.push(bytes);
    }

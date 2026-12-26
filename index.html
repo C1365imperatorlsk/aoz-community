@@ -1774,7 +1774,7 @@ try{
  const start=()=>{
   if(ready)return ready;
   const check=access(); // run concurrently with static assets, not after them
-  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=seller-21-1'),load('data/board09.js?v=seller-21-1')])]).then(async([grant])=>{
+  ready=Promise.all([check,board?Promise.resolve():Promise.all([load('data/board09-locales.js?v=review-team-1'),load('data/board09.js?v=review-team-1')])]).then(async([grant])=>{
    if(grant?.ok===true&&grant.api===9&&grant.allowed===false){writeVisibility(false);entry.hidden=true;return denied;}
    if(grant?.ok!==true||grant.api!==9||grant.allowed!==true)return false;
    if(!board)board=window.AOZBoard09.install({root,config,language:boardLocale,uiLanguage:boardLocale,telegram:ntTg,prepareImage:file=>bdCompress(file,true),onAvailable(){writeVisibility(true);showEntry();},onBackState:()=>syncHubBack(),onDecline:()=>hubShow('home')});

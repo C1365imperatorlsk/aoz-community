@@ -73,6 +73,7 @@ async function test(name,run){
    });
    await context.addInitScript(({lang,endpoint,options,fixtureId})=>{
       localStorage.setItem('aozHubManualLang',lang);
+      localStorage.setItem('aozHub.whatsNew.1.3.888','1');
       Object.defineProperty(navigator,'globalPrivacyControl',{get:()=>true});
       window.fixtureLinks=[];window.fixtureCopied=[];
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.fixtureCopied.push(text)},configurable:true});
